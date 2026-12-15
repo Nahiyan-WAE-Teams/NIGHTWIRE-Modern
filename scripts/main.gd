@@ -27,6 +27,7 @@ var drawer_layer: CanvasLayer
 var notification_layer: CanvasLayer
 var choice_layer: CanvasLayer
 var notification_shown := false
+var typing_preview_active := false
 var shop_more_expanded := false
 var call_number: LineEdit
 var call_status := "READY"
@@ -628,6 +629,13 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 			message_line.add_child(right_space)
 		stack.add_child(message_line)
 
+	if typing_preview_active:
+		var typing_row := HBoxContainer.new()
+		var typing_bubble := _panel(INCOMING, 14)
+		var typing_label := _label("●   ●   ●", 12, Color("#D7D9E1"), true)
+		typing_bubble.add_child(typing_label)
+		typing_row.add_child(typing_bubble)
+		stack.add_child(typing_row)
 	var bottom_space := Control.new()
 	bottom_space.custom_minimum_size.y = 8
 	stack.add_child(bottom_space)
@@ -691,22 +699,12 @@ func _send_message() -> void:
 func _show_typing_preview() -> void:
 	if current_screen != "chat":
 		return
-	var typing := PanelContainer.new()
-	typing.add_theme_stylebox_override("panel", _flat(INCOMING, 14))
-	var label := _label("●   ●   ●", 12, Color("#D7D9E1"), true)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	typing.add_child(label)
-	var bubble_row := HBoxContainer.new()
-	bubble_row.add_child(typing)
-	root_layer.add_child(bubble_row)
-	var pulse := create_tween()
-	pulse.set_loops(2)
-	pulse.tween_property(label, "modulate:a", 0.35, 0.4)
-	pulse.tween_property(label, "modulate:a", 1.0, 0.4)
-	pulse.tween_callback(func():
-		if is_instance_valid(bubble_row):
-			bubble_row.queue_free()
-	)
+	typing_preview_active = true
+	show_screen("chat")
+	await get_tree().create_timer(1.6).timeout
+	typing_preview_active = false
+	if current_screen == "chat":
+		show_screen("chat")
 
 func _build_call_screen(page: VBoxContainer) -> void:
 	var header := PanelContainer.new()
@@ -838,7 +836,7 @@ func _build_shop_screen(page: VBoxContainer) -> void:
 		body.add_child(card)
 
 	var offers := NightwireUICatalog.get_items("SHOP")
-	var visible_offer_count := offers.size() if shop_more_expanded else 5
+	var visible_offer_count := offers.size()
 	for offer_index in range(visible_offer_count):
 		var offer: Dictionary = offers[offer_index]
 		var offer_card := _panel(Color("#2E1A45"), 12)
