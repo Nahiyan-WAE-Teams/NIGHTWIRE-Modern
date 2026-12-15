@@ -29,6 +29,7 @@ var chat_scroll: ScrollContainer
 var chat_messages: Array[Dictionary] = []
 var customize_tab := "BIO"
 var profile_scroll: ScrollContainer
+var consent_decided := false
 
 func _ready() -> void:
 	get_window().content_scale_size = Vector2i(480, 1066)
@@ -109,12 +110,15 @@ func _build_splash(page: VBoxContainer) -> void:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(spacer)
-	var logo := _label("EVERBYTE", 34, WHITE, true)
-	logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	page.add_child(logo)
 	var flame := _label("✦", 56, Color("#FF8B32"), true)
 	flame.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page.add_child(flame)
+	var logo := _label("WAE STUDIO", 30, WHITE, true)
+	logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	page.add_child(logo)
+	var studio_line := _label("WE ARE EVERYTHING", 10, MUTED, true)
+	studio_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	page.add_child(studio_line)
 	var lower := Control.new()
 	lower.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(lower)
@@ -140,7 +144,12 @@ func _build_title(page: VBoxContainer) -> void:
 	var bottom := Control.new()
 	bottom.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(bottom)
-	var start := _button("START STORY", ACCENT, func(): show_screen("consent"))
+	var start := _button("START STORY", ACCENT, func():
+		if consent_decided:
+			show_screen("home")
+		else:
+			show_screen("consent")
+	)
 	start.custom_minimum_size = Vector2(154, 48)
 	start.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	page.add_child(start)
@@ -162,8 +171,14 @@ func _build_consent(page: VBoxContainer) -> void:
 	var policy := _label("By continuing, you confirm that you have read our Privacy Policy.", 11, MUTED)
 	policy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(policy)
-	box.add_child(_button("ALLOW", PURPLE, func(): show_screen("home")))
-	box.add_child(_button("DO NOT ALLOW", CARD, func(): show_screen("home")))
+	box.add_child(_button("ALLOW", PURPLE, func():
+		consent_decided = true
+		show_screen("home")
+	))
+	box.add_child(_button("DO NOT ALLOW", CARD, func():
+		consent_decided = true
+		show_screen("home")
+	))
 	page.add_child(card)
 	var end_space := Control.new()
 	end_space.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -179,7 +194,12 @@ func _build_header(page: VBoxContainer, screen_name: String) -> void:
 	row.add_theme_constant_override("separation", 8)
 	var pad := _padded_box(header, 14, 8, 14, 8)
 	pad.add_child(row)
-	var menu := _button("☰", NAVY, func(): _open_drawer())
+	var menu_action: Callable = func(): _open_drawer()
+	var menu_text := "☰"
+	if screen_name == "customize":
+		menu_text = "‹"
+		menu_action = func(): show_screen("profile")
+	var menu := _button(menu_text, NAVY, menu_action)
 	menu.custom_minimum_size.x = 42
 	row.add_child(menu)
 	var titles := VBoxContainer.new()
@@ -202,7 +222,7 @@ func _currency_pill(symbol: String, amount: String, tint: Color) -> Control:
 	row.add_theme_constant_override("separation", 4)
 	var margin := _padded_box(panel, 8, 5, 8, 5)
 	margin.add_child(row)
-	row.add_child(_label(symbol, 19, tint, true))
+	row.add_child(_label(symbol, 24, tint, true))
 	row.add_child(_label(amount, 14, WHITE, true))
 	return panel
 
@@ -311,8 +331,18 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 	var header := PanelContainer.new()
 	header.add_theme_stylebox_override("panel", _flat(NAVY, 0))
 	var hb := _padded_box(header, 14, 12, 14, 12)
-	hb.add_child(_label("‹     +1 327 017                         ◉", 18, WHITE, true))
-	hb.add_child(_label("          online", 11, MUTED))
+	var chat_header_row := HBoxContainer.new()
+	chat_header_row.add_theme_constant_override("separation", 10)
+	hb.add_child(chat_header_row)
+	var back := _button("‹", NAVY, func(): show_screen("home"))
+	back.custom_minimum_size.x = 38
+	chat_header_row.add_child(back)
+	var chat_identity := VBoxContainer.new()
+	chat_identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chat_identity.add_child(_label("+1 327 017", 17, WHITE, true))
+	chat_identity.add_child(_label("online", 11, MUTED))
+	chat_header_row.add_child(chat_identity)
+	chat_header_row.add_child(_button("◉", NAVY, func(): show_screen("profile")))
 	page.add_child(header)
 	chat_scroll = ScrollContainer.new()
 	chat_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -356,7 +386,12 @@ func _build_call_screen(page: VBoxContainer) -> void:
 	var header := PanelContainer.new()
 	header.add_theme_stylebox_override("panel", _flat(NAVY, 0))
 	var hb := _padded_box(header, 16, 14, 16, 14)
-	hb.add_child(_label("‹     Apps / Call", 17, WHITE, true))
+	var call_head_row := HBoxContainer.new()
+	hb.add_child(call_head_row)
+	var call_back := _button("‹", NAVY, func(): show_screen("apps"))
+	call_back.custom_minimum_size.x = 40
+	call_head_row.add_child(call_back)
+	call_head_row.add_child(_label("Apps / Call", 17, WHITE, true))
 	page.add_child(header)
 	var number := LineEdit.new()
 	number.placeholder_text = "Enter phone number"
@@ -392,7 +427,10 @@ func _build_shop_screen(page: VBoxContainer) -> void:
 	var hb := _padded_box(header, 16, 14, 16, 14)
 	var row := HBoxContainer.new()
 	hb.add_child(row)
-	row.add_child(_label("‹   THE SHOP", 18, WHITE, true))
+	var shop_back := _button("‹", Color("#21113A"), func(): show_screen("home"))
+	shop_back.custom_minimum_size.x = 40
+	row.add_child(shop_back)
+	row.add_child(_label("THE SHOP", 18, WHITE, true))
 	var fill := Control.new()
 	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(fill)
@@ -429,7 +467,7 @@ func _build_bottom_nav(page: VBoxContainer) -> void:
 	pad.add_child(row)
 	for item in [{"id":"home","icon":"▤","name":"Chat"},{"id":"profile","icon":"●","name":"Profile"},{"id":"apps","icon":"▦","name":"Apps"},{"id":"shop","icon":"▣","name":"Shop"}]:
 		var target := str(item["id"])
-		var active := current_screen == target
+		var active := current_screen == target or (current_screen == "call" and target == "apps")
 		var b := Button.new()
 		b.text = str(item["icon"]) + "\n" + str(item["name"])
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
