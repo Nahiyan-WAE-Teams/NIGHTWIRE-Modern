@@ -555,8 +555,8 @@ func _build_customize(body: VBoxContainer) -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 5)
 	for tab in ["BIO", "AVATAR", "FRAME", "BACKGROUND"]:
-		var selected := tab == customize_tab
-		var tab_name := tab
+		var selected: bool = tab == customize_tab
+		var tab_name: String = str(tab)
 		var tab_button := _button(tab, WHITE if selected else FIELD, func():
 			customize_tab = tab_name
 			show_screen("customize")
@@ -711,7 +711,7 @@ func _build_apps(body: VBoxContainer) -> void:
 
 func _build_settings(body: VBoxContainer) -> void:
 	for entry in ["SAVE / LOAD GAME PROGRESS", "RESET EPISODE", "RESTART STORY", "DELETE ACCOUNT", "Language: English", "Subtitles: Off", "Open help center", "Subscribe to our newsletter", "Privacy Policy", "Data analysis and opt-out", "Personalized offerings"]:
-		var value := entry
+		var value: String = str(entry)
 		_card_row(body, value, "›", func(): _toast(value + " selected."), true)
 
 func _build_chat_screen(page: VBoxContainer) -> void:
@@ -894,8 +894,8 @@ func _build_call_screen(page: VBoxContainer) -> void:
 	var keys := ["1","2","3","4","5","6","7","8","9","*","0","+","#"]
 	var letters := ["","ABC","DEF","GHI","JKL","MNO","PQRS","TUV","WXYZ","","+","",""]
 	for i in range(keys.size()):
-		var key := keys[i]
-		var b := _button(key + "\n" + letters[i], FIELD, func(): call_number.text += key)
+		var key: String = str(keys[i])
+		var b := _button(key + "\n" + str(letters[i]), FIELD, func(): call_number.text += key)
 		b.custom_minimum_size = Vector2(92, 68)
 		b.add_theme_color_override("font_color", Color("#353846"))
 		grid.add_child(b)
