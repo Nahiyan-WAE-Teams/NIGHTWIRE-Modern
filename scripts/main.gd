@@ -620,22 +620,4 @@ func _button(value: String, color: Color, action: Callable) -> Button:
 	return NightwireUITheme.make_button(value, color, action)
 
 func _toast(message: String) -> void:
-	for child in toast_layer.get_children():
-		child.queue_free()
-	var panel := _panel(Color("#2A2A2E"), 24)
-	panel.anchor_left = 0.04
-	panel.anchor_right = 0.96
-	panel.offset_top = 18
-	panel.offset_bottom = 82
-	panel.custom_minimum_size.y = 64
-	toast_layer.add_child(panel)
-	var label := _label(message, 12, WHITE)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	panel.add_child(label)
-	panel.modulate.a = 0.0
-	var tween := create_tween()
-	tween.tween_property(panel, "modulate:a", 1.0, 0.3)
-	tween.tween_interval(3.0)
-	tween.tween_property(panel, "modulate:a", 0.0, 0.3)
-	tween.tween_callback(panel.queue_free)
+	NightwireUIComponents.show_toast(toast_layer, message)
