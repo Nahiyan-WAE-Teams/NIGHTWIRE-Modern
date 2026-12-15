@@ -76,3 +76,25 @@ static func bottom_navigation(current_screen: String, navigate: Callable) -> Pan
 		button.add_child(content)
 		row.add_child(button)
 	return nav
+
+static func show_toast(layer: CanvasLayer, message: String) -> void:
+	for child in layer.get_children():
+		child.queue_free()
+	var panel := PanelContainer.new()
+	panel.anchor_left = 0.04
+	panel.anchor_right = 0.96
+	panel.offset_top = 18
+	panel.offset_bottom = 82
+	panel.custom_minimum_size.y = 64
+	panel.add_theme_stylebox_override("panel", NightwireUITheme.panel_style(Color("#2A2A2E"), 24))
+	layer.add_child(panel)
+	var label := NightwireUITheme.make_label(message, 12, Color("#FFFFFF"))
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	panel.add_child(label)
+	panel.modulate.a = 0.0
+	var tween := layer.create_tween()
+	tween.tween_property(panel, "modulate:a", 1.0, 0.3)
+	tween.tween_interval(3.0)
+	tween.tween_property(panel, "modulate:a", 0.0, 0.3)
+	tween.tween_callback(panel.queue_free)
