@@ -47,9 +47,9 @@ func _run() -> void:
 	if not bool(app.call("is_ui_feature_visible", "gallery")):
 		_fail("Temporarily unavailable included feature should retain its entry point")
 		return
-	app.call("feature_state").call("set_feature_state", "puzzle", "unlocked")
-	app.call("feature_state").call("set_feature_state", "map", "unlocked")
-	app.call("feature_state").call("set_feature_state", "gallery", "unlocked")
+	app.get("feature_state").call("set_feature_state", "puzzle", "unlocked")
+	app.get("feature_state").call("set_feature_state", "map", "unlocked")
+	app.get("feature_state").call("set_feature_state", "gallery", "unlocked")
 	print("UI_FEATURE_VISIBILITY_OK")
 
 	app.call("configure_character_profile", {
