@@ -1154,7 +1154,9 @@ func present_player_call(number: String, response_mode: String = "unavailable", 
 				_play_voicemail_audio()
 		)
 	elif outgoing_call_mode == "scripted_answer":
-		var scripted_stream := load(voicemail_audio_path) as AudioStream if not voicemail_audio_path.is_empty() and ResourceLoader.exists(voicemail_audio_path) else null
+		var scripted_stream: AudioStream = null
+		if not voicemail_audio_path.is_empty() and ResourceLoader.exists(voicemail_audio_path):
+			scripted_stream = load(voicemail_audio_path) as AudioStream
 		if scripted_stream == null:
 			push_warning("Scripted call answer has no valid voice asset; keeping the call in the non-connected Calling state.")
 			return
