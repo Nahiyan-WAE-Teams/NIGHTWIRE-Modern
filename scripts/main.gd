@@ -32,7 +32,7 @@ var selected_avatar := 0
 var selected_frame := 0
 var selected_background := 0
 var achievement_notifications_enabled := false
-var profile_bio :=
+var profile_bio := {
 	"status": "",
 	"relationship": "",
 	"meet_me": "",
