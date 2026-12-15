@@ -74,11 +74,14 @@ func _run() -> void:
 		"description": "A new lead has been added to your investigation."
 	}, [
 		{"id": "story_eric_01", "name": "Eric", "subtitle": "2 hours ago", "caption": "Did you see this?", "asset": "res://missing_story_asset.png", "comments": ["Interesting clue."]}
+	], [
+		{"id": "conversation_eric", "name": "Eric", "preview": "We need to talk.", "timestamp": "1:18 AM", "unread": true, "type": "SECRET CHAT", "messages": []},
+		{"id": "conversation_group", "name": "Investigation Group", "preview": "Jessy: Any updates?", "timestamp": "12:52 AM", "unread": false, "type": "GROUP CHAT", "group": true}
 	])
 	app.call("show_screen", "home")
 	await process_frame
-	if not _contains_text(app.get("root_layer"), "The signal is coming from the old station.") or not _contains_text(app.get("root_layer"), "Eric"):
-		_fail("Configured episode banner and story entry point did not render")
+	if not _contains_text(app.get("root_layer"), "The signal is coming from the old station.") or not _contains_text(app.get("root_layer"), "Eric") or not _contains_text(app.get("root_layer"), "SECRET CHAT") or not _contains_text(app.get("root_layer"), "Investigation Group"):
+		_fail("Configured episode banner, stories, or Messenger conversation list did not render")
 		return
 	app.call("show_screen", "story")
 	await process_frame
