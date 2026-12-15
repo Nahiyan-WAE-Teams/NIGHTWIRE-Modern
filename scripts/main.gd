@@ -847,10 +847,10 @@ func _build_profile(body: VBoxContainer) -> void:
 		var field_text := str(profile_bio.get(field_key, field_data.get("value", "")))
 		if field_text.is_empty():
 			field_text = str(field_data.get("placeholder", field_data.get("label", "Profile detail")))
-		_card_row(body, field_text, "›", func():
+		var edit_field_action: Callable = func():
 			customize_tab = "BIO"
 			show_screen("customize")
-		, false)
+		_card_row(body, field_text, "›", edit_field_action, false)
 
 	if is_ui_feature_visible("achievements"):
 		_card_row(body, "AWARDS", str(player_profile_data.get("awards", "★  LEVEL 1")), func(): show_screen("achievements"), false)
@@ -877,21 +877,22 @@ func _build_profile(body: VBoxContainer) -> void:
 		for progress_value in progress_items:
 			var progress_item: Dictionary = progress_value if progress_value is Dictionary else {"title": str(progress_value)}
 			_profile_progress_row(body, str(progress_item.get("title", "Progress")), float(progress_item.get("progress", 0.0)))
-	var notification_row := HBoxContainer.new()
-	notification_row.add_child(_label("Notifications", 13, Color("#171923"), true))
-	var notification_spacer := Control.new()
-	notification_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	notification_row.add_child(notification_spacer)
-	var toggle := _button("ON" if achievement_notifications_enabled else "OFF", GREEN if achievement_notifications_enabled else FIELD, func():
-		achievement_notifications_enabled = not achievement_notifications_enabled
-		_save_profile_preferences()
-		show_screen("profile")
-	)
-	toggle.add_theme_color_override("font_color", Color("#20232C"))
-	toggle.custom_minimum_size = Vector2(62, 32)
-	notification_row.add_child(toggle)
-	body.add_child(notification_row)
-	body.add_child(_label("Notifications for achievements", 11, MUTED))
+	if is_ui_feature_visible("achievements"):
+		var notification_row := HBoxContainer.new()
+		notification_row.add_child(_label("Notifications", 13, Color("#171923"), true))
+		var notification_spacer := Control.new()
+		notification_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		notification_row.add_child(notification_spacer)
+		var toggle := _button("ON" if achievement_notifications_enabled else "OFF", GREEN if achievement_notifications_enabled else FIELD, func():
+			achievement_notifications_enabled = not achievement_notifications_enabled
+			_save_profile_preferences()
+			show_screen("profile")
+		)
+		toggle.add_theme_color_override("font_color", Color("#20232C"))
+		toggle.custom_minimum_size = Vector2(62, 32)
+		notification_row.add_child(toggle)
+		body.add_child(notification_row)
+		body.add_child(_label("Notifications for achievements", 11, MUTED))
 	body.add_child(_section("SHARE 🔥", ACCENT))
 	body.add_child(_label("Let others know who you are and what you've achieved so far.", 12, MUTED))
 	var share_button := _button("SHARE PROFILE", Color("#293247"), func(): _toast("Profile sharing will use the Android share sheet in the final integration."))
