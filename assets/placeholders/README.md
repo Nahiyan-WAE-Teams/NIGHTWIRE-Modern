@@ -1,13 +1,28 @@
-# Temporary NIGHTWIRE assets
+# NIGHTWIRE replaceable UI assets
 
-The current UI prototype uses procedural placeholders (Godot Controls, colors, emoji/symbol glyphs and simple panels) so screens can be tested before final artwork is ready.
+The UI is deliberately built around stable asset IDs and a single Moonvale-derived visual language. Replace artwork files without rewriting screen layout or navigation.
 
-Planned replacement assets:
-- `placeholder_title_bg`: title-screen background
-- `placeholder_avatar_*`: profile and chat avatars
-- `placeholder_frame_*`: profile frames
-- `placeholder_background_*`: profile backgrounds
-- `placeholder_shop_*`: shop bundle illustrations
-- `placeholder_app_*`: app icons
+## Asset contract
 
-Replace these assets without changing screen navigation or gameplay/UI logic. Keep final assets in this directory or a clearly organized subdirectory when they arrive.
+| Asset group | Registry / expected IDs | Used by |
+|---|---|---|
+| Title art | `title_background` | Title screen cinematic backdrop |
+| Studio mark | `wae_studio_logo` | Splash and studio credit |
+| Character avatars | `avatar_01` … `avatar_09` | Profile, chat and customization |
+| Avatar frames | `frame_01` … `frame_06` | Profile customization |
+| Profile backgrounds | `background_forest`, `background_lanterns`, `background_city`, `background_flowers`, `background_rain`, `background_blue_hour` | Profile customization |
+| Shop illustrations | `shop_beginner`, `shop_best_offer`, `shop_gem_*` | Shop cards and offers |
+| App icons | `app_phone`, `app_gallery`, `app_shop`, `app_notes`, `app_browser`, `app_mail`, `app_map`, `app_files` | Apps grid |
+| UI sound | `ui_tap`, `ui_notification`, `ui_transition` | Interface feedback |
+
+## Data and layout separation
+
+- `scripts/ui/ui_catalog.gd` owns replaceable item IDs, display names, availability, ownership and prices.
+- Screen scripts should refer to catalogue IDs, never depend on a specific image filename or character-specific story content.
+- Placeholder art may be procedural until approved final files are supplied.
+- Keep final assets under this directory or a clearly named subdirectory. Update the catalogue's asset reference only when the replacement path changes.
+- Do not put Moonvale or Everbyte logos/names in shipped NIGHTWIRE assets. Their UI is a visual reference only; shipped branding is NIGHTWIRE / WAE STUDIO.
+
+## Current status
+
+No final art has been supplied yet. Existing glyphs, color panels and procedural placeholders are temporary and intentionally replaceable.
