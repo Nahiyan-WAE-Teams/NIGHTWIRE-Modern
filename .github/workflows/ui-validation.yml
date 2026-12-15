@@ -29,7 +29,9 @@ jobs:
         run: godot --headless --path . --quit-after 180
 
       - name: Exercise every UI screen and core interactions
-        run: godot --headless --path . --script res://tests/ui_navigation_smoke.gd
+        run: |
+          godot --headless --path . --script res://tests/ui_navigation_smoke.gd --quit-after 600 2>&1 | tee /tmp/nightwire-ui-smoke.log
+          grep -q 'NIGHTWIRE_UI_SMOKE_TEST: PASS' /tmp/nightwire-ui-smoke.log
 
       - name: Confirm main scene is configured
         run: grep -q 'run/main_scene="res://scenes/main.tscn"' project.godot
