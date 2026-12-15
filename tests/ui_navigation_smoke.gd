@@ -1,12 +1,22 @@
 extends SceneTree
-## Headless navigation smoke test. Exercises every screen without exporting an APK.
+## Headless navigation smoke test. Every failure exits immediately instead of hanging CI.
 
 func _initialize() -> void:
 	call_deferred("_run")
+	create_timer(90.0).timeout.connect(func():
+		push_error("UI smoke test watchdog expired")
+		quit(2)
+	)
+
+func _fail(message: String) -> void:
+	push_error(message)
+	quit(1)
 
 func _run() -> void:
 	var packed := load("res://scenes/main.tscn") as PackedScene
-	assert(packed != null, "Main scene must load")
+	if packed == null:
+		_fail("Main scene must load")
+		return
 	var app := packed.instantiate()
 	root.add_child(app)
 	await process_frame
@@ -15,35 +25,39 @@ func _run() -> void:
 	for screen in screens:
 		app.show_screen(screen)
 		await process_frame
-		assert(app.current_screen == screen, "Screen navigation failed: " + screen)
-		assert(app.root_layer.get_child_count() >= 2, "Screen did not create its root UI: " + screen)
+		if app.current_screen != screen:
+			_fail("Screen navigation failed: " + screen)
+			return
+		if app.root_layer.get_child_count() < 2:
+			_fail("Screen did not create its root UI: " + screen)
+			return
 		print("UI_SCREEN_OK: ", screen)
 
-	app.customize_tab = "AVATAR"
-	app.show_screen("customize")
-	await process_frame
-	assert(app.root_layer.get_child_count() >= 2, "Avatar customization screen failed")
-	app.customize_tab = "FRAME"
-	app.show_screen("customize")
-	await process_frame
-	app.customize_tab = "BACKGROUND"
-	app.show_screen("customize")
-	await process_frame
-	app.customize_tab = "BIO"
-	app.show_screen("customize")
-	await process_frame
+	for tab in ["AVATAR", "FRAME", "BACKGROUND", "BIO"]:
+		app.customize_tab = tab
+		app.show_screen("customize")
+		await process_frame
+		if app.current_screen != "customize":
+			_fail("Customization tab failed: " + tab)
+			return
 
 	app.show_screen("chat")
 	await process_frame
+	if not is_instance_valid(app.message_input):
+		_fail("Chat input was not created")
+		return
 	app.message_input.text = "UI smoke test"
 	app._send_message()
 	await process_frame
-	assert(app.chat_messages.size() == 1, "Chat send interaction failed")
-	assert(app.chat_messages[0].text == "UI smoke test", "Chat message content was not retained")
+	if app.chat_messages.size() != 1 or str(app.chat_messages[0].get("text", "")) != "UI smoke test":
+		_fail("Chat send interaction failed")
+		return
 
 	app._open_drawer()
 	await process_frame
-	assert(app.drawer_layer.get_child_count() == 2, "Settings drawer did not open")
+	if app.drawer_layer.get_child_count() != 2:
+		_fail("Settings drawer did not open")
+		return
 	app._close_drawer()
 	await create_timer(0.35).timeout
 
