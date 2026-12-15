@@ -46,6 +46,7 @@ const FEATURE_DEFINITIONS := {
 	"stories": {"screen":"story","default_state":"excluded"},
 	"achievements": {"screen":"achievements","default_state":"excluded"},
 	"media_folders": {"screen":"media_folder","default_state":"excluded"},
+	"character_profiles": {"screen":"character_profile","default_state":"excluded"},
 	"calls": {"screen":"call","app_id":"phone","default_state":"excluded"}
 }
 const APPS := [
