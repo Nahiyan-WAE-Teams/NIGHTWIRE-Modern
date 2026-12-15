@@ -1167,8 +1167,8 @@ func _build_episode_call_screen(page: VBoxContainer, active: bool) -> void:
 		)
 		canvas.add_child(timer)
 	else:
-		_call_action_button(canvas, "☎", Color("#C62828"), 0.25, 0.72, func(): show_screen("chat"), "Decline")
-		_call_action_button(canvas, "☎", Color("#4CAF50"), 0.57, 0.72, func(): _accept_episode_call(), "Accept")
+		_call_action_button(canvas, "☎", Color("#C62828"), 0.23, 0.72, func(): show_screen("chat"), "Decline")
+		_call_action_button(canvas, "☎", Color("#4CAF50"), 0.59, 0.72, func(): _accept_episode_call(), "Accept")
 
 func _call_action_button(parent: Control, symbol: String, tint: Color, x: float, y: float, action: Callable, caption: String = "") -> Button:
 	var button := Button.new()
