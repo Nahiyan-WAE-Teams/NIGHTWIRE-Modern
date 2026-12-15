@@ -428,10 +428,15 @@ func _build_home(body: VBoxContainer) -> void:
 	contact_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	contact_info.alignment = BoxContainer.ALIGNMENT_CENTER
 	contact_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	contact_info.add_child(_label("+1 327 017", 15, Color("#171923"), true))
-	contact_info.add_child(_label("New chat request", 12, Color("#555B68")))
+	var contact_name := _label("+1 327 017", 15, Color("#171923"), true)
+	contact_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	contact_info.add_child(contact_name)
+	var last_message := _label("New chat request", 12, Color("#555B68"))
+	last_message.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	contact_info.add_child(last_message)
 	row_content.add_child(contact_info)
 	var unread := _label("●", 12, ACCENT, true)
+	unread.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	unread.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row_content.add_child(unread)
 	var row_margin := MarginContainer.new()
