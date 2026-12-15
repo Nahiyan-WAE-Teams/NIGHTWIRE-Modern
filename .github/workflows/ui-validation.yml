@@ -9,7 +9,7 @@ on:
 
 jobs:
   validate-project:
-    name: Godot project and script validation
+    name: Godot project, script, and startup validation
     runs-on: ubuntu-latest
     container:
       image: barichello/godot-ci:4.3
@@ -19,6 +19,9 @@ jobs:
 
       - name: Validate project and parse scripts
         run: godot --headless --editor --quit --path .
+
+      - name: Smoke-test main scene startup
+        run: godot --headless --path . --quit-after 180
 
       - name: Confirm main scene is configured
         run: grep -q 'run/main_scene="res://scenes/main.tscn"' project.godot
