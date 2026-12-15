@@ -1851,7 +1851,7 @@ func _build_shop_screen(page: VBoxContainer) -> void:
 		body.add_child(card)
 
 	var offers := NightwireUICatalog.get_items("SHOP")
-	var visible_offer_count := offers.size()
+	var visible_offer_count: int = offers.size() if shop_more_expanded else mini(3, offers.size())
 	for offer_index in range(visible_offer_count):
 		var offer: Dictionary = offers[offer_index]
 		var offer_card := _panel(Color("#2E1A45"), 12)
