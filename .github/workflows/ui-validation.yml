@@ -1,0 +1,26 @@
+name: NIGHTWIRE UI validation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  validate-project:
+    name: Godot project and script validation
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate project and parse scripts
+        run: godot --headless --editor --quit --path .
+
+      - name: Confirm main scene is configured
+        run: grep -q 'run/main_scene="res://scenes/main.tscn"' project.godot
+
+# This workflow deliberately does not export APK or AAB files.
