@@ -40,6 +40,8 @@ var active_call_duration := 40
 var outgoing_call_mode := "unavailable"
 var outgoing_call_ring_duration := 18
 var voicemail_audio_path := ""
+var scripted_call_audio_path := ""
+var scripted_call_transcript := ""
 var voicemail_message := "This person is not available at the moment. Please leave a voicemail."
 var outgoing_call_token := 0
 var voicemail_player: AudioStreamPlayer
@@ -1328,7 +1330,7 @@ func present_incoming_call(number: String, duration_seconds: int = 40, avatar_as
 	show_screen("incoming_call")
 
 ## Player-initiated calls are episode-configured. "unavailable" never auto-times out.
-func present_player_call(number: String, response_mode: String = "unavailable", ring_duration_seconds: int = 18, avatar_asset_path: String = "", voicemail_asset_path: String = "", announcement: String = "") -> void:
+func present_player_call(number: String, response_mode: String = "unavailable", ring_duration_seconds: int = 18, avatar_asset_path: String = "", voicemail_asset_path: String = "", announcement: String = "", scripted_transcript: String = "", scripted_audio_asset_path: String = "") -> void:
 	if not is_ui_feature_visible("calls"):
 		return
 	outgoing_call_token += 1
@@ -1338,6 +1340,8 @@ func present_player_call(number: String, response_mode: String = "unavailable", 
 	outgoing_call_mode = response_mode if response_mode in ["voicemail", "scripted_answer"] else "unavailable"
 	outgoing_call_ring_duration = max(1, ring_duration_seconds)
 	voicemail_audio_path = voicemail_asset_path
+	scripted_call_audio_path = scripted_audio_asset_path if not scripted_audio_asset_path.is_empty() else voicemail_asset_path
+	scripted_call_transcript = scripted_transcript
 	voicemail_message = announcement if not announcement.is_empty() else "This person is not available at the moment. Please leave a voicemail."
 	show_screen("outgoing_call")
 	if outgoing_call_mode == "voicemail":
@@ -1349,13 +1353,18 @@ func present_player_call(number: String, response_mode: String = "unavailable", 
 		)
 	elif outgoing_call_mode == "scripted_answer":
 		var scripted_stream: AudioStream = null
-		if not voicemail_audio_path.is_empty() and ResourceLoader.exists(voicemail_audio_path):
-			scripted_stream = load(voicemail_audio_path) as AudioStream
+		if not scripted_call_audio_path.is_empty() and ResourceLoader.exists(scripted_call_audio_path):
+			scripted_stream = load(scripted_call_audio_path) as AudioStream
 		if scripted_stream == null:
 			push_warning("Scripted call answer has no valid voice asset; keeping the call in the non-connected Calling state.")
 			return
-		show_screen("scripted_call")
-		_play_scripted_call_audio(scripted_stream, this_call_token)
+		var answer_timer := get_tree().create_timer(float(outgoing_call_ring_duration))
+		answer_timer.timeout.connect(func():
+			if current_screen != "outgoing_call" or outgoing_call_mode != "scripted_answer" or outgoing_call_token != this_call_token:
+				return
+			show_screen("scripted_call")
+			_play_scripted_call_audio(scripted_stream, this_call_token)
+		)
 
 func _build_outgoing_call_screen(page: VBoxContainer) -> void:
 	var canvas := Control.new()
@@ -1414,6 +1423,15 @@ func _build_scripted_call_screen(page: VBoxContainer) -> void:
 	status.anchor_top = 0.205
 	status.anchor_bottom = 0.25
 	canvas.add_child(status)
+	if not scripted_call_transcript.is_empty():
+		var transcript := _label(scripted_call_transcript, 12, Color("#D9DCE5"))
+		transcript.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		transcript.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		transcript.anchor_left = 0.12
+		transcript.anchor_right = 0.88
+		transcript.anchor_top = 0.57
+		transcript.anchor_bottom = 0.66
+		canvas.add_child(transcript)
 	var avatar := _avatar_art(202)
 	if not active_call_avatar_path.is_empty() and ResourceLoader.exists(active_call_avatar_path):
 		avatar.texture = load(active_call_avatar_path) as Texture2D
