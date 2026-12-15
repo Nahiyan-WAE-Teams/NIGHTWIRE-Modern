@@ -33,6 +33,10 @@ var spinner_tween: Tween
 var shop_more_expanded := false
 var call_number: LineEdit
 var call_status := "READY"
+var active_call_number := "+1 431 893"
+var active_call_seconds := 0
+var active_call_duration := 40
+var chat_new_messages_start := -1
 var message_input: LineEdit
 var chat_scroll: ScrollContainer
 var chat_messages: Array[Dictionary] = []
@@ -174,7 +178,7 @@ func _avatar_art(size: float = 56.0) -> TextureRect:
 
 func _screen_background(screen_name: String) -> Color:
 	match screen_name:
-		"home", "call":
+		"home", "call", "incoming_call", "active_call":
 			return Color("#F2F3F6")
 		"chat":
 			return CHAT_BG
@@ -218,6 +222,7 @@ func _handle_back() -> void:
 	match current_screen:
 		"chat": show_screen("home")
 		"call": show_screen("apps")
+		"incoming_call", "active_call": show_screen("chat")
 		"shop": show_screen("home")
 		"customize": show_screen("profile")
 		"profile", "apps", "settings": show_screen("home")
@@ -276,7 +281,10 @@ func show_screen(screen_name: String) -> void:
 		_build_media_folder_screen(page)
 		return
 	if screen_name == "call":
-		_build_call_screen(page)
+		_build_dialer_screen(page)
+		return
+	if screen_name == "incoming_call" or screen_name == "active_call":
+		_build_episode_call_screen(page, screen_name == "active_call")
 		return
 	if screen_name == "shop":
 		_build_shop_screen(page)
@@ -925,6 +933,12 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 	chat_identity.add_child(_label("+1 327 017", 17, WHITE, true))
 	chat_identity.add_child(_label("online", 11, MUTED))
 	chat_header_row.add_child(chat_identity)
+	chat_header_row.add_child(_button("☎", NAVY, func():
+		if is_ui_feature_visible("calls"):
+			present_incoming_call("+1 431 893", 40)
+		else:
+			_toast("Calling is not part of this episode.")
+	))
 	chat_header_row.add_child(_button("⋮", NAVY, func():
 		NightwireUIOverlays.show_choice_sheet(choice_layer, ["View contact profile", "Conversation information", "Clear conversation"], func(choice: String):
 			match choice:
@@ -952,7 +966,10 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pad.add_child(stack)
 
-	for msg in chat_messages:
+	for message_index in range(chat_messages.size()):
+		if message_index == chat_new_messages_start:
+			stack.add_child(_new_messages_divider())
+		var msg: Dictionary = chat_messages[message_index]
 		var incoming: bool = bool(msg.get("incoming", false))
 		var message_line := HBoxContainer.new()
 		message_line.add_theme_constant_override("separation", 7)
@@ -1065,7 +1082,132 @@ func _show_typing_preview() -> void:
 	if current_screen == "chat":
 		show_screen("chat")
 
-func _build_call_screen(page: VBoxContainer) -> void:
+## Episode event entry point. Call screens bypass the normal app chrome.
+func present_incoming_call(number: String, duration_seconds: int = 40) -> void:
+	if not is_ui_feature_visible("calls"):
+		return
+	active_call_number = number
+	active_call_seconds = 0
+	active_call_duration = max(1, duration_seconds)
+	show_screen("incoming_call")
+
+func _build_episode_call_screen(page: VBoxContainer, active: bool) -> void:
+	var canvas := Control.new()
+	canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	page.add_child(canvas)
+	var number_label := _label(active_call_number, 28, WHITE, true)
+	number_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	number_label.anchor_left = 0.10
+	number_label.anchor_right = 0.90
+	number_label.anchor_top = 0.135
+	number_label.anchor_bottom = 0.19
+	canvas.add_child(number_label)
+	var subtitle := _label("00:00" if active else "Incoming phone call", 12, WHITE)
+	subtitle.name = "CallTimer" if active else "CallSubtitle"
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.anchor_left = 0.15
+	subtitle.anchor_right = 0.85
+	subtitle.anchor_top = 0.19
+	subtitle.anchor_bottom = 0.23
+	canvas.add_child(subtitle)
+	var avatar := _avatar_art(202)
+	avatar.anchor_left = 0.29
+	avatar.anchor_right = 0.71
+	avatar.anchor_top = 0.34
+	avatar.anchor_bottom = 0.53
+	avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	canvas.add_child(avatar)
+	if active:
+		_call_action_button(canvas, "☎", Color("#C62828"), 0.41, 0.72, func(): _finish_episode_call())
+		var timer := Timer.new()
+		timer.wait_time = 1.0
+		timer.autostart = true
+		timer.timeout.connect(func():
+			if current_screen != "active_call":
+				timer.stop()
+				return
+			active_call_seconds += 1
+			var label := canvas.get_node_or_null("CallTimer") as Label
+			if label != null:
+				label.text = "%02d:%02d" % [int(active_call_seconds / 60), active_call_seconds % 60]
+			if active_call_seconds >= active_call_duration:
+				_finish_episode_call()
+		)
+		canvas.add_child(timer)
+	else:
+		_call_action_button(canvas, "☎", Color("#C62828"), 0.25, 0.72, func(): show_screen("chat"), "Decline")
+		_call_action_button(canvas, "☎", Color("#4CAF50"), 0.57, 0.72, func(): _accept_episode_call(), "Accept")
+
+func _call_action_button(parent: Control, symbol: String, tint: Color, x: float, y: float, action: Callable, caption: String = "") -> Button:
+	var button := Button.new()
+	button.text = symbol
+	button.anchor_left = x
+	button.anchor_right = x + 0.18
+	button.anchor_top = y
+	button.anchor_bottom = y + 0.08
+	button.add_theme_font_size_override("font_size", 32)
+	button.add_theme_color_override("font_color", WHITE)
+	button.add_theme_stylebox_override("normal", _flat(tint, 16))
+	button.add_theme_stylebox_override("hover", _flat(tint.lightened(0.08), 16))
+	button.add_theme_stylebox_override("pressed", _flat(tint.darkened(0.12), 16))
+	button.pressed.connect(action)
+	parent.add_child(button)
+	if not caption.is_empty():
+		var label := _label(caption, 11, WHITE)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.anchor_left = x
+		label.anchor_right = x + 0.18
+		label.anchor_top = y + 0.085
+		label.anchor_bottom = y + 0.12
+		parent.add_child(label)
+	return button
+
+func _accept_episode_call() -> void:
+	active_call_seconds = 0
+	show_screen("active_call")
+
+func _finish_episode_call() -> void:
+	if current_screen != "active_call":
+		return
+	if chat_messages.is_empty():
+		chat_messages = [
+			{"text":"Sorry, I meant your contact 😊","incoming":true,"timestamp":"1:16 AM"},
+			{"text":"I see","incoming":false,"timestamp":"1:16 AM"},
+			{"text":"Hm","incoming":true,"timestamp":"1:16 AM"},
+			{"text":"Great 😌","incoming":true,"timestamp":"1:17 AM"},
+			{"text":"You know what I think?","incoming":false,"timestamp":"1:17 AM"},
+			{"text":"This is just a misunderstanding","incoming":false,"timestamp":"1:17 AM"}
+		]
+	chat_new_messages_start = chat_messages.size()
+	chat_messages.append_array([
+		{"text":"Well, guess I had better get going then","incoming":true,"timestamp":"1:18 AM"},
+		{"text":"I am sure Adam will turn up sooner or later","incoming":true,"timestamp":"1:18 AM"},
+		{"text":"And sorry for disturbing you 😊","incoming":true,"timestamp":"1:18 AM"}
+	])
+	show_screen("chat")
+	call_deferred("_scroll_chat_to_bottom")
+
+func _new_messages_divider() -> Control:
+	var outer := CenterContainer.new()
+	outer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var pill := PanelContainer.new()
+	pill.custom_minimum_size = Vector2(154, 32)
+	pill.add_theme_stylebox_override("panel", _flat(INCOMING, 18))
+	var label := _label("♧  NEW MESSAGES", 11, WHITE, true)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	pill.add_child(label)
+	outer.add_child(pill)
+	return outer
+
+func _scroll_chat_to_bottom() -> void:
+	if is_instance_valid(chat_scroll):
+		chat_scroll.scroll_vertical = int(chat_scroll.get_v_scroll_bar().max_value)
+
+func _build_dialer_screen(page: VBoxContainer) -> void:
 	var header := PanelContainer.new()
 	header.add_theme_stylebox_override("panel", _flat(NAVY, 0))
 	var hb := _padded_box(header, 16, 14, 16, 14)
