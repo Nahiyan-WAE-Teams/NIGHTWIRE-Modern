@@ -37,6 +37,10 @@ var active_call_number := "+1 431 893"
 var active_call_avatar_path := ""
 var active_call_seconds := 0
 var active_call_duration := 40
+var outgoing_call_mode := "unavailable"
+var outgoing_call_ring_duration := 18
+var voicemail_audio_path := ""
+var voicemail_message := "This person is not available at the moment. Please leave a voicemail."
 var chat_new_messages_start := -1
 var message_input: LineEdit
 var chat_scroll: ScrollContainer
@@ -181,7 +185,7 @@ func _screen_background(screen_name: String) -> Color:
 	match screen_name:
 		"home", "call":
 			return Color("#F2F3F6")
-		"incoming_call", "active_call":
+		"incoming_call", "active_call", "outgoing_call", "voicemail":
 			return Color("#1A1E2E")
 		"chat":
 			return CHAT_BG
@@ -251,7 +255,7 @@ func show_screen(screen_name: String) -> void:
 	var screen_feature := {"puzzle":"puzzle", "webfox":"webfox", "map":"map", "achievements":"achievements", "story":"stories", "gallery":"gallery"}.get(screen_name, "")
 	if not str(screen_feature).is_empty() and not is_ui_feature_visible(str(screen_feature)):
 		screen_name = "home"
-	if screen_name in ["call", "incoming_call", "active_call"] and not is_ui_feature_visible("calls"):
+	if screen_name in ["call", "incoming_call", "active_call", "outgoing_call", "voicemail"] and not is_ui_feature_visible("calls"):
 		screen_name = "apps"
 	if screen_name == "character_profile" and not is_ui_feature_visible("character_profiles"):
 		screen_name = "chat"
@@ -296,6 +300,12 @@ func show_screen(screen_name: String) -> void:
 		return
 	if screen_name == "incoming_call" or screen_name == "active_call":
 		_build_episode_call_screen(page, screen_name == "active_call")
+		return
+	if screen_name == "outgoing_call":
+		_build_outgoing_call_screen(page)
+		return
+	if screen_name == "voicemail":
+		_build_voicemail_screen(page)
 		return
 	if screen_name == "shop":
 		_build_shop_screen(page)
@@ -1117,6 +1127,94 @@ func present_incoming_call(number: String, duration_seconds: int = 40, avatar_as
 	active_call_seconds = 0
 	active_call_duration = max(1, duration_seconds)
 	show_screen("incoming_call")
+
+## Player-initiated calls are episode-configured. "unavailable" never auto-times out.
+func present_player_call(number: String, response_mode: String = "unavailable", ring_duration_seconds: int = 18, avatar_asset_path: String = "", voicemail_asset_path: String = "", announcement: String = "") -> void:
+	if not is_ui_feature_visible("calls"):
+		return
+	active_call_number = number
+	active_call_avatar_path = avatar_asset_path
+	outgoing_call_mode = "voicemail" if response_mode == "voicemail" else "unavailable"
+	outgoing_call_ring_duration = max(1, ring_duration_seconds)
+	voicemail_audio_path = voicemail_asset_path
+	voicemail_message = announcement if not announcement.is_empty() else "This person is not available at the moment. Please leave a voicemail."
+	show_screen("outgoing_call")
+	if outgoing_call_mode == "voicemail":
+		var ring_timer := get_tree().create_timer(float(outgoing_call_ring_duration))
+		ring_timer.timeout.connect(func():
+			if current_screen == "outgoing_call" and outgoing_call_mode == "voicemail":
+				show_screen("voicemail")
+				_play_voicemail_audio()
+		)
+
+func _build_outgoing_call_screen(page: VBoxContainer) -> void:
+	var canvas := Control.new()
+	canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	page.add_child(canvas)
+	var number_label := _label(active_call_number, 28, WHITE, true)
+	number_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	number_label.anchor_left = 0.10
+	number_label.anchor_right = 0.90
+	number_label.anchor_top = 0.15
+	number_label.anchor_bottom = 0.20
+	canvas.add_child(number_label)
+	var status := _label("Calling...", 13, WHITE)
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status.anchor_left = 0.15
+	status.anchor_right = 0.85
+	status.anchor_top = 0.205
+	status.anchor_bottom = 0.25
+	canvas.add_child(status)
+	var avatar := _avatar_art(202)
+	if not active_call_avatar_path.is_empty() and ResourceLoader.exists(active_call_avatar_path):
+		avatar.texture = load(active_call_avatar_path) as Texture2D
+	avatar.anchor_left = 0.29
+	avatar.anchor_right = 0.71
+	avatar.anchor_top = 0.35
+	avatar.anchor_bottom = 0.54
+	avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	canvas.add_child(avatar)
+	_call_action_button(canvas, "☎", Color("#C62828"), 0.41, 0.72, func(): _hang_up_outgoing_call())
+
+func _hang_up_outgoing_call() -> void:
+	if current_screen == "outgoing_call" or current_screen == "voicemail":
+		show_screen("chat")
+
+func _build_voicemail_screen(page: VBoxContainer) -> void:
+	var canvas := Control.new()
+	canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	page.add_child(canvas)
+	var title := _label("VOICEMAIL", 20, WHITE, true)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.anchor_left = 0.08
+	title.anchor_right = 0.92
+	title.anchor_top = 0.20
+	title.anchor_bottom = 0.26
+	canvas.add_child(title)
+	var announcement := _label(voicemail_message, 15, WHITE)
+	announcement.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	announcement.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	announcement.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	announcement.anchor_left = 0.12
+	announcement.anchor_right = 0.88
+	announcement.anchor_top = 0.34
+	announcement.anchor_bottom = 0.54
+	canvas.add_child(announcement)
+	var hangup := _call_action_button(canvas, "☎", Color("#C62828"), 0.41, 0.72, func(): _hang_up_outgoing_call())
+	hangup.tooltip_text = "End call"
+
+func _play_voicemail_audio() -> void:
+	if voicemail_audio_path.is_empty() or not ResourceLoader.exists(voicemail_audio_path):
+		return
+	var stream := load(voicemail_audio_path) as AudioStream
+	if stream == null:
+		return
+	var player := AudioStreamPlayer.new()
+	player.stream = stream
+	add_child(player)
+	player.finished.connect(func(): player.queue_free())
+	player.play()
 
 func _build_episode_call_screen(page: VBoxContainer, active: bool) -> void:
 	var canvas := Control.new()
