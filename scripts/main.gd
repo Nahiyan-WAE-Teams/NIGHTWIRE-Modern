@@ -484,7 +484,7 @@ func _build_home(body: VBoxContainer) -> void:
 			var story_button := Button.new()
 			story_button.flat = true
 			story_button.custom_minimum_size = Vector2(76, 82)
-			story_button.text = "◉\\n" + story_name
+			story_button.text = "◉\n" + story_name
 			story_button.add_theme_color_override("font_color", Color("#303545"))
 			story_button.pressed.connect(func(): show_screen("story"))
 			stories_row.add_child(story_button)
