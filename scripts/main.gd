@@ -709,6 +709,7 @@ func _build_apps(body: VBoxContainer) -> void:
 		progress_row.add_child(slot)
 	var fill_button := _button("🎁  FILL THE BAR", Color("#E58B32"), func(): _show_progress_dialog())
 	fill_button.custom_minimum_size.y = 44
+	progress_margin.add_child(fill_button)
 	body.add_child(progress_card)
 
 func _build_settings(body: VBoxContainer) -> void:
