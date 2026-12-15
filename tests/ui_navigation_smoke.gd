@@ -46,6 +46,21 @@ func _run() -> void:
 		return
 	print("UI_FEATURE_VISIBILITY_OK")
 
+	app.call("configure_character_profile", {
+		"name": "Test Character",
+		"identifier": "TEST-001",
+		"verified": true,
+		"subtitle": "Offline",
+		"fields": [{"label": "ABOUT", "value": "Fixture profile"}],
+		"media_enabled": true,
+		"media_count": 2,
+		"media_preview": ["PHOTO 01", "VIDEO 01"]
+	})
+	app.call("configure_character_media_folder", {
+		"title": "Test Character • Media",
+		"items": ["PHOTO 01", "VIDEO 01"]
+	})
+
 	var screens := ["splash", "title", "consent", "home", "profile", "customize", "apps", "call", "shop", "chat", "character_profile", "media_folder", "settings"]
 	for screen in screens:
 		app.call("show_screen", screen)
