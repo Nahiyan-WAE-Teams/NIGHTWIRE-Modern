@@ -21,6 +21,29 @@ func _run() -> void:
 	root.add_child(app)
 	await process_frame
 
+	app.call("configure_episode_features", {
+		"puzzle": "included_locked",
+		"webfox": "unlocked",
+		"map": "excluded",
+		"gallery": "temporarily_unavailable"
+	})
+	if bool(app.call("is_ui_feature_visible", "puzzle")):
+		_fail("Included-but-locked feature must be hidden by default")
+		return
+	if not bool(app.call("is_ui_feature_visible", "puzzle", true)):
+		_fail("Explicit locked-tile presentation should be supported")
+		return
+	if not bool(app.call("is_ui_feature_visible", "webfox")):
+		_fail("Unlocked feature should be visible")
+		return
+	if bool(app.call("is_ui_feature_visible", "map")):
+		_fail("Episode-excluded feature must remain hidden")
+		return
+	if not bool(app.call("is_ui_feature_visible", "gallery")):
+		_fail("Temporarily unavailable included feature should retain its entry point")
+		return
+	print("UI_FEATURE_VISIBILITY_OK")
+
 	var screens := ["splash", "title", "consent", "home", "profile", "customize", "apps", "call", "shop", "chat", "settings"]
 	for screen in screens:
 		app.call("show_screen", screen)
