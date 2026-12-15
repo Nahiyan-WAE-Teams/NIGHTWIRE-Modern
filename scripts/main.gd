@@ -81,6 +81,7 @@ var active_media_folder: Dictionary = {"title": "Shared media", "items": []}
 var episode_banner_data: Dictionary = {}
 var episode_stories: Array[Dictionary] = []
 var active_story: Dictionary = {}
+var ui_feature_content: Dictionary = {}
 
 func _ready() -> void:
 	feature_state = NightwireUIFeatureState.new()
@@ -127,6 +128,10 @@ func configure_messenger_content(banner_data: Dictionary, stories_data: Array, _
 	for story_value in stories_data:
 		if story_value is Dictionary:
 			episode_stories.append(story_value.duplicate(true))
+
+## Feature screen fixtures/data can be swapped without changing screen layouts.
+func configure_ui_feature_content(content: Dictionary) -> void:
+	ui_feature_content = content.duplicate(true)
 
 func _add_episode_banner(parent: VBoxContainer) -> void:
 	if episode_banner_data.is_empty():
@@ -1573,23 +1578,28 @@ func _build_dedicated_feature_screen(page: VBoxContainer, screen_id: String) -> 
 	match screen_id:
 		"puzzle":
 			body.add_child(_label("A reward waits beyond the frost.", 13, MUTED))
-			for reward_index in range(2):
-				var reward := _panel(Color("#DCE7F0") if reward_index == 0 else Color("#AEBBCB"), 16)
-				var reward_box := _padded_box(reward, 16, 18, 16, 18)
-				reward_box.add_child(_label("✦  DAILY REWARD" if reward_index == 0 else "🔒  NEXT REWARD", 15, Color("#273449"), true))
-				reward_box.add_child(_label("+5 XP" if reward_index == 0 else "Complete the next step to unlock", 13, Color("#3D5068"), true))
+			var rewards: Array = ui_feature_content.get("daily_rewards", [])
+			if rewards.is_empty():
+				body.add_child(_label("No daily rewards are configured for this episode.", 12, MUTED))
+			for reward_value in rewards:
+				var reward: Dictionary = reward_value if reward_value is Dictionary else {}
+				var locked := bool(reward.get("locked", false))
+				var reward_card := _panel(Color("#AEBBCB") if locked else Color("#DCE7F0"), 16)
+				var reward_box := _padded_box(reward_card, 16, 18, 16, 18)
+				reward_box.add_child(_label(("🔒  " if locked else "✦  ") + str(reward.get("title", "DAILY REWARD")), 15, Color("#273449"), true))
+				reward_box.add_child(_label(str(reward.get("description", "+5 XP")), 13, Color("#3D5068"), true))
 				var progress := ProgressBar.new()
 				progress.custom_minimum_size.y = 12
-				progress.value = 60 if reward_index == 0 else 0
+				progress.value = clampf(float(reward.get("progress", 0.0)), 0.0, 100.0)
 				reward_box.add_child(progress)
-				var claim := _button("CLAIM REWARD" if reward_index == 0 else "LOCKED", GOLD if reward_index == 0 else Color("#778397"), func():
-					_toast("Reward claim is awaiting episode reward data.")
+				var claim := _button("LOCKED" if locked else "CLAIM REWARD", GOLD if not locked else Color("#778397"), func():
+					_toast("Reward claiming will be connected to episode progression after UI validation.")
 				)
-				claim.disabled = reward_index != 0
+				claim.disabled = locked or not bool(reward.get("claimable", false))
 				reward_box.add_child(claim)
-				body.add_child(reward)
+				body.add_child(reward_card)
 			body.add_child(_label("DAILY REWARDS", 18, WHITE, true))
-			body.add_child(_label("Your next reward refreshes when the episode schedule allows it.", 12, MUTED))
+			body.add_child(_label("Reset timing and claim eligibility are supplied by episode state.", 12, MUTED))
 		"webfox":
 			var search_strip := _panel(Color("#493078"), 12)
 			var search_box := _padded_box(search_strip, 12, 10, 12, 10)
@@ -1619,34 +1629,70 @@ func _build_dedicated_feature_screen(page: VBoxContainer, screen_id: String) -> 
 			var map_title := _label("EPISODE MAP", 16, Color("#263448"), true)
 			map_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			map_box.add_child(map_title)
+			var locations: Array = ui_feature_content.get("map_locations", [])
 			var location_picker := OptionButton.new()
 			location_picker.add_item("Select a location")
-			location_picker.disabled = true
+			for location_value in locations:
+				var location: Dictionary = location_value if location_value is Dictionary else {"name": str(location_value)}
+				location_picker.add_item(str(location.get("name", "Location")))
+			location_picker.disabled = locations.is_empty()
 			map_box.add_child(location_picker)
+			var location_detail := _label("Map imagery and place details are supplied by the active episode.", 12, Color("#53647B"))
+			location_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			map_box.add_child(location_detail)
+			location_picker.item_selected.connect(func(index: int):
+				if index > 0 and index - 1 < locations.size():
+					var selected_value = locations[index - 1]
+					var selected_location: Dictionary = selected_value if selected_value is Dictionary else {"description": str(selected_value)}
+					location_detail.text = str(selected_location.get("description", selected_location.get("name", "Location selected.")))
+			)
 			body.add_child(map_panel)
-			body.add_child(_label("Map imagery and place data are supplied by the active episode.", 12, MUTED))
 		"achievements":
-			for item in ["FIRST CONTACT", "A NEW CONNECTION", "FOLLOW THE SIGNAL", "THE BIG PICTURE"]:
-				var achievement := _panel(Color("#F2E8D5"), 12)
+			var achievements: Array = ui_feature_content.get("achievements", [])
+			if achievements.is_empty():
+				body.add_child(_label("No achievements are configured for this episode yet.", 12, MUTED))
+			for achievement_value in achievements:
+				var achievement_data: Dictionary = achievement_value if achievement_value is Dictionary else {"title": str(achievement_value)}
+				var completed := bool(achievement_data.get("completed", false))
+				var achievement := _panel(Color("#F2E8D5") if completed else Color("#D8DAE1"), 12)
 				var achievement_box := _padded_box(achievement, 14, 12, 14, 12)
-				achievement_box.add_child(_label("✦   COMPLETED", 10, Color("#7D633A"), true))
-				achievement_box.add_child(_label(item, 14, Color("#25232A"), true))
-				achievement_box.add_child(_label("Episode achievement fixture", 11, Color("#77727A")))
+				achievement_box.add_child(_label("✦   COMPLETED" if completed else "○   IN PROGRESS", 10, Color("#7D633A") if completed else Color("#606775"), true))
+				achievement_box.add_child(_label(str(achievement_data.get("title", "Achievement")), 14, Color("#25232A"), true))
+				achievement_box.add_child(_label(str(achievement_data.get("description", "")), 11, Color("#77727A")))
+				if not completed:
+					var progress := ProgressBar.new()
+					progress.value = clampf(float(achievement_data.get("progress", 0.0)), 0.0, 100.0)
+					achievement_box.add_child(progress)
 				body.add_child(achievement)
 		"gallery":
 			var grid := GridContainer.new()
 			grid.columns = 3
 			grid.add_theme_constant_override("h_separation", 8)
 			grid.add_theme_constant_override("v_separation", 8)
-			for index in range(9):
-				var tile := _panel(Color("#283044"), 10)
+			var gallery_items: Array = ui_feature_content.get("gallery_items", [])
+			for item_value in gallery_items:
+				var item: Dictionary = item_value if item_value is Dictionary else {"title": str(item_value)}
+				var item_title := str(item.get("title", "MEDIA"))
+				var is_video := str(item.get("type", "image")).to_lower() == "video"
+				var tile := _button(item_title + ("\n▶" if is_video else ""), Color("#283044"), func():
+					_toast("Gallery item selected: " + item_title)
+				)
 				tile.custom_minimum_size = Vector2(0, 105)
-				var tile_label := _label("MEDIA %02d" % (index + 1), 10, WHITE, true)
-				tile_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-				tile_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-				tile.add_child(tile_label)
+				var asset := str(item.get("asset", ""))
+				if not asset.is_empty() and ResourceLoader.exists(asset):
+					var texture := TextureRect.new()
+					texture.texture = load(asset) as Texture2D
+					texture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+					texture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+					texture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+					texture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					tile.add_child(texture)
+					tile.move_child(texture, 0)
 				grid.add_child(tile)
-			body.add_child(grid)
+			if gallery_items.is_empty():
+				body.add_child(_label("No gallery media is available in this episode.", 12, MUTED))
+			else:
+				body.add_child(grid)
 
 func _build_story_viewer(page: VBoxContainer) -> void:
 	var header := PanelContainer.new()
