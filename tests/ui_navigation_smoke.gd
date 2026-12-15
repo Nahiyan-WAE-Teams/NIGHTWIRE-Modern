@@ -12,6 +12,16 @@ func _fail(message: String) -> void:
 	push_error(message)
 	quit(1)
 
+func _contains_text(node: Node, needle: String) -> bool:
+	if node is Label and (node as Label).text.contains(needle):
+		return true
+	if node is Button and (node as Button).text.contains(needle):
+		return true
+	for child in node.get_children():
+		if _contains_text(child, needle):
+			return true
+	return false
+
 func _run() -> void:
 	var packed := load("res://scenes/main.tscn") as PackedScene
 	if packed == null:
@@ -51,6 +61,31 @@ func _run() -> void:
 	app.get("feature_state").call("set_feature_state", "map", "unlocked")
 	app.get("feature_state").call("set_feature_state", "gallery", "unlocked")
 	print("UI_FEATURE_VISIBILITY_OK")
+
+	# Story entry points must be absent until episode story data is supplied.
+	app.call("show_screen", "home")
+	await process_frame
+	if _contains_text(app.get("root_layer"), "Eric") or _contains_text(app.get("root_layer"), "Jessy"):
+		_fail("Story rail should not render without configured episode stories")
+		return
+	app.call("configure_messenger_content", {
+		"text": "The signal is coming from the old station.",
+		"title": "EPISODE CLUE",
+		"description": "A new lead has been added to your investigation."
+	}, [
+		{"id": "story_eric_01", "name": "Eric", "subtitle": "2 hours ago", "caption": "Did you see this?", "asset": "res://missing_story_asset.png", "comments": ["Interesting clue."]}
+	])
+	app.call("show_screen", "home")
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "The signal is coming from the old station.") or not _contains_text(app.get("root_layer"), "Eric"):
+		_fail("Configured episode banner and story entry point did not render")
+		return
+	app.call("show_screen", "story")
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "STORY MEDIA UNAVAILABLE"):
+		_fail("Missing story media must show a clear fallback")
+		return
+	print("EPISODE_BANNER_AND_STORIES_OK")
 
 	app.call("configure_character_profile", {
 		"name": "Test Character",
