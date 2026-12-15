@@ -28,6 +28,16 @@ var message_input: LineEdit
 var chat_scroll: ScrollContainer
 var chat_messages: Array[Dictionary] = []
 var customize_tab := "BIO"
+var selected_avatar := 0
+var selected_frame := 0
+var selected_background := 0
+var profile_bio := {
+	"status": "",
+	"relationship": "",
+	"meet_me": "",
+	"social": "",
+	"zodiac": ""
+}
 var profile_scroll: ScrollContainer
 var consent_decided := false
 var consent_config := ConfigFile.new()
@@ -313,32 +323,84 @@ func _build_customize(body: VBoxContainer) -> void:
 	done.custom_minimum_size.x = 88
 	customize_actions.add_child(done)
 	body.add_child(customize_actions)
+
 	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 5)
 	for tab in ["BIO", "AVATAR", "FRAME", "BACKGROUND"]:
 		var selected := tab == customize_tab
 		var tab_name := tab
-		var b := _button(tab, WHITE if selected else FIELD, func(): customize_tab = tab_name; show_screen("customize"))
-		b.add_theme_color_override("font_color", Color("#171923"))
-		b.custom_minimum_size.x = 94
-		tabs.add_child(b)
+		var tab_button := _button(tab, WHITE if selected else FIELD, func():
+			customize_tab = tab_name
+			show_screen("customize")
+		)
+		tab_button.add_theme_font_size_override("font_size", 11)
+		tab_button.add_theme_color_override("font_color", Color("#171923"))
+		tab_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab_button.custom_minimum_size.x = 0
+		tabs.add_child(tab_button)
 	body.add_child(tabs)
+
 	if customize_tab == "BIO":
-		for item in ["Enter your status here...", "Relationship ...", "Meet me here ...", "Social media ...", "Zodiac sign ...", "Own panel"]:
-			_card_row(body, item, "✎", func(): _toast("Editor placeholder."), false)
-		body.add_child(_label("Customize your profile information.", 12, MUTED))
+		_add_bio_editor_row(body, "status", "Enter your status here...")
+		_add_bio_editor_row(body, "relationship", "Relationship ...")
+		_add_bio_editor_row(body, "meet_me", "Meet me here ...")
+		_add_bio_editor_row(body, "social", "Social media ...")
+		_add_bio_editor_row(body, "zodiac", "Zodiac sign ...")
+		var own := _panel(Color("#F5F5F7"), 13)
+		var own_box := _padded_box(own, 14, 12, 14, 12)
+		own_box.add_child(_label("OWN PANEL", 13, Color("#20232C"), true))
+		own_box.add_child(_label("Add a personal touch to your profile. Your own panel content will appear here.", 12, MUTED))
+		body.add_child(own)
 	else:
 		var grid := GridContainer.new()
-		grid.columns = 2 if customize_tab != "AVATAR" else 3
+		grid.columns = 3 if customize_tab == "AVATAR" else 2
 		grid.add_theme_constant_override("h_separation", 10)
 		grid.add_theme_constant_override("v_separation", 10)
-		for i in range(8):
-			var tile := _panel([Color("#29364A"), Color("#3D2B51"), Color("#243E48"), Color("#51402F")][i % 4], 16)
+		var item_count := 9 if customize_tab == "AVATAR" else 6
+		for i in range(item_count):
+			var index := i
+			var selected_index := selected_avatar if customize_tab == "AVATAR" else selected_frame if customize_tab == "FRAME" else selected_background
+			var is_selected := index == selected_index
+			var tile_color := Color("#4B3A68") if is_selected else [Color("#29364A"), Color("#3D2B51"), Color("#243E48"), Color("#51402F")][i % 4]
+			var tile := _button("", tile_color, func():
+				if customize_tab == "AVATAR":
+					selected_avatar = index
+				elif customize_tab == "FRAME":
+					selected_frame = index
+				else:
+					selected_background = index
+				show_screen("customize")
+			)
 			tile.custom_minimum_size = Vector2(0, 132 if customize_tab == "AVATAR" else 180)
-			var tbox := _padded_box(tile, 8, 8, 8, 8)
-			tbox.add_child(_label("◉" if customize_tab == "AVATAR" else "✧", 38, WHITE, true))
-			tbox.add_child(_label("PLACEHOLDER %02d" % (i + 1), 10, WHITE))
+			var caption := "AVATAR" if customize_tab == "AVATAR" else "FRAME" if customize_tab == "FRAME" else "BACKGROUND"
+			tile.text = ("✓ " if is_selected else "") + caption + " %02d" % (index + 1)
+			tile.add_theme_font_size_override("font_size", 11)
 			grid.add_child(tile)
 		body.add_child(grid)
+
+func _add_bio_editor_row(parent: VBoxContainer, key: String, placeholder: String) -> void:
+	var current_value := str(profile_bio.get(key, ""))
+	var display_value := current_value if not current_value.is_empty() else placeholder
+	_card_row(parent, display_value, "✎", func(): _edit_bio_field(key, placeholder), false)
+
+func _edit_bio_field(key: String, placeholder: String) -> void:
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "Edit profile"
+	dialog.dialog_text = placeholder
+	dialog.ok_button_text = "SAVE"
+	dialog.cancel_button_text = "CANCEL"
+	var editor := LineEdit.new()
+	editor.placeholder_text = placeholder
+	editor.text = str(profile_bio.get(key, ""))
+	editor.custom_minimum_size.x = 280
+	dialog.add_child(editor)
+	dialog.confirmed.connect(func():
+		profile_bio[key] = editor.text.strip_edges()
+		show_screen("customize")
+	)
+	dialog.canceled.connect(func(): dialog.queue_free())
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(340, 180))
 
 func _build_apps(body: VBoxContainer) -> void:
 	var grid := GridContainer.new()
