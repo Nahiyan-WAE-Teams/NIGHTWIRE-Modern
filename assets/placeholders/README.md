@@ -25,4 +25,10 @@ The UI is deliberately built around stable asset IDs and a single Moonvale-deriv
 
 ## Current status
 
-No final art has been supplied yet. Existing glyphs, color panels and procedural placeholders are temporary and intentionally replaceable.
+Initial replaceable SVG artwork is now present:
+- `title_background.svg` for the title screen.
+- `wae_studio_logo.svg` for original WAE STUDIO splash branding.
+- `profile_background.svg` for the profile backdrop.
+- `avatar_placeholder.svg` and `frame_placeholder.svg` for customization previews.
+
+These are deliberately generic temporary assets, not final character or story art. The asset paths are centralized in `scripts/ui/ui_catalog.gd`. Replace the files or update the registry paths when final art is ready. No final character, episode, shop or app artwork has been supplied yet.
