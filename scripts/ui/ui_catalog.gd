@@ -36,15 +36,24 @@ const BACKGROUNDS := [
 	{"id":"background_05","name":"Rain","asset":"res://assets/placeholders/profile_background.svg","owned":false,"is_new":false,"price":15},
 	{"id":"background_06","name":"Blue Hour","asset":"res://assets/placeholders/profile_background.svg","owned":false,"is_new":false,"price":18}
 ]
+## Feature visibility is episode-driven. "excluded" means no UI entry point is rendered.
+## "included_locked" is also hidden by default; a visible locked tile is an explicit screen-design choice.
+const FEATURE_DEFINITIONS := {
+	"puzzle": {"screen":"puzzle","navigation":"Puzzle","default_state":"excluded"},
+	"webfox": {"screen":"webfox","app_id":"browser","default_state":"excluded"},
+	"map": {"screen":"map","app_id":"map","default_state":"excluded"},
+	"gallery": {"screen":"gallery","app_id":"gallery","default_state":"excluded"},
+	"stories": {"screen":"story","default_state":"excluded"},
+	"achievements": {"screen":"achievements","default_state":"excluded"},
+	"media_folders": {"screen":"media_folder","default_state":"excluded"},
+	"calls": {"screen":"call","app_id":"phone","default_state":"excluded"}
+}
 const APPS := [
-	{"id":"phone","name":"Phone","icon":"☎","available":true,"is_new":false},
-	{"id":"gallery","name":"Gallery","icon":"▣","available":true,"is_new":true},
-	{"id":"shop","name":"Shop","icon":"◆","available":true,"is_new":false},
-	{"id":"notes","name":"Notes","icon":"▤","available":false,"is_new":false},
-	{"id":"browser","name":"Browser","icon":"◎","available":false,"is_new":false},
-	{"id":"mail","name":"Mail","icon":"✉","available":false,"is_new":false},
-	{"id":"map","name":"Map","icon":"⌖","available":false,"is_new":false},
-	{"id":"files","name":"Files","icon":"▧","available":false,"is_new":false}
+	{"id":"map","feature_id":"map","name":"Map","icon":"⌖","is_new":false},
+	{"id":"browser","feature_id":"webfox","name":"WebFox","icon":"◎","is_new":false},
+	{"id":"phone","feature_id":"calls","name":"Call","icon":"☎","is_new":false},
+	{"id":"gallery","feature_id":"gallery","name":"Gallery","icon":"▣","is_new":true},
+	{"id":"shop","name":"Gems","icon":"◆","always_available":true,"is_new":false}
 ]
 const SHOP_OFFERS := [
 	{"id":"gems_10","gems":"10","coins":"+ 20 coins","price":"৳120","extra":""},
