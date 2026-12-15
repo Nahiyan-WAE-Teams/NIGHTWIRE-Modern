@@ -293,10 +293,23 @@ func _handle_back() -> void:
 func _maybe_show_home_notification() -> void:
 	if notification_shown or current_screen != "home":
 		return
+	var notification_conversation: Dictionary = {}
+	for conversation_value in messenger_conversations:
+		var conversation: Dictionary = conversation_value
+		if bool(conversation.get("unread", false)):
+			notification_conversation = conversation.duplicate(true)
+			break
+	if notification_conversation.is_empty():
+		return
 	notification_shown = true
 	await get_tree().create_timer(1.2).timeout
 	if current_screen == "home":
-		NightwireUIOverlays.show_push_notification(notification_layer, "NIGHTWIRE  •  NEW MESSAGE", "+1 327 017 sent you a chat request.", func(): show_screen("chat"))
+		var sender := str(notification_conversation.get("name", "A contact"))
+		var preview := str(notification_conversation.get("preview", "sent you a message."))
+		NightwireUIOverlays.show_push_notification(notification_layer, "NIGHTWIRE  •  NEW MESSAGE", sender + ": " + preview, func():
+			configure_conversation(notification_conversation)
+			show_screen("chat")
+		)
 
 func _clear_root() -> void:
 	if spinner_tween != null and spinner_tween.is_running():
