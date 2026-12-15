@@ -116,6 +116,20 @@ func _run() -> void:
 		"media_count": 2,
 		"media_preview": ["PHOTO 01", "VIDEO 01"]
 	})
+	app.call("configure_player_profile", {
+		"name": "Test Player",
+		"identifier": "PLAYER-01",
+		"awards": "LEVEL 4",
+		"fields": [{"key": "status", "placeholder": "About me"}],
+		"progress": [{"title": "Episode 1", "progress": 64.0}]
+	})
+	app.call("show_screen", "profile")
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "Test Player") or not _contains_text(app.get("root_layer"), "PLAYER-01") or not _contains_text(app.get("root_layer"), "Episode 1"):
+		_fail("Player profile data did not populate its reusable UI")
+		return
+	print("PLAYER_PROFILE_DATA_OK")
+
 	app.call("configure_character_media_folder", {
 		"title": "Test Character • Media",
 		"items": [
