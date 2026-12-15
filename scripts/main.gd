@@ -1470,21 +1470,14 @@ func _accept_episode_call() -> void:
 func _finish_episode_call() -> void:
 	if current_screen != "active_call":
 		return
-	if chat_messages.is_empty():
-		chat_messages = [
-			{"text":"Sorry, I meant your contact 😊","incoming":true,"timestamp":"1:16 AM"},
-			{"text":"I see","incoming":false,"timestamp":"1:16 AM"},
-			{"text":"Hm","incoming":true,"timestamp":"1:16 AM"},
-			{"text":"Great 😌","incoming":true,"timestamp":"1:17 AM"},
-			{"text":"You know what I think?","incoming":false,"timestamp":"1:17 AM"},
-			{"text":"This is just a misunderstanding","incoming":false,"timestamp":"1:17 AM"}
-		]
-	chat_new_messages_start = chat_messages.size()
-	chat_messages.append_array([
-		{"text":"Well, guess I had better get going then","incoming":true,"timestamp":"1:18 AM"},
-		{"text":"I am sure Adam will turn up sooner or later","incoming":true,"timestamp":"1:18 AM"},
-		{"text":"And sorry for disturbing you 😊","incoming":true,"timestamp":"1:18 AM"}
-	])
+	var post_call_messages: Array = active_conversation.get("post_call_messages", [])
+	if not post_call_messages.is_empty():
+		chat_new_messages_start = chat_messages.size()
+		for message_value in post_call_messages:
+			if message_value is Dictionary:
+				chat_messages.append(message_value.duplicate(true))
+	else:
+		chat_new_messages_start = -1
 	show_screen("chat")
 	call_deferred("_scroll_chat_to_bottom")
 
