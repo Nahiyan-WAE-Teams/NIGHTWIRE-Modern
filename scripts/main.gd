@@ -624,19 +624,7 @@ func _panel(color: Color, radius: int) -> PanelContainer:
 	return p
 
 func _flat(color: Color, radius: int) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = color
-	s.corner_radius_top_left = radius
-	s.corner_radius_top_right = radius
-	s.corner_radius_bottom_left = radius
-	s.corner_radius_bottom_right = radius
-	s.shadow_color = Color(0, 0, 0, 0.20)
-	s.shadow_size = 4
-	s.content_margin_left = 10
-	s.content_margin_right = 10
-	s.content_margin_top = 8
-	s.content_margin_bottom = 8
-	return s
+	return NightwireUITheme.panel_style(color, radius)
 
 func _padded_box(parent: Control, left: int, top: int, right: int, bottom: int) -> VBoxContainer:
 	var margin := MarginContainer.new()
@@ -651,24 +639,10 @@ func _padded_box(parent: Control, left: int, top: int, right: int, bottom: int) 
 	return box
 
 func _label(value: String, size: int, color: Color, bold := false) -> Label:
-	var l := Label.new()
-	l.text = value
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", color)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	return l
+	return NightwireUITheme.make_label(value, size, color, bold)
 
 func _button(value: String, color: Color, action: Callable) -> Button:
-	var b := Button.new()
-	b.text = value
-	b.custom_minimum_size.y = 44
-	b.add_theme_font_size_override("font_size", 13)
-	b.add_theme_color_override("font_color", WHITE)
-	b.add_theme_stylebox_override("normal", _flat(color, 24))
-	b.add_theme_stylebox_override("hover", _flat(color.lightened(0.08), 24))
-	b.add_theme_stylebox_override("pressed", _flat(color.darkened(0.12), 24))
-	b.pressed.connect(action)
-	return b
+	return NightwireUITheme.make_button(value, color, action)
 
 func _toast(message: String) -> void:
 	for child in toast_layer.get_children():
