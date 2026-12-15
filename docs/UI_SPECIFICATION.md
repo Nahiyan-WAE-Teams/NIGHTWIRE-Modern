@@ -332,3 +332,14 @@ The UI catalogue defines what the application can render. Episode/player state d
 - [ ] Profile, currency, reward, map and achievement values are data-driven.
 - [ ] Group and secret chats use the shared conversation renderer.
 - [ ] Every new screen follows the same Moonvale-derived visual system; no Duskwood UI language is mixed in.
+
+## Incoming and active call sequence (reference clip 0s–59s)
+
+- Incoming call and active call are full-screen, solid `#1A1E2E` surfaces. They have no in-game header, bottom navigation, or in-game status-bar element. The OS status bar should be hidden on these states and remain visible in chat.
+- Incoming state: centered caller identifier at 15% height (28sp bold), subtitle at 19% (12sp), circular portrait at 35% (42% canvas width), red Decline and green Accept buttons at 72%. Both buttons are 18% canvas width, rounded 16px. Labels appear below.
+- Accept performs a hard cut to active call. Active state retains caller, timer (MM:SS, 12sp), and portrait; only the red end-call button remains, with no caption or other call controls.
+- Active timer increments once per second. The episode supplies call duration; the reference clip uses approximately 40 seconds. Ending the call performs a hard cut to chat.
+- Chat header includes a call action when the episode enables calls. The call event is invoked by episode/dialogue code through `present_incoming_call(number, duration_seconds)`; the call feature remains absent when excluded.
+- The reference conversation uses the existing incoming/outgoing bubble styles. After the call, three incoming messages are appended and separated from previous messages by a centered, non-interactive `NEW MESSAGES` pill. The chat scrolls to the latest message over the normal short scroll update.
+- The separate Apps dialer remains a distinct screen; it is not the incoming-call UI.
+- All identifiers, portrait art, dialogue, timestamps, and call duration are episode data/fixtures, not permanent global story content.
