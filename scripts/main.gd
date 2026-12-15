@@ -338,6 +338,11 @@ func _build_consent(page: VBoxContainer) -> void:
 	var policy := _label("By continuing, you confirm that you have read our Privacy Policy.", 11, MUTED)
 	policy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(policy)
+	var privacy_link := _button("READ PRIVACY POLICY", Color("#20283B"), func():
+		_show_info_dialog("PRIVACY POLICY", "The final privacy policy destination will be configured before release.")
+	)
+	privacy_link.custom_minimum_size.y = 36
+	box.add_child(privacy_link)
 	box.add_child(_button("ALLOW", PURPLE, func():
 		_save_consent(true)
 		_transition_to("home")
