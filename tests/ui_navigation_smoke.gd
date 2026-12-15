@@ -99,7 +99,24 @@ func _run() -> void:
 	})
 	app.call("configure_character_media_folder", {
 		"title": "Test Character • Media",
-		"items": ["PHOTO 01", "VIDEO 01"]
+		"items": [
+			{"title": "PHOTO 01", "type": "image", "favorite": true},
+			{"title": "VIDEO 01", "type": "video"}
+		]
+	})
+	app.call("configure_conversation", {
+		"name": "Test Character",
+		"identifier": "TEST-001",
+		"status": "offline",
+		"group": false,
+		"messages": [
+			{"text": "Sorry, I meant your contact 😊", "incoming": true, "timestamp": "1:16 AM"},
+			{"text": "I see", "incoming": false, "timestamp": "1:16 AM"},
+			{"text": "Hm", "incoming": true, "timestamp": "1:16 AM"},
+			{"text": "Great 😌", "incoming": true, "timestamp": "1:17 AM"},
+			{"text": "You know what I think?", "incoming": false, "timestamp": "1:17 AM"},
+			{"text": "This is just a misunderstanding", "incoming": false, "timestamp": "1:17 AM"}
+		]
 	})
 
 	var screens := ["splash", "title", "consent", "home", "profile", "customize", "apps", "call", "shop", "chat", "character_profile", "media_folder", "settings", "puzzle", "webfox", "map", "achievements", "story", "gallery"]
