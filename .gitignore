@@ -1,0 +1,19 @@
+# Godot generated data
+.godot/
+.import/
+.export/
+export.cfg
+
+# Android / Gradle outputs
+.gradle/
+build/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
