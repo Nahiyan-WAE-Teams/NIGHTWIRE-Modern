@@ -32,7 +32,8 @@ var profile_scroll: ScrollContainer
 var consent_decided := false
 var consent_config := ConfigFile.new()
 
-	# Load the player's analytics choice so the consent screen is not shown every launch.
+func _ready() -> void:
+	# Restore the player's analytics decision across launches.
 	var consent_error := consent_config.load("user://nightwire_settings.cfg")
 	if consent_error == OK:
 		consent_decided = consent_config.get_value("privacy", "analytics_decided", false)
@@ -44,7 +45,6 @@ var consent_config := ConfigFile.new()
 	if current_screen == "splash":
 		show_screen("title")
 
-	# Persist the decision, including a distinct allowed/declined value.
 func _save_consent(allowed: bool) -> void:
 	consent_decided = true
 	consent_config.set_value("privacy", "analytics_decided", true)
@@ -383,7 +383,6 @@ func _build_settings(body: VBoxContainer) -> void:
 		var value := entry
 		_card_row(body, value, "›", func(): _toast(value + " selected."), true)
 
-	# Rebuild chat from its local timeline, then scroll to the newest message.
 func _build_chat_screen(page: VBoxContainer) -> void:
 	var header := PanelContainer.new()
 	header.add_theme_stylebox_override("panel", _flat(NAVY, 0))
@@ -435,7 +434,6 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 	page.add_child(input_bar)
 	chat_scroll.call_deferred("ensure_control_visible", stack.get_child(stack.get_child_count() - 1)) if stack.get_child_count() > 0 else null
 
-	# Local prototype enqueue: preserve the message in memory before rebuilding the timeline.
 func _send_message() -> void:
 	if not is_instance_valid(message_input) or message_input.text.strip_edges().is_empty():
 		return
