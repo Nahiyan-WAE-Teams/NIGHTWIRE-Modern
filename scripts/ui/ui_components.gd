@@ -4,20 +4,21 @@ extends RefCounted
 
 static func currency_pill(symbol: String, amount: String, tint: Color) -> Control:
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", NightwireUITheme.panel_style(Color("#293247"), 18))
+	panel.add_theme_stylebox_override("panel", NightwireUITheme.panel_style(Color("#293247"), 22))
+	panel.custom_minimum_size = Vector2(74, 42)
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 8)
-	margin.add_theme_constant_override("margin_right", 8)
-	margin.add_theme_constant_override("margin_top", 3)
-	margin.add_theme_constant_override("margin_bottom", 3)
+	margin.add_theme_constant_override("margin_left", 11)
+	margin.add_theme_constant_override("margin_right", 11)
+	margin.add_theme_constant_override("margin_top", 5)
+	margin.add_theme_constant_override("margin_bottom", 5)
 	panel.add_child(margin)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 4)
+	row.add_theme_constant_override("separation", 6)
 	margin.add_child(row)
-	var icon_label := NightwireUITheme.make_label(symbol, 22, tint, true)
+	var icon_label := NightwireUITheme.make_label(symbol, 26, tint, true)
 	icon_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(icon_label)
-	var amount_label := NightwireUITheme.make_label(amount, 14, Color("#FFFFFF"), true)
+	var amount_label := NightwireUITheme.make_label(amount, 16, Color("#FFFFFF"), true)
 	amount_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(amount_label)
 	return panel
