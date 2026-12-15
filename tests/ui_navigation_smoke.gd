@@ -17,48 +17,52 @@ func _run() -> void:
 	if packed == null:
 		_fail("Main scene must load")
 		return
-	var app := packed.instantiate()
+	var app: Node = packed.instantiate()
 	root.add_child(app)
 	await process_frame
 
 	var screens := ["splash", "title", "consent", "home", "profile", "customize", "apps", "call", "shop", "chat", "settings"]
 	for screen in screens:
-		app.show_screen(screen)
+		app.call("show_screen", screen)
 		await process_frame
-		if app.current_screen != screen:
+		if str(app.get("current_screen")) != screen:
 			_fail("Screen navigation failed: " + screen)
 			return
-		if app.root_layer.get_child_count() < 2:
+		var root_layer := app.get("root_layer") as Control
+		if root_layer.get_child_count() < 2:
 			_fail("Screen did not create its root UI: " + screen)
 			return
 		print("UI_SCREEN_OK: ", screen)
 
 	for tab in ["AVATAR", "FRAME", "BACKGROUND", "BIO"]:
-		app.customize_tab = tab
-		app.show_screen("customize")
+		app.set("customize_tab", tab)
+		app.call("show_screen", "customize")
 		await process_frame
-		if app.current_screen != "customize":
+		if str(app.get("current_screen")) != "customize":
 			_fail("Customization tab failed: " + tab)
 			return
 
-	app.show_screen("chat")
+	app.call("show_screen", "chat")
 	await process_frame
-	if not is_instance_valid(app.message_input):
+	var message_input := app.get("message_input") as LineEdit
+	if not is_instance_valid(message_input):
 		_fail("Chat input was not created")
 		return
-	app.message_input.text = "UI smoke test"
-	app._send_message()
+	message_input.text = "UI smoke test"
+	app.call("_send_message")
 	await process_frame
-	if app.chat_messages.size() != 1 or str(app.chat_messages[0].get("text", "")) != "UI smoke test":
+	var messages: Array = app.get("chat_messages")
+	if messages.size() != 1 or str(messages[0].get("text", "")) != "UI smoke test":
 		_fail("Chat send interaction failed")
 		return
 
-	app._open_drawer()
+	app.call("_open_drawer")
 	await process_frame
-	if app.drawer_layer.get_child_count() != 2:
+	var drawer_layer := app.get("drawer_layer") as CanvasLayer
+	if drawer_layer.get_child_count() != 2:
 		_fail("Settings drawer did not open")
 		return
-	app._close_drawer()
+	app.call("_close_drawer")
 	await create_timer(0.35).timeout
 
 	app.queue_free()
