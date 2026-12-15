@@ -708,8 +708,7 @@ func _build_apps(body: VBoxContainer) -> void:
 		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		progress_row.add_child(slot)
 	var fill_button := _button("🎁  FILL THE BAR", Color("#E58B32"), func(): _show_progress_dialog())
-	fill_button.custom_minimum_size = Vector2(112, 44)
-	progress_row.add_child(fill_button)
+	fill_button.custom_minimum_size.y = 44
 	body.add_child(progress_card)
 
 func _build_settings(body: VBoxContainer) -> void:
@@ -894,8 +893,8 @@ func _build_call_screen(page: VBoxContainer) -> void:
 	grid.add_theme_constant_override("h_separation", 16)
 	grid.add_theme_constant_override("v_separation", 12)
 	center.add_child(grid)
-	var keys := ["1","2","3","4","5","6","7","8","9","*","0","+","#"]
-	var letters := ["","ABC","DEF","GHI","JKL","MNO","PQRS","TUV","WXYZ","","+","",""]
+	var keys := ["1","2","3","4","5","6","7","8","9","*","0","#"]
+	var letters := ["","ABC","DEF","GHI","JKL","MNO","PQRS","TUV","WXYZ","","+",""]
 	for i in range(keys.size()):
 		var key: String = str(keys[i])
 		var b := _button(key + "\n" + str(letters[i]), FIELD, func(): call_number.text += key)
