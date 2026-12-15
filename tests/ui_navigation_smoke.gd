@@ -27,7 +27,8 @@ func _run() -> void:
 		"map": "excluded",
 		"gallery": "temporarily_unavailable",
 		"character_profiles": "unlocked",
-		"media_folders": "unlocked"
+		"media_folders": "unlocked",
+		"calls": "unlocked"
 	})
 	if bool(app.call("is_ui_feature_visible", "puzzle")):
 		_fail("Included-but-locked feature must be hidden by default")
@@ -84,6 +85,27 @@ func _run() -> void:
 
 	app.call("show_screen", "chat")
 	await process_frame
+	app.call("present_incoming_call", "+1 431 893", 40)
+	await process_frame
+	if str(app.get("current_screen")) != "incoming_call":
+		_fail("Incoming call screen did not open")
+		return
+	app.call("_accept_episode_call")
+	await process_frame
+	if str(app.get("current_screen")) != "active_call":
+		_fail("Accept did not cut to active call")
+		return
+	app.call("_finish_episode_call")
+	await process_frame
+	if str(app.get("current_screen")) != "chat":
+		_fail("Call end did not return to chat")
+		return
+	var call_messages: Array = app.get("chat_messages")
+	if call_messages.size() < 9 or int(app.get("chat_new_messages_start")) < 1:
+		_fail("Post-call messages or new-message divider state missing")
+		return
+	print("EPISODE_CALL_FLOW_OK")
+
 	var message_input := app.get("message_input") as LineEdit
 	if not is_instance_valid(message_input):
 		_fail("Chat input was not created")
