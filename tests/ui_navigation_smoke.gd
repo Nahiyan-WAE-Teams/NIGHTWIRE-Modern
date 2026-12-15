@@ -261,6 +261,16 @@ func _run() -> void:
 		return
 	app.call("_hang_up_outgoing_call")
 	await process_frame
+	var previous_audio := AudioStreamPlayer.new()
+	app.add_child(previous_audio)
+	app.set("voicemail_player", previous_audio)
+	app.call("present_player_call", "+1 327 017", "unavailable", 1, "", "", "")
+	await process_frame
+	if is_instance_valid(previous_audio):
+		_fail("Starting a replacement call must stop and release previous call audio")
+		return
+	app.call("_hang_up_outgoing_call")
+	await process_frame
 	print("PLAYER_CALL_AND_VOICEMAIL_OK")
 
 
