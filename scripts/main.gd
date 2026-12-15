@@ -81,6 +81,7 @@ var active_character_profile: Dictionary = {
 var active_media_folder: Dictionary = {"title": "Shared media", "items": []}
 var episode_banner_data: Dictionary = {}
 var episode_stories: Array[Dictionary] = []
+var messenger_conversations: Array[Dictionary] = []
 var active_story: Dictionary = {}
 var ui_feature_content: Dictionary = {}
 
@@ -131,12 +132,16 @@ func configure_character_media_folder(folder_data: Dictionary) -> void:
 	active_media_folder = folder_data.duplicate(true)
 
 ## Optional episode banner and story rail. Empty data means no UI entry point.
-func configure_messenger_content(banner_data: Dictionary, stories_data: Array, _conversations_data: Array = []) -> void:
+func configure_messenger_content(banner_data: Dictionary, stories_data: Array, conversations_data: Array = []) -> void:
 	episode_banner_data = banner_data.duplicate(true)
 	episode_stories.clear()
+	messenger_conversations.clear()
 	for story_value in stories_data:
 		if story_value is Dictionary:
 			episode_stories.append(story_value.duplicate(true))
+	for conversation_value in conversations_data:
+		if conversation_value is Dictionary:
+			messenger_conversations.append(conversation_value.duplicate(true))
 
 ## Feature screen fixtures/data can be swapped without changing screen layouts.
 func configure_ui_feature_content(content: Dictionary) -> void:
@@ -556,47 +561,76 @@ func _build_home(body: VBoxContainer) -> void:
 			stories_row.add_child(story_button)
 		body.add_child(stories_row)
 	body.add_child(_section("MESSAGES", Color("#171923")))
-	var section_hint := _label("1 NEW REQUEST", 10, ACCENT, true)
-	body.add_child(section_hint)
-	var row := _panel(WHITE, 0)
-	var row_button := Button.new()
-	row_button.custom_minimum_size.y = 88
-	row_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row_button.flat = true
-	row_button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-	row_button.add_theme_stylebox_override("hover", _flat(Color("#F3F4F7"), 0))
-	row_button.pressed.connect(func(): show_screen("chat"))
-	var row_content := HBoxContainer.new()
-	row_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	row_content.add_theme_constant_override("separation", 12)
-	row_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row_button.add_child(row_content)
-	row_content.add_child(_avatar_art(54))
-	var contact_info := VBoxContainer.new()
-	contact_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	contact_info.alignment = BoxContainer.ALIGNMENT_CENTER
-	contact_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var contact_name := _label("+1 327 017", 15, Color("#171923"), true)
-	contact_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	contact_info.add_child(contact_name)
-	var last_message := _label("New chat request", 12, Color("#555B68"))
-	last_message.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	contact_info.add_child(last_message)
-	row_content.add_child(contact_info)
-	var unread := _label("●", 12, ACCENT, true)
-	unread.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	unread.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	row_content.add_child(unread)
-	var row_margin := MarginContainer.new()
-	row_margin.add_theme_constant_override("margin_left", 12)
-	row_margin.add_theme_constant_override("margin_right", 12)
-	row_margin.add_theme_constant_override("margin_top", 8)
-	row_margin.add_theme_constant_override("margin_bottom", 8)
-	row_margin.add_child(row_button)
-	row.add_child(row_margin)
-	body.add_child(row)
+	var unread_count := 0
+	for conversation_value in messenger_conversations:
+		var conversation: Dictionary = conversation_value
+		if bool(conversation.get("unread", false)):
+			unread_count += 1
+	if unread_count > 0:
+		body.add_child(_label("%d NEW REQUEST%s" % [unread_count, "" if unread_count == 1 else "S"], 10, ACCENT, true))
+	elif messenger_conversations.is_empty():
+		body.add_child(_label("No conversations are available in this episode yet.", 12, MUTED))
+	for conversation_value in messenger_conversations:
+		var conversation: Dictionary = conversation_value
+		var conversation_copy := conversation.duplicate(true)
+		var row := _panel(WHITE, 0)
+		var row_button := Button.new()
+		row_button.custom_minimum_size.y = 88
+		row_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row_button.flat = true
+		row_button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+		row_button.add_theme_stylebox_override("hover", _flat(Color("#F3F4F7"), 0))
+		row_button.pressed.connect(func():
+			configure_conversation(conversation_copy)
+			show_screen("chat")
+		)
+		var row_content := HBoxContainer.new()
+		row_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		row_content.add_theme_constant_override("separation", 12)
+		row_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row_button.add_child(row_content)
+		var avatar := _avatar_art(54)
+		var avatar_path := str(conversation.get("avatar_asset", ""))
+		if not avatar_path.is_empty() and ResourceLoader.exists(avatar_path):
+			avatar.texture = load(avatar_path) as Texture2D
+		row_content.add_child(avatar)
+		var contact_info := VBoxContainer.new()
+		contact_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		contact_info.alignment = BoxContainer.ALIGNMENT_CENTER
+		contact_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var contact_name := _label(str(conversation.get("name", "Unknown contact")), 15, Color("#171923"), true)
+		contact_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		contact_info.add_child(contact_name)
+		var last_message := _label(str(conversation.get("preview", "")), 12, Color("#555B68"))
+		last_message.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		contact_info.add_child(last_message)
+		var conversation_type := str(conversation.get("type", "")).to_upper()
+		if conversation_type in ["SECRET CHAT", "GROUP CHAT"]:
+			var type_label := _label(conversation_type, 9, PURPLE, true)
+			type_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			contact_info.add_child(type_label)
+		row_content.add_child(contact_info)
+		var trailing := VBoxContainer.new()
+		trailing.alignment = BoxContainer.ALIGNMENT_CENTER
+		trailing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var timestamp := _label(str(conversation.get("timestamp", "")), 10, MUTED)
+		timestamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		trailing.add_child(timestamp)
+		if bool(conversation.get("unread", false)):
+			var unread := _label("●", 12, ACCENT, true)
+			unread.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			trailing.add_child(unread)
+		row_content.add_child(trailing)
+		var row_margin := MarginContainer.new()
+		row_margin.add_theme_constant_override("margin_left", 12)
+		row_margin.add_theme_constant_override("margin_right", 12)
+		row_margin.add_theme_constant_override("margin_top", 8)
+		row_margin.add_theme_constant_override("margin_bottom", 8)
+		row_margin.add_child(row_button)
+		row.add_child(row_margin)
+		body.add_child(row)
 	var empty := Control.new()
-	empty.custom_minimum_size.y = 260
+	empty.custom_minimum_size.y = 220
 	body.add_child(empty)
 
 func _build_character_profile_screen(page: VBoxContainer) -> void:
