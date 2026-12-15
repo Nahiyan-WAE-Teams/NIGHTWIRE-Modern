@@ -193,8 +193,7 @@ func _run() -> void:
 	# Build the chat controls, then isolate the message-send assertion from fixtures.
 	app.call("show_screen", "chat")
 	await process_frame
-	app.set("chat_messages", [])
-	app.set("chat_new_messages_start", -1)
+	app.call("configure_conversation", {"name": "Test Character", "messages": []})
 	var message_input := app.get("message_input") as LineEdit
 	if not is_instance_valid(message_input):
 		_fail("Chat input was not created")
