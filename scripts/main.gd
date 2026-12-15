@@ -81,6 +81,7 @@ func _clear_root() -> void:
 	for child in root_layer.get_children():
 		child.queue_free()
 
+func show_screen(screen_name: String) -> void:
 	# Clear references to controls that are about to be freed with the previous screen.
 	message_input = null
 	chat_scroll = null
