@@ -128,6 +128,13 @@ func _run() -> void:
 		return
 	app.call("_hang_up_outgoing_call")
 	await process_frame
+	app.call("present_player_call", "+1 327 017", "scripted_answer", 1, "", "res://missing_scripted_answer.ogg", "")
+	await process_frame
+	if str(app.get("current_screen")) != "outgoing_call":
+		_fail("Missing scripted voice asset must not show a false connected call")
+		return
+	app.call("_hang_up_outgoing_call")
+	await process_frame
 	print("PLAYER_CALL_AND_VOICEMAIL_OK")
 
 
