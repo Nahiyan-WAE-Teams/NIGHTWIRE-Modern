@@ -22,13 +22,13 @@ static func currency_pill(symbol: String, amount: String, tint: Color) -> Contro
 	row.add_child(amount_label)
 	return panel
 
-static func bottom_navigation(current_screen: String, navigate: Callable) -> PanelContainer:
+static func bottom_navigation(current_screen: String, navigate: Callable, feature_state: NightwireUIFeatureState = null) -> PanelContainer:
 	var nav := PanelContainer.new()
 	nav.custom_minimum_size.y = 96
-	var style := NightwireUITheme.panel_style(Color("#FFFFFF"), 0)
+	var style := NightwireUITheme.panel_style(Color("#141A2A"), 0)
 	style.shadow_size = 0
 	style.border_width_top = 1
-	style.border_color = Color("#E3E5EA")
+	style.border_color = Color("#283149")
 	nav.add_theme_stylebox_override("panel", style)
 
 	var margin := MarginContainer.new()
@@ -44,11 +44,16 @@ static func bottom_navigation(current_screen: String, navigate: Callable) -> Pan
 
 	var tabs := [
 		{"id": "home", "icon": "▤", "name": "Chat"},
+		{"id": "puzzle", "feature": "puzzle", "icon": "▷", "name": "Puzzle"},
 		{"id": "profile", "icon": "●", "name": "Profile"},
 		{"id": "apps", "icon": "▦", "name": "Apps"},
-		{"id": "shop", "icon": "▣", "name": "Shop"}
+		{"id": "shop", "icon": "◆", "name": "Shop"}
 	]
 	for tab in tabs:
+		var feature_id := str(tab.get("feature", ""))
+		if not feature_id.is_empty():
+			if feature_state == null or not feature_state.is_feature_visible(feature_id):
+				continue
 		var target := str(tab["id"])
 		var active := current_screen == target or (current_screen == "call" and target == "apps")
 		var button := Button.new()
@@ -65,21 +70,32 @@ static func bottom_navigation(current_screen: String, navigate: Callable) -> Pan
 		content.alignment = BoxContainer.ALIGNMENT_CENTER
 		content.add_theme_constant_override("separation", 1)
 		content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var icon_label := NightwireUITheme.make_label(str(tab["icon"]), 26, Color("#151721") if active else Color("#8B909B"), active)
+		var icon_label := NightwireUITheme.make_label(str(tab["icon"]), 26, Color("#FFFFFF"), active)
 		icon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		icon_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		content.add_child(icon_label)
-		var name_label := NightwireUITheme.make_label(str(tab["name"]), 11, Color("#151721") if active else Color("#8B909B"), active)
+		var name_label := NightwireUITheme.make_label(str(tab["name"]), 11, Color("#FFFFFF"), true)
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		content.add_child(name_label)
 		button.add_child(content)
-		if target == "home" or target == "apps":
-			var indicator := NightwireUITheme.make_label("●", 9, Color("#FF2E63") if target == "home" else Color("#2DBD78"), true)
+
+		var badge_text := ""
+		var badge_color := Color("#FF2E63")
+		if target == "home":
+			badge_text = "●"
+		elif target == "profile":
+			badge_text = "◆"
+			badge_color = Color("#B58BFF")
+		elif target == "apps" and feature_state != null and feature_state.is_feature_visible("webfox"):
+			badge_text = "●"
+			badge_color = Color("#FFFFFF")
+		if not badge_text.is_empty():
+			var indicator := NightwireUITheme.make_label(badge_text, 10, badge_color, true)
 			indicator.anchor_left = 0.60
-			indicator.anchor_top = 0.18
-			indicator.anchor_right = 0.82
-			indicator.anchor_bottom = 0.42
+			indicator.anchor_top = 0.12
+			indicator.anchor_right = 0.86
+			indicator.anchor_bottom = 0.40
 			indicator.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			indicator.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			button.add_child(indicator)
