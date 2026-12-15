@@ -53,7 +53,7 @@ static func show_choice_sheet(layer: CanvasLayer, choices: Array, choose_action:
 	sheet.anchor_top = 1.0
 	sheet.anchor_bottom = 1.0
 	sheet.offset_top = 0
-	sheet.offset_bottom = 360
+	sheet.offset_bottom = 0
 	sheet.add_theme_stylebox_override("panel", NightwireUITheme.panel_style(Color("#111827"), 20))
 	layer.add_child(sheet)
 	var margin := MarginContainer.new()
@@ -77,8 +77,19 @@ static func show_choice_sheet(layer: CanvasLayer, choices: Array, choose_action:
 	var tween := layer.create_tween()
 	tween.set_parallel(true)
 	tween.tween_property(shade, "color:a", 0.55, 0.3)
-	tween.tween_property(sheet, "anchor_top", 1.0 - (minf(360.0, 1066.0) / 1066.0), 0.3)
+	tween.tween_property(sheet, "offset_top", -360.0, 0.3)
 
 static func close(layer: CanvasLayer) -> void:
-	for child in layer.get_children():
-		child.queue_free()
+	if layer.get_child_count() == 0:
+		return
+	var shade := layer.get_child(0) as Control
+	var sheet: Control = layer.get_child(1) as Control if layer.get_child_count() > 1 else null
+	var tween := layer.create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(shade, "color:a", 0.0, 0.3)
+	if is_instance_valid(sheet):
+		tween.tween_property(sheet, "offset_top", 0.0, 0.3)
+	tween.chain().tween_callback(func():
+		for child in layer.get_children():
+			child.queue_free()
+	)
