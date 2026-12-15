@@ -453,6 +453,9 @@ func _build_home(body: VBoxContainer) -> void:
 
 func _build_profile(body: VBoxContainer) -> void:
 	_add_fullscreen_asset(str(NightwireUICatalog.BRAND_ASSETS["profile_background"]))
+	var profile_top_space := Control.new()
+	profile_top_space.custom_minimum_size.y = 170
+	body.add_child(profile_top_space)
 	var card := _panel(Color("#F5F5F7"), 22)
 	var box := _padded_box(card, 18, 20, 18, 20)
 	var avatar := _avatar_art(92)
