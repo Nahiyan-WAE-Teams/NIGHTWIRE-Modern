@@ -51,8 +51,11 @@ var profile_bio := {
 var profile_scroll: ScrollContainer
 var consent_decided := false
 var consent_config := ConfigFile.new()
+var feature_state: NightwireUIFeatureState
 
 func _ready() -> void:
+	feature_state = NightwireUIFeatureState.new()
+	feature_state.configure_episode({})
 	# Restore the player's analytics decision across launches.
 	var consent_error := consent_config.load("user://nightwire_settings.cfg")
 	if consent_error == OK:
@@ -69,6 +72,17 @@ func _ready() -> void:
 	await get_tree().create_timer(2.0).timeout
 	if current_screen == "splash":
 		show_screen("title")
+
+## Episode data configures feature states; screens query this before rendering entry points.
+func configure_episode_features(feature_states: Dictionary) -> void:
+	if feature_state == null:
+		feature_state = NightwireUIFeatureState.new()
+	feature_state.configure_episode(feature_states)
+
+func is_ui_feature_visible(feature_id: String, show_locked_tile: bool = false) -> bool:
+	if feature_state == null:
+		return false
+	return feature_state.is_feature_visible(feature_id, show_locked_tile)
 
 func _save_profile_preferences() -> void:
 	consent_config.set_value("profile", "bio", profile_bio)
