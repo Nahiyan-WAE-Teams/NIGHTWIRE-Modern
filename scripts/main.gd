@@ -31,8 +31,8 @@ var customize_tab := "BIO"
 var profile_scroll: ScrollContainer
 
 func _ready() -> void:
-	get_viewport().content_scale_size = Vector2i(480, 1066)
-	get_viewport().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	get_window().content_scale_size = Vector2i(480, 1066)
+	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	_build_layers()
 	show_screen("splash")
 	await get_tree().create_timer(2.0).timeout
@@ -416,6 +416,7 @@ func _build_shop_screen(page: VBoxContainer) -> void:
 		_card_row(body, offer_text, "BUY", func(): _toast("Temporary purchase placeholder."), true)
 	var restore := _button("RESTORE PURCHASES", Color("#392451"), func(): _toast("Purchases are not connected yet."))
 	body.add_child(restore)
+	_build_bottom_nav(page)
 
 func _build_bottom_nav(page: VBoxContainer) -> void:
 	var nav := PanelContainer.new()
