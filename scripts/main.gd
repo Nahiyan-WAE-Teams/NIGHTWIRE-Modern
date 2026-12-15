@@ -305,9 +305,9 @@ func _build_title(page: VBoxContainer) -> void:
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page.add_child(subtitle)
 	_add_spinner(page)
-	var image_placeholder := _panel(Color("#18243A"), 0)
-	image_placeholder.custom_minimum_size.y = 240
-	page.add_child(image_placeholder)
+	var title_art_space := Control.new()
+	title_art_space.custom_minimum_size.y = 240
+	page.add_child(title_art_space)
 	var bottom := Control.new()
 	bottom.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(bottom)
