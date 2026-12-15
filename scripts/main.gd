@@ -31,7 +31,8 @@ var customize_tab := "BIO"
 var selected_avatar := 0
 var selected_frame := 0
 var selected_background := 0
-var profile_bio := {
+var achievement_notifications_enabled := false
+var profile_bio :=
 	"status": "",
 	"relationship": "",
 	"meet_me": "",
@@ -292,26 +293,75 @@ func _build_home(body: VBoxContainer) -> void:
 func _build_profile(body: VBoxContainer) -> void:
 	var card := _panel(Color("#F5F5F7"), 22)
 	var box := _padded_box(card, 18, 20, 18, 20)
-	box.add_child(_label("◉", 72, Color("#9298A5"), true))
+	var avatar := _label("◉", 72, Color("#9298A5"), true)
+	avatar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(avatar)
 	var name := _label("+1 204 966", 16, Color("#171923"), true)
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(name)
 	var edit := _button("✎  CUSTOMIZE", Color("#E5E6EB"), func(): show_screen("customize"))
 	edit.add_theme_color_override("font_color", Color("#242633"))
+	edit.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(edit)
 	body.add_child(card)
+
 	for entry in ["Say something about yourself", "Relationship ...", "Meet me here ...", "Social media ...", "Zodiac sign ..."]:
-		_card_row(body, entry, "›", func(): _toast("Profile field selected."), false)
+		_card_row(body, entry, "›", func(): show_screen("customize"), false)
+
 	_card_row(body, "AWARDS", "★  LEVEL 1", func(): _toast("No achievements yet."), false)
-	body.add_child(_section("MEDIA", Color("#171923")))
+	var media_heading := HBoxContainer.new()
+	media_heading.add_child(_label("MEDIA", 13, Color("#171923"), true))
+	var media_spacer := Control.new()
+	media_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	media_heading.add_child(media_spacer)
+	media_heading.add_child(_button("VIEW ALL  ›", WHITE, func(): _toast("Media collection is empty.")))
+	body.add_child(media_heading)
 	body.add_child(_label("☆  Bookmark your favorite media content for it to show up here.", 12, MUTED))
-	body.add_child(_section("ACHIEVEMENTS", Color("#171923")))
-	body.add_child(_label("Your progress will appear here as you play.", 12, MUTED))
-	for label in ["Episode 1", "General"]:
-		_card_row(body, label, "0%", func(): pass, false)
-	body.add_child(_section("NOTIFICATIONS", Color("#171923")))
-	_card_row(body, "Notifications for achievements", "OFF", func(): _toast("Notification preference."), false)
+
+	var achievements_heading := HBoxContainer.new()
+	achievements_heading.add_child(_label("ACHIEVEMENTS", 13, Color("#171923"), true))
+	var achievements_spacer := Control.new()
+	achievements_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	achievements_heading.add_child(achievements_spacer)
+	achievements_heading.add_child(_button("VIEW ALL  ›", WHITE, func(): _toast("No achievements unlocked yet.")))
+	body.add_child(achievements_heading)
+	body.add_child(_label("Track your progress and see what you have accomplished.", 12, MUTED))
+	_profile_progress_row(body, "Episode 1", 0)
+	_profile_progress_row(body, "General", 0)
+
+	var notification_row := HBoxContainer.new()
+	notification_row.add_child(_label("Notifications", 13, Color("#171923"), true))
+	var notification_spacer := Control.new()
+	notification_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	notification_row.add_child(notification_spacer)
+	var toggle := _button("ON" if achievement_notifications_enabled else "OFF", GREEN if achievement_notifications_enabled else FIELD, func():
+		achievement_notifications_enabled = not achievement_notifications_enabled
+		show_screen("profile")
+	)
+	toggle.add_theme_color_override("font_color", Color("#20232C"))
+	toggle.custom_minimum_size = Vector2(62, 32)
+	notification_row.add_child(toggle)
+	body.add_child(notification_row)
+	body.add_child(_label("Notifications for achievements", 11, MUTED))
 	body.add_child(_section("SHARE 🔥", ACCENT))
+	body.add_child(_label("Let others know who you are and what you've achieved so far.", 12, MUTED))
+
+func _profile_progress_row(parent: VBoxContainer, title: String, value: float) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.add_child(_label(title, 12, Color("#20232C")))
+	var progress := ProgressBar.new()
+	progress.min_value = 0
+	progress.max_value = 100
+	progress.value = value
+	progress.show_percentage = false
+	progress.custom_minimum_size = Vector2(0, 8)
+	progress.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(progress)
+	var percent := _label("%d%%" % int(value), 11, MUTED)
+	percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(percent)
+	parent.add_child(row)
 
 func _build_customize(body: VBoxContainer) -> void:
 	var customize_actions := HBoxContainer.new()
@@ -397,6 +447,7 @@ func _edit_bio_field(key: String, placeholder: String) -> void:
 	dialog.confirmed.connect(func():
 		profile_bio[key] = editor.text.strip_edges()
 		show_screen("customize")
+		dialog.queue_free()
 	)
 	dialog.canceled.connect(func(): dialog.queue_free())
 	add_child(dialog)
