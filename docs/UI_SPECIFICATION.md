@@ -343,3 +343,15 @@ The UI catalogue defines what the application can render. Episode/player state d
 - The reference conversation uses the existing incoming/outgoing bubble styles. After the call, three incoming messages are appended and separated from previous messages by a centered, non-interactive `NEW MESSAGES` pill. The chat scrolls to the latest message over the normal short scroll update.
 - The separate Apps dialer remains a distinct screen; it is not the incoming-call UI.
 - All identifiers, portrait art, dialogue, timestamps, and call duration are episode data/fixtures, not permanent global story content.
+
+
+## Player-initiated calls, unavailable characters and voicemail
+
+Two independent call directions must be supported by the same episode-aware call feature:
+
+1. **Player calls a character, character unavailable:** show a full-screen outgoing-call state with the character identifier, portrait and `Calling...`. This state has no automatic timeout, no automatic voicemail and no fake answer. It persists until the player taps the red hang-up button or the episode explicitly changes the call state.
+2. **Player calls a character, character does not answer and voicemail is configured:** show `Calling...` while ringing for the episode-configured ring duration. Then transition to a voicemail announcement screen and play the episode-provided voice asset. Default announcement copy: “This person is not available at the moment. Please leave a voicemail.” The copy and audio path are episode data. Hang-up remains available.
+3. **No voicemail asset:** do not synthesize or pretend that audio played. Keep the announcement text visible and allow hang-up. The audio player starts only when a valid episode audio asset is supplied.
+4. **Character calls player:** retain the incoming-call and active-call states already specified. This direction is independent from the player's outgoing call response mode.
+
+Implementation entry point: `present_player_call(number, response_mode, ring_duration_seconds, avatar_asset_path, voicemail_asset_path, announcement)`. Valid response modes are `unavailable` (persistent Calling...) and `voicemail` (ring, then announcement/audio). Calls are rejected/hidden when the active episode excludes calls. A player hang-up cancels the practical call flow: delayed voicemail callbacks must check that the outgoing-call screen is still active before changing screens.
