@@ -170,6 +170,42 @@ func _run() -> void:
 			return
 		print("UI_SCREEN_OK: ", screen)
 
+	var hidden_features := ["calls", "character_profiles", "media_folders", "achievements", "stories", "webfox", "map", "gallery", "puzzle"]
+	for feature_id in hidden_features:
+		app.get("feature_state").call("set_feature_state", feature_id, "excluded")
+	app.call("show_screen", "chat")
+	await process_frame
+	if _contains_text(app.get("root_layer"), "◉"):
+		_fail("Excluded character profile must not leave a chat entry point")
+		return
+	app.call("show_screen", "profile")
+	await process_frame
+	if _contains_text(app.get("root_layer"), "ACHIEVEMENTS") or _contains_text(app.get("root_layer"), "MEDIA"):
+		_fail("Excluded achievements or media must not leave profile entry points")
+		return
+	app.call("show_screen", "apps")
+	await process_frame
+	for hidden_label in ["Call", "WebFox", "Map", "Gallery"]:
+		if _contains_text(app.get("root_layer"), hidden_label):
+			_fail("Excluded app entry point remained visible: " + hidden_label)
+			return
+	app.call("show_screen", "home")
+	await process_frame
+	if _contains_text(app.get("root_layer"), "◉\\nEric"):
+		_fail("Excluded stories must not leave a story rail entry point")
+		return
+	app.call("show_screen", "character_profile")
+	if str(app.get("current_screen")) != "chat":
+		_fail("Excluded character profile route must redirect safely")
+		return
+	app.call("show_screen", "call")
+	if str(app.get("current_screen")) != "apps":
+		_fail("Excluded calls route must redirect safely")
+		return
+	for feature_id in hidden_features:
+		app.get("feature_state").call("set_feature_state", feature_id, "unlocked")
+	print("EXCLUDED_FEATURE_ENTRY_POINTS_OK")
+
 	for tab in ["AVATAR", "FRAME", "BACKGROUND", "BIO"]:
 		app.set("customize_tab", tab)
 		app.call("show_screen", "customize")
