@@ -1,5 +1,9 @@
 name: NIGHTWIRE UI validation
 
+concurrency:
+  group: nightwire-ui-validation-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main]
