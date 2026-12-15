@@ -1924,10 +1924,10 @@ func _build_shop_screen(page: VBoxContainer) -> void:
 	_add_episode_banner(body)
 
 	# Featured packages are deliberately presentation-only until a real store is integrated.
-	var featured := [
+	var featured: Array = ui_feature_content.get("featured_shop_offers", [
 		{"title":"BEGINNERS PACKAGE", "gems":"125 GEMS", "coins":"+ 250 COINS", "price":"৳ 1,300", "extra":"35% EXTRA", "gift":"🎁", "ribbon":"STARTER DEAL"},
 		{"title":"BEST OFFER", "gems":"1,500 GEMS", "coins":"+ 2,000 COINS", "price":"৳ 13,000", "extra":"50% EXTRA", "gift":"🧰", "ribbon":"BEST VALUE"}
-	]
+	])
 	for item in featured:
 		var card := _panel(Color("#392052"), 16)
 		var card_box := _padded_box(card, 12, 10, 12, 10)
@@ -1959,7 +1959,7 @@ func _build_shop_screen(page: VBoxContainer) -> void:
 		card_box.add_child(content_row)
 		body.add_child(card)
 
-	var offers := NightwireUICatalog.get_items("SHOP")
+	var offers: Array = ui_feature_content.get("shop_offers", NightwireUICatalog.get_items("SHOP"))
 	var visible_offer_count: int = offers.size() if shop_more_expanded else mini(3, offers.size())
 	for offer_index in range(visible_offer_count):
 		var offer: Dictionary = offers[offer_index]
@@ -1990,7 +1990,7 @@ func _build_shop_screen(page: VBoxContainer) -> void:
 	)
 	body.add_child(more)
 	if shop_more_expanded:
-		body.add_child(_label("All seven configured gem packages are listed above. Additional regional offers can be added through the shop catalogue without changing this screen.", 11, MUTED))
+		body.add_child(_label("%d configured gem packages are listed above. Regional offers can be changed without changing this screen." % offers.size(), 11, MUTED))
 	var restore := _button("RESTORE PURCHASES", Color("#21113A"), func(): _toast("Restore purchases will be connected to the app store before release."))
 	restore.add_theme_color_override("font_color", MUTED)
 	body.add_child(restore)
