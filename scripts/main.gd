@@ -99,6 +99,13 @@ func is_ui_feature_visible(feature_id: String, show_locked_tile: bool = false) -
 		return false
 	return feature_state.is_feature_visible(feature_id, show_locked_tile)
 
+## Episode data can replace every character field and media item without changing the renderer.
+func configure_character_profile(profile_data: Dictionary) -> void:
+	active_character_profile = profile_data.duplicate(true)
+
+func configure_character_media_folder(folder_data: Dictionary) -> void:
+	active_media_folder = folder_data.duplicate(true)
+
 func _save_profile_preferences() -> void:
 	consent_config.set_value("profile", "bio", profile_bio)
 	consent_config.set_value("profile", "avatar", selected_avatar)
