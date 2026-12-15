@@ -29,11 +29,8 @@ func _run() -> void:
 		"character_profiles": "unlocked",
 		"media_folders": "unlocked",
 		"calls": "unlocked",
-		"puzzle": "unlocked",
-		"map": "unlocked",
 		"achievements": "unlocked",
-		"stories": "unlocked",
-		"gallery": "unlocked"
+		"stories": "unlocked"
 	})
 	if bool(app.call("is_ui_feature_visible", "puzzle")):
 		_fail("Included-but-locked feature must be hidden by default")
@@ -50,6 +47,9 @@ func _run() -> void:
 	if not bool(app.call("is_ui_feature_visible", "gallery")):
 		_fail("Temporarily unavailable included feature should retain its entry point")
 		return
+	app.call("feature_state").call("set_feature_state", "puzzle", "unlocked")
+	app.call("feature_state").call("set_feature_state", "map", "unlocked")
+	app.call("feature_state").call("set_feature_state", "gallery", "unlocked")
 	print("UI_FEATURE_VISIBILITY_OK")
 
 	app.call("configure_character_profile", {
