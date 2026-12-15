@@ -55,6 +55,11 @@ func _ready() -> void:
 	var consent_error := consent_config.load("user://nightwire_settings.cfg")
 	if consent_error == OK:
 		consent_decided = consent_config.get_value("privacy", "analytics_decided", false)
+		profile_bio = consent_config.get_value("profile", "bio", profile_bio)
+		selected_avatar = int(consent_config.get_value("profile", "avatar", 0))
+		selected_frame = int(consent_config.get_value("profile", "frame", 0))
+		selected_background = int(consent_config.get_value("profile", "background", 0))
+		achievement_notifications_enabled = bool(consent_config.get_value("profile", "achievement_notifications", false))
 	get_window().content_scale_size = Vector2i(480, 1066)
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	_build_layers()
@@ -62,6 +67,35 @@ func _ready() -> void:
 	await get_tree().create_timer(2.0).timeout
 	if current_screen == "splash":
 		show_screen("title")
+
+func _save_profile_preferences() -> void:
+	consent_config.set_value("profile", "bio", profile_bio)
+	consent_config.set_value("profile", "avatar", selected_avatar)
+	consent_config.set_value("profile", "frame", selected_frame)
+	consent_config.set_value("profile", "background", selected_background)
+	consent_config.set_value("profile", "achievement_notifications", achievement_notifications_enabled)
+	var save_error := consent_config.save("user://nightwire_settings.cfg")
+	if save_error != OK:
+		push_warning("NIGHTWIRE: Could not save profile preferences. Error: %s" % save_error)
+
+func _transition_to(screen_name: String) -> void:
+	var fade := ColorRect.new()
+	fade.color = Color(0, 0, 0, 0)
+	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fade.mouse_filter = Control.MOUSE_FILTER_STOP
+	root_layer.add_child(fade)
+	var tween := create_tween()
+	tween.tween_property(fade, "color:a", 1.0, 0.25)
+	await tween.finished
+	show_screen(screen_name)
+	var reveal := ColorRect.new()
+	reveal.color = Color(0, 0, 0, 1)
+	reveal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	reveal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root_layer.add_child(reveal)
+	var reveal_tween := create_tween()
+	reveal_tween.tween_property(reveal, "color:a", 0.0, 0.35)
+	reveal_tween.tween_callback(reveal.queue_free)
 
 func _save_consent(allowed: bool) -> void:
 	consent_decided = true
@@ -209,6 +243,7 @@ func _build_splash(page: VBoxContainer) -> void:
 	var studio_line := _label("WE ARE EVERYTHING", 10, MUTED, true)
 	studio_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page.add_child(studio_line)
+	_add_spinner(page)
 	var lower := Control.new()
 	lower.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(lower)
@@ -228,6 +263,7 @@ func _build_title(page: VBoxContainer) -> void:
 	var subtitle := _label("A STORY IN THE DARK", 14, ACCENT, true)
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page.add_child(subtitle)
+	_add_spinner(page)
 	var image_placeholder := _panel(Color("#18243A"), 0)
 	image_placeholder.custom_minimum_size.y = 240
 	page.add_child(image_placeholder)
@@ -236,9 +272,9 @@ func _build_title(page: VBoxContainer) -> void:
 	page.add_child(bottom)
 	var start := _button("START STORY", ACCENT, func():
 		if consent_decided:
-			show_screen("home")
+			_transition_to("home")
 		else:
-			show_screen("consent")
+			_transition_to("consent")
 	)
 	start.custom_minimum_size = Vector2(154, 48)
 	start.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -263,16 +299,32 @@ func _build_consent(page: VBoxContainer) -> void:
 	box.add_child(policy)
 	box.add_child(_button("ALLOW", PURPLE, func():
 		_save_consent(true)
-		show_screen("home")
+		_transition_to("home")
 	))
 	box.add_child(_button("DO NOT ALLOW", CARD, func():
 		_save_consent(false)
-		show_screen("home")
+		_transition_to("home")
 	))
 	page.add_child(card)
 	var end_space := Control.new()
 	end_space.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(end_space)
+
+func _add_spinner(parent: Control) -> void:
+	var spinner := HBoxContainer.new()
+	spinner.alignment = BoxContainer.ALIGNMENT_CENTER
+	spinner.add_theme_constant_override("separation", 4)
+	for index in range(8):
+		var dot := _label("●", 7, WHITE, true)
+		dot.modulate.a = 0.25 + (float(index) / 8.0) * 0.65
+		spinner.add_child(dot)
+	parent.add_child(spinner)
+	var pulse := create_tween()
+	pulse.set_loops()
+	for index in range(8):
+		var dot := spinner.get_child(index)
+		pulse.tween_property(dot, "modulate:a", 1.0, 0.12)
+		pulse.tween_property(dot, "modulate:a", 0.25, 0.12)
 
 func _build_header(page: VBoxContainer, screen_name: String) -> void:
 	var header := PanelContainer.new()
@@ -379,6 +431,7 @@ func _build_profile(body: VBoxContainer) -> void:
 	notification_row.add_child(notification_spacer)
 	var toggle := _button("ON" if achievement_notifications_enabled else "OFF", GREEN if achievement_notifications_enabled else FIELD, func():
 		achievement_notifications_enabled = not achievement_notifications_enabled
+		_save_profile_preferences()
 		show_screen("profile")
 	)
 	toggle.add_theme_color_override("font_color", Color("#20232C"))
@@ -467,6 +520,7 @@ func _build_customize(body: VBoxContainer) -> void:
 					selected_frame = index
 				else:
 					selected_background = index
+				_save_profile_preferences()
 				show_screen("customize")
 			)
 			tile.custom_minimum_size = Vector2(0, 132 if customize_tab == "AVATAR" else 180)
@@ -496,6 +550,7 @@ func _edit_bio_field(key: String, placeholder: String) -> void:
 	dialog.add_child(editor)
 	dialog.confirmed.connect(func():
 		profile_bio[key] = editor.text.strip_edges()
+		_save_profile_preferences()
 		show_screen("customize")
 		dialog.queue_free()
 	)
