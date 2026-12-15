@@ -28,6 +28,8 @@ var notification_layer: CanvasLayer
 var choice_layer: CanvasLayer
 var notification_shown := false
 var typing_preview_active := false
+var transition_busy := false
+var spinner_tween: Tween
 var shop_more_expanded := false
 var call_number: LineEdit
 var call_status := "READY"
@@ -79,6 +81,9 @@ func _save_profile_preferences() -> void:
 		push_warning("NIGHTWIRE: Could not save profile preferences. Error: %s" % save_error)
 
 func _transition_to(screen_name: String) -> void:
+	if transition_busy:
+		return
+	transition_busy = true
 	var fade := ColorRect.new()
 	fade.color = Color(0, 0, 0, 0)
 	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -95,7 +100,9 @@ func _transition_to(screen_name: String) -> void:
 	root_layer.add_child(reveal)
 	var reveal_tween := create_tween()
 	reveal_tween.tween_property(reveal, "color:a", 0.0, 0.35)
-	reveal_tween.tween_callback(reveal.queue_free)
+	await reveal_tween.finished
+	transition_busy = false
+	reveal.queue_free()
 
 func _save_consent(allowed: bool) -> void:
 	consent_decided = true
@@ -191,6 +198,8 @@ func _maybe_show_home_notification() -> void:
 		NightwireUIOverlays.show_push_notification(notification_layer, "NIGHTWIRE  •  NEW MESSAGE", "+1 327 017 sent you a chat request.", func(): show_screen("chat"))
 
 func _clear_root() -> void:
+	if spinner_tween != null and spinner_tween.is_running():
+		spinner_tween.kill()
 	for child in root_layer.get_children():
 		child.queue_free()
 
@@ -351,12 +360,12 @@ func _add_spinner(parent: Control) -> void:
 		dot.modulate.a = 0.25 + (float(index) / 8.0) * 0.65
 		spinner.add_child(dot)
 	parent.add_child(spinner)
-	var pulse := create_tween()
-	pulse.set_loops()
+	spinner_tween = create_tween()
+	spinner_tween.set_loops()
 	for index in range(8):
 		var dot := spinner.get_child(index)
-		pulse.tween_property(dot, "modulate:a", 1.0, 0.12)
-		pulse.tween_property(dot, "modulate:a", 0.25, 0.12)
+		spinner_tween.tween_property(dot, "modulate:a", 1.0, 0.12)
+		spinner_tween.tween_property(dot, "modulate:a", 0.25, 0.12)
 
 func _build_header(page: VBoxContainer, screen_name: String) -> void:
 	var header := PanelContainer.new()
@@ -775,6 +784,10 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 		var typing_bubble := _panel(INCOMING, 14)
 		var typing_label := _label("●   ●   ●", 12, Color("#D7D9E1"), true)
 		typing_bubble.add_child(typing_label)
+		var typing_pulse := create_tween()
+		typing_pulse.set_loops(2)
+		typing_pulse.tween_property(typing_label, "modulate:a", 0.35, 0.4)
+		typing_pulse.tween_property(typing_label, "modulate:a", 1.0, 0.4)
 		typing_row.add_child(typing_bubble)
 		stack.add_child(typing_row)
 	var bottom_space := Control.new()
