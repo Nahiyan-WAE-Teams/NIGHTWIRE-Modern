@@ -120,6 +120,15 @@ func _add_fullscreen_asset(path: String) -> void:
 	root_layer.add_child(image)
 	root_layer.move_child(image, 1)
 
+func _avatar_art(size: float = 56.0) -> TextureRect:
+	var avatar := TextureRect.new()
+	avatar.texture = load("res://assets/placeholders/avatar_placeholder.svg") as Texture2D
+	avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	avatar.custom_minimum_size = Vector2(size, size)
+	avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return avatar
+
 func _screen_background(screen_name: String) -> Color:
 	match screen_name:
 		"home", "call":
@@ -393,16 +402,36 @@ func _build_home(body: VBoxContainer) -> void:
 	var section_hint := _label("1 NEW REQUEST", 10, ACCENT, true)
 	body.add_child(section_hint)
 	var row := _panel(WHITE, 0)
-	var rb := _padded_box(row, 10, 16, 10, 16)
-	var button := Button.new()
-	button.text = "◉     +1 327 017\n        New chat request                                      ●"
-	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.custom_minimum_size.y = 74
-	button.add_theme_font_size_override("font_size", 15)
-	button.add_theme_color_override("font_color", Color("#171923"))
-	button.add_theme_stylebox_override("normal", _flat(WHITE, 0))
-	button.pressed.connect(func(): show_screen("chat"))
-	rb.add_child(button)
+	var row_button := Button.new()
+	row_button.custom_minimum_size.y = 88
+	row_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row_button.flat = true
+	row_button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	row_button.add_theme_stylebox_override("hover", _flat(Color("#F3F4F7"), 0))
+	row_button.pressed.connect(func(): show_screen("chat"))
+	var row_content := HBoxContainer.new()
+	row_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row_content.add_theme_constant_override("separation", 12)
+	row_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row_button.add_child(row_content)
+	row_content.add_child(_avatar_art(54))
+	var contact_info := VBoxContainer.new()
+	contact_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	contact_info.alignment = BoxContainer.ALIGNMENT_CENTER
+	contact_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	contact_info.add_child(_label("+1 327 017", 15, Color("#171923"), true))
+	contact_info.add_child(_label("New chat request", 12, Color("#555B68")))
+	row_content.add_child(contact_info)
+	var unread := _label("●", 12, ACCENT, true)
+	unread.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row_content.add_child(unread)
+	var row_margin := MarginContainer.new()
+	row_margin.add_theme_constant_override("margin_left", 12)
+	row_margin.add_theme_constant_override("margin_right", 12)
+	row_margin.add_theme_constant_override("margin_top", 8)
+	row_margin.add_theme_constant_override("margin_bottom", 8)
+	row_margin.add_child(row_button)
+	row.add_child(row_margin)
 	body.add_child(row)
 	var empty := Control.new()
 	empty.custom_minimum_size.y = 260
@@ -412,8 +441,8 @@ func _build_profile(body: VBoxContainer) -> void:
 	_add_fullscreen_asset("res://assets/placeholders/profile_background.svg")
 	var card := _panel(Color("#F5F5F7"), 22)
 	var box := _padded_box(card, 18, 20, 18, 20)
-	var avatar := _label("◉", 72, Color("#9298A5"), true)
-	avatar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var avatar := _avatar_art(92)
+	avatar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(avatar)
 	var name := _label("+1 204 966", 16, Color("#171923"), true)
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -493,6 +522,19 @@ func _build_customize(body: VBoxContainer) -> void:
 	done.custom_minimum_size.x = 88
 	customize_actions.add_child(done)
 	body.add_child(customize_actions)
+
+	var preview := _panel(Color("#F5F5F7"), 18)
+	var preview_box := _padded_box(preview, 14, 12, 14, 12)
+	var preview_avatar := _avatar_art(76)
+	preview_avatar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	preview_box.add_child(preview_avatar)
+	var preview_name := _label("YOUR PROFILE  •  +1 204 966", 13, Color("#20232C"), true)
+	preview_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	preview_box.add_child(preview_name)
+	var preview_hint := _label("Preview updates as you customize", 11, MUTED)
+	preview_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	preview_box.add_child(preview_hint)
+	body.add_child(preview)
 
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 5)
@@ -699,9 +741,8 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 		var message_line := HBoxContainer.new()
 		message_line.add_theme_constant_override("separation", 7)
 		if incoming:
-			var avatar := _label("◉", 25, Color("#A6ACB9"), true)
-			avatar.custom_minimum_size = Vector2(34, 34)
-			avatar.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+			var avatar := _avatar_art(34)
+			avatar.size_flags_vertical = Control.SIZE_SHRINK_END
 			message_line.add_child(avatar)
 		else:
 			var left_space := Control.new()
