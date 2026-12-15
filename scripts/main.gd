@@ -40,6 +40,19 @@ func _ready() -> void:
 	if current_screen == "splash":
 		show_screen("title")
 
+func _screen_background(screen_name: String) -> Color:
+	match screen_name:
+		"home", "call":
+			return Color("#F2F3F6")
+		"chat":
+			return CHAT_BG
+		"splash", "title":
+			return Color.BLACK
+		"shop":
+			return Color("#21113A")
+		_:
+			return BG
+
 func _build_layers() -> void:
 	root_layer = Control.new()
 	root_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -58,6 +71,10 @@ func _clear_root() -> void:
 func show_screen(screen_name: String) -> void:
 	current_screen = screen_name
 	_clear_root()
+	var background := ColorRect.new()
+	background.color = _screen_background(screen_name)
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root_layer.add_child(background)
 	var page := VBoxContainer.new()
 	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	page.add_theme_constant_override("separation", 0)
@@ -505,6 +522,11 @@ func _open_drawer() -> void:
 	margin.add_theme_constant_override("margin_bottom", 16)
 	margin.add_child(body)
 	scroll.add_child(margin)
+	var drawer_top := HBoxContainer.new()
+	var drawer_close := _button("‹  CLOSE", DRAWER, func(): _close_drawer())
+	drawer_close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	drawer_top.add_child(drawer_close)
+	body.add_child(drawer_top)
 	body.add_child(_label("◉   ID: NW_PLAYER_000001", 12, WHITE))
 	for item in ["SAVE / LOAD GAME PROGRESS", "RESET EPISODE", "RESTART STORY", "DELETE ACCOUNT", "◉     ◖     ☎     ⓘ", "Language: English", "Subtitles: Off", "OPEN HELP CENTER", "Subscribe to our newsletter", "Privacy Policy", "Data analysis and opt-out", "Personalized offerings", "Instagram     TikTok     X     Facebook", "NIGHTWIRE  •  WAE STUDIO"]:
 		var value := item
