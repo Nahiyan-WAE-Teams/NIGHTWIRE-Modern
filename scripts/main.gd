@@ -391,7 +391,7 @@ func _build_header(page: VBoxContainer, screen_name: String) -> void:
 	titles.add_child(_label(_screen_subtitle(screen_name), 11, MUTED))
 	row.add_child(titles)
 	if screen_name == "home":
-		var add_contact := _button("+", NAVY, func(): _toast("Contact requests are not connected yet."))
+		var add_contact := _button("+", NAVY, func(): _show_add_contact_dialog())
 		add_contact.custom_minimum_size.x = 36
 		row.add_child(add_contact)
 	row.add_child(_currency_pill("●", str(coins), GOLD))
@@ -1060,6 +1060,28 @@ func _handle_drawer_action(message: String) -> void:
 			_show_info_dialog("NEWSLETTER", "Newsletter signup will be connected only if enabled for the final release.")
 		_:
 			_toast(action)
+
+func _show_add_contact_dialog() -> void:
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "ADD CONTACT"
+	dialog.dialog_text = "Enter a contact identifier to preview a new request."
+	dialog.ok_button_text = "CONTINUE"
+	dialog.cancel_button_text = "CANCEL"
+	var contact_input := LineEdit.new()
+	contact_input.placeholder_text = "+1 000 000"
+	contact_input.custom_minimum_size.x = 270
+	dialog.add_child(contact_input)
+	add_child(dialog)
+	dialog.confirmed.connect(func():
+		var value := contact_input.text.strip_edges()
+		dialog.queue_free()
+		if value.length() < 3:
+			_toast("Enter a valid contact identifier.")
+		else:
+			_toast("Contact request preview for " + value + ". Contact service will be connected later.")
+	)
+	dialog.canceled.connect(func(): dialog.queue_free())
+	dialog.popup_centered(Vector2i(340, 190))
 
 func _show_save_load_dialog() -> void:
 	var dialog := AcceptDialog.new()
