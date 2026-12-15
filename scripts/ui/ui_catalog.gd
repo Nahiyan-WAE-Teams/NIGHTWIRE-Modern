@@ -2,6 +2,13 @@ class_name NightwireUICatalog
 extends RefCounted
 ## Replaceable UI catalogue. Screens consume IDs and metadata; artwork files can be swapped later.
 
+const BRAND_ASSETS := {
+	"title_background": "res://assets/placeholders/title_background.svg",
+	"studio_logo": "res://assets/placeholders/wae_studio_logo.svg",
+	"profile_background": "res://assets/placeholders/profile_background.svg",
+	"avatar_fallback": "res://assets/placeholders/avatar_placeholder.svg",
+	"frame_fallback": "res://assets/placeholders/frame_placeholder.svg"
+}
 const AVATARS := [
 	{"id":"avatar_01","name":"Default","asset":"res://assets/placeholders/avatar_placeholder.svg","owned":true,"is_new":false,"price":0},
 	{"id":"avatar_02","name":"Noir","asset":"res://assets/placeholders/avatar_placeholder.svg","owned":true,"is_new":false,"price":0},
