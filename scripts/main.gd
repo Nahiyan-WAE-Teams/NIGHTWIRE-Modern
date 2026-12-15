@@ -432,7 +432,8 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 	send.custom_minimum_size.x = 48
 	ir.add_child(send)
 	page.add_child(input_bar)
-	chat_scroll.call_deferred("ensure_control_visible", stack.get_child(stack.get_child_count() - 1)) if stack.get_child_count() > 0 else null
+	if stack.get_child_count() > 0:
+		chat_scroll.call_deferred("ensure_control_visible", stack.get_child(stack.get_child_count() - 1))
 
 func _send_message() -> void:
 	if not is_instance_valid(message_input) or message_input.text.strip_edges().is_empty():
