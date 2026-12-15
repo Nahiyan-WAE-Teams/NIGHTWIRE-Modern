@@ -919,6 +919,15 @@ func _build_settings(body: VBoxContainer) -> void:
 		_card_row(body, value, "›", func(): _toast(value + " selected."), true)
 
 func _build_chat_screen(page: VBoxContainer) -> void:
+	if chat_messages.is_empty():
+		chat_messages = [
+			{"text":"Sorry, I meant your contact 😊","incoming":true,"timestamp":"1:16 AM"},
+			{"text":"I see","incoming":false,"timestamp":"1:16 AM"},
+			{"text":"Hm","incoming":true,"timestamp":"1:16 AM"},
+			{"text":"Great 😌","incoming":true,"timestamp":"1:17 AM"},
+			{"text":"You know what I think?","incoming":false,"timestamp":"1:17 AM"},
+			{"text":"This is just a misunderstanding","incoming":false,"timestamp":"1:17 AM"}
+		]
 	var header := PanelContainer.new()
 	header.add_theme_stylebox_override("panel", _flat(NAVY, 0))
 	var hb := _padded_box(header, 14, 12, 14, 12)
