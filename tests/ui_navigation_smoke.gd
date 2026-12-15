@@ -25,7 +25,9 @@ func _run() -> void:
 		"puzzle": "included_locked",
 		"webfox": "unlocked",
 		"map": "excluded",
-		"gallery": "temporarily_unavailable"
+		"gallery": "temporarily_unavailable",
+		"character_profiles": "unlocked",
+		"media_folders": "unlocked"
 	})
 	if bool(app.call("is_ui_feature_visible", "puzzle")):
 		_fail("Included-but-locked feature must be hidden by default")
@@ -44,7 +46,7 @@ func _run() -> void:
 		return
 	print("UI_FEATURE_VISIBILITY_OK")
 
-	var screens := ["splash", "title", "consent", "home", "profile", "customize", "apps", "call", "shop", "chat", "settings"]
+	var screens := ["splash", "title", "consent", "home", "profile", "customize", "apps", "call", "shop", "chat", "character_profile", "media_folder", "settings"]
 	for screen in screens:
 		app.call("show_screen", screen)
 		await process_frame
