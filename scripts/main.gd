@@ -477,6 +477,18 @@ func _currency_pill(symbol: String, amount: String, tint: Color) -> Control:
 	return NightwireUIComponents.currency_pill(symbol, amount, tint)
 
 func _build_home(body: VBoxContainer) -> void:
+	if is_ui_feature_visible("stories"):
+		var stories_row := HBoxContainer.new()
+		stories_row.add_theme_constant_override("separation", 12)
+		for story_name in ["Eric", "Jessy", "Ash", "Charlie"]:
+			var story_button := Button.new()
+			story_button.flat = true
+			story_button.custom_minimum_size = Vector2(76, 82)
+			story_button.text = "◉\\n" + story_name
+			story_button.add_theme_color_override("font_color", Color("#303545"))
+			story_button.pressed.connect(func(): show_screen("story"))
+			stories_row.add_child(story_button)
+		body.add_child(stories_row)
 	body.add_child(_section("MESSAGES", Color("#171923")))
 	var section_hint := _label("1 NEW REQUEST", 10, ACCENT, true)
 	body.add_child(section_hint)
@@ -685,7 +697,10 @@ func _build_profile(body: VBoxContainer) -> void:
 	var achievements_spacer := Control.new()
 	achievements_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	achievements_heading.add_child(achievements_spacer)
-	achievements_heading.add_child(_button("VIEW ALL  ›", WHITE, func(): _toast("No achievements unlocked yet.")))
+	achievements_heading.add_child(_button("VIEW ALL  ›", WHITE, func():
+		if is_ui_feature_visible("achievements"):
+			show_screen("achievements")
+	))
 	body.add_child(achievements_heading)
 	body.add_child(_label("Track your progress and see what you have accomplished.", 12, MUTED))
 	_profile_progress_row(body, "Episode 1", 0)
@@ -887,7 +902,8 @@ func _build_apps(body: VBoxContainer) -> void:
 				"shop":
 					show_screen("shop")
 				"gallery":
-					_toast("Gallery is available when this episode provides media.")
+					if is_ui_feature_visible("gallery"):
+						show_screen("gallery")
 				"map":
 					if is_ui_feature_visible("map"):
 						show_screen("map")
