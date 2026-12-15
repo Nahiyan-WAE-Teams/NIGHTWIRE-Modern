@@ -248,6 +248,9 @@ func _clear_root() -> void:
 		child.queue_free()
 
 func show_screen(screen_name: String) -> void:
+	var screen_feature := {"puzzle":"puzzle", "webfox":"webfox", "map":"map", "achievements":"achievements", "story":"stories", "gallery":"gallery"}.get(screen_name, "")
+	if not str(screen_feature).is_empty() and not is_ui_feature_visible(str(screen_feature)):
+		screen_name = "home"
 	if screen_name in ["call", "incoming_call", "active_call"] and not is_ui_feature_visible("calls"):
 		screen_name = "apps"
 	if screen_name == "character_profile" and not is_ui_feature_visible("character_profiles"):
@@ -284,6 +287,9 @@ func show_screen(screen_name: String) -> void:
 		return
 	if screen_name == "media_folder":
 		_build_media_folder_screen(page)
+		return
+	if screen_name in ["puzzle", "webfox", "map", "achievements", "story", "gallery"]:
+		_build_dedicated_feature_screen(page, screen_name)
 		return
 	if screen_name == "call":
 		_build_dialer_screen(page)
@@ -883,9 +889,11 @@ func _build_apps(body: VBoxContainer) -> void:
 				"gallery":
 					_toast("Gallery is available when this episode provides media.")
 				"map":
-					_toast("Map screen is being built for episode-provided locations.")
+					if is_ui_feature_visible("map"):
+						show_screen("map")
 				"browser":
-					_toast("WebFox screen is being built. Search will be connected later.")
+					if is_ui_feature_visible("webfox"):
+						show_screen("webfox")
 		)
 		app_button.custom_minimum_size = Vector2(0, 88)
 		app_button.add_theme_color_override("font_color", GREEN if app_id == "phone" else Color("#7654C9") if app_id == "shop" else Color("#687080"))
@@ -1271,6 +1279,141 @@ func _build_dialer_screen(page: VBoxContainer) -> void:
 	dialer_actions.add_child(clear_key)
 	page.add_child(dialer_actions)
 	_build_bottom_nav(page)
+
+func _build_dedicated_feature_screen(page: VBoxContainer, screen_id: String) -> void:
+	if screen_id == "story":
+		_build_story_viewer(page)
+		return
+	var header := PanelContainer.new()
+	header.add_theme_stylebox_override("panel", _flat(NAVY, 0))
+	var header_box := _padded_box(header, 14, 10, 14, 10)
+	var header_row := HBoxContainer.new()
+	header_box.add_child(header_row)
+	var back := _button("‹", NAVY, func(): show_screen("home" if screen_id in ["puzzle", "achievements"] else "apps"))
+	back.custom_minimum_size.x = 38
+	header_row.add_child(back)
+	var title_text := {"puzzle":"DAILY REWARDS", "webfox":"WEBFOX", "map":"MAP", "achievements":"ACHIEVEMENTS", "gallery":"GALLERY"}.get(screen_id, "NIGHTWIRE")
+	var title_label := _label(title_text, 17, WHITE, true)
+	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header_row.add_child(title_label)
+	if screen_id in ["puzzle", "achievements"]:
+		header_row.add_child(_label("♥  7     #1", 13, WHITE, true))
+	header_row.add_child(_currency_pill("●", str(coins), GOLD))
+	header_row.add_child(_currency_pill("◆", str(gems), Color("#B58BFF")))
+	page.add_child(header)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(scroll)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_top", 16)
+	margin.add_theme_constant_override("margin_bottom", 18)
+	scroll.add_child(margin)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 14)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.add_child(body)
+	match screen_id:
+		"puzzle":
+			body.add_child(_label("A reward waits beyond the frost.", 13, MUTED))
+			for reward_index in range(2):
+				var reward := _panel(Color("#DCE7F0") if reward_index == 0 else Color("#AEBBCB"), 16)
+				var reward_box := _padded_box(reward, 16, 18, 16, 18)
+				reward_box.add_child(_label("✦  DAILY REWARD" if reward_index == 0 else "🔒  NEXT REWARD", 15, Color("#273449"), true))
+				reward_box.add_child(_label("+5 XP" if reward_index == 0 else "Complete the next step to unlock", 13, Color("#3D5068"), true))
+				var progress := ProgressBar.new()
+				progress.custom_minimum_size.y = 12
+				progress.value = 60 if reward_index == 0 else 0
+				reward_box.add_child(progress)
+				var claim := _button("CLAIM REWARD" if reward_index == 0 else "LOCKED", GOLD if reward_index == 0 else Color("#778397"), func():
+					_toast("Reward claim is awaiting episode reward data.")
+				)
+				claim.disabled = reward_index != 0
+				reward_box.add_child(claim)
+				body.add_child(reward)
+			body.add_child(_label("DAILY REWARDS", 18, WHITE, true))
+			body.add_child(_label("Your next reward refreshes when the episode schedule allows it.", 12, MUTED))
+		"webfox":
+			var search_strip := _panel(Color("#493078"), 12)
+			var search_box := _padded_box(search_strip, 12, 10, 12, 10)
+			search_box.add_child(_label("🔒  Secure search", 13, WHITE))
+			body.add_child(search_strip)
+			var fox_card := _panel(Color("#E9EAF0"), 18)
+			var fox_box := _padded_box(fox_card, 18, 28, 18, 28)
+			var fox_mark := _label("🦊", 64, Color("#7654C9"), true)
+			fox_mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			fox_box.add_child(fox_mark)
+			var fox_title := _label("WebFox", 24, Color("#292B38"), true)
+			fox_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			fox_box.add_child(fox_title)
+			var web_input := LineEdit.new()
+			web_input.placeholder_text = "Search the web"
+			web_input.custom_minimum_size.y = 48
+			fox_box.add_child(web_input)
+			var search_button := _button("SEARCH", PURPLE, func(): _toast("WebFox search service is not connected in this UI phase."))
+			fox_box.add_child(search_button)
+			body.add_child(fox_card)
+		"map":
+			var map_panel := _panel(Color("#D8DDE4"), 14)
+			var map_box := _padded_box(map_panel, 12, 12, 12, 12)
+			var map_art := _label("⌖", 72, Color("#53647B"), true)
+			map_art.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			map_box.add_child(map_art)
+			var map_title := _label("EPISODE MAP", 16, Color("#263448"), true)
+			map_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			map_box.add_child(map_title)
+			var location_picker := OptionButton.new()
+			location_picker.add_item("Select a location")
+			location_picker.disabled = true
+			map_box.add_child(location_picker)
+			body.add_child(map_panel)
+			body.add_child(_label("Map imagery and place data are supplied by the active episode.", 12, MUTED))
+		"achievements":
+			for item in ["FIRST CONTACT", "A NEW CONNECTION", "FOLLOW THE SIGNAL", "THE BIG PICTURE"]:
+				var achievement := _panel(Color("#F2E8D5"), 12)
+				var achievement_box := _padded_box(achievement, 14, 12, 14, 12)
+				achievement_box.add_child(_label("✦   COMPLETED", 10, Color("#7D633A"), true))
+				achievement_box.add_child(_label(item, 14, Color("#25232A"), true))
+				achievement_box.add_child(_label("Episode achievement fixture", 11, Color("#77727A")))
+				body.add_child(achievement)
+		"gallery":
+			var grid := GridContainer.new()
+			grid.columns = 3
+			grid.add_theme_constant_override("h_separation", 8)
+			grid.add_theme_constant_override("v_separation", 8)
+			for index in range(9):
+				var tile := _panel(Color("#283044"), 10)
+				tile.custom_minimum_size = Vector2(0, 105)
+				var tile_label := _label("MEDIA %02d" % (index + 1), 10, WHITE, true)
+				tile_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				tile_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+				tile.add_child(tile_label)
+				grid.add_child(tile)
+			body.add_child(grid)
+
+func _build_story_viewer(page: VBoxContainer) -> void:
+	var header := PanelContainer.new()
+	header.add_theme_stylebox_override("panel", _flat(Color.BLACK, 0))
+	var header_box := _padded_box(header, 14, 12, 14, 12)
+	var row := HBoxContainer.new()
+	header_box.add_child(row)
+	row.add_child(_button("‹", Color.BLACK, func(): show_screen("home")))
+	row.add_child(_label("STORY  •  EPISODE MEDIA", 13, WHITE, true))
+	page.add_child(header)
+	var media := ColorRect.new()
+	media.color = Color("#101522")
+	media.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(media)
+	var media_label := _label("EPISODE STORY MEDIA", 16, MUTED, true)
+	media_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	media.add_child(media_label)
+	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", 26)
+	actions.add_child(_button("♡  LIKE", NAVY, func(): _toast("Story reaction saved for this preview.")))
+	actions.add_child(_button("▤  COMMENTS", NAVY, func(): _show_info_dialog("COMMENTS", "Episode comments will be loaded from story data.")))
+	page.add_child(actions)
 
 func _build_shop_screen(page: VBoxContainer) -> void:
 	var header := PanelContainer.new()
