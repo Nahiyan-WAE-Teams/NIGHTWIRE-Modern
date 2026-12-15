@@ -105,6 +105,21 @@ func _save_consent(allowed: bool) -> void:
 	if save_error != OK:
 		push_warning("NIGHTWIRE: Could not persist analytics consent. Error: %s" % save_error)
 
+func _add_fullscreen_asset(path: String) -> void:
+	if not ResourceLoader.exists(path):
+		return
+	var texture := load(path) as Texture2D
+	if texture == null:
+		return
+	var image := TextureRect.new()
+	image.texture = texture
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root_layer.add_child(image)
+	root_layer.move_child(image, 1)
+
 func _screen_background(screen_name: String) -> Color:
 	match screen_name:
 		"home", "call":
@@ -234,12 +249,19 @@ func _build_splash(page: VBoxContainer) -> void:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(spacer)
-	var flame := _label("✦", 56, Color("#FF8B32"), true)
-	flame.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	page.add_child(flame)
-	var logo := _label("WAE STUDIO", 30, WHITE, true)
-	logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	page.add_child(logo)
+	var logo_texture := load("res://assets/placeholders/wae_studio_logo.svg") as Texture2D
+	if logo_texture != null:
+		var logo := TextureRect.new()
+		logo.texture = logo_texture
+		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		logo.custom_minimum_size = Vector2(310, 126)
+		logo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		page.add_child(logo)
+	else:
+		var logo := _label("WAE STUDIO", 30, WHITE, true)
+		logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		page.add_child(logo)
 	var studio_line := _label("WE ARE EVERYTHING", 10, MUTED, true)
 	studio_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page.add_child(studio_line)
@@ -254,6 +276,7 @@ func _build_splash(page: VBoxContainer) -> void:
 	page.add_child(version)
 
 func _build_title(page: VBoxContainer) -> void:
+	_add_fullscreen_asset("res://assets/placeholders/title_background.svg")
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(spacer)
@@ -386,6 +409,7 @@ func _build_home(body: VBoxContainer) -> void:
 	body.add_child(empty)
 
 func _build_profile(body: VBoxContainer) -> void:
+	_add_fullscreen_asset("res://assets/placeholders/profile_background.svg")
 	var card := _panel(Color("#F5F5F7"), 22)
 	var box := _padded_box(card, 18, 20, 18, 20)
 	var avatar := _label("◉", 72, Color("#9298A5"), true)
