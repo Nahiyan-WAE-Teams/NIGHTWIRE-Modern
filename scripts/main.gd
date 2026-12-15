@@ -224,6 +224,10 @@ func _build_header(page: VBoxContainer, screen_name: String) -> void:
 	titles.add_child(_label(_screen_title(screen_name), 22, WHITE, true))
 	titles.add_child(_label(_screen_subtitle(screen_name), 11, MUTED))
 	row.add_child(titles)
+	if screen_name == "home":
+		var add_contact := _button("+", NAVY, func(): _toast("Contact requests are not connected yet."))
+		add_contact.custom_minimum_size.x = 36
+		row.add_child(add_contact)
 	row.add_child(_currency_pill("●", str(coins), GOLD))
 	row.add_child(_currency_pill("◆", str(gems), Color("#B58BFF")))
 
@@ -291,6 +295,15 @@ func _build_profile(body: VBoxContainer) -> void:
 	body.add_child(_section("SHARE 🔥", ACCENT))
 
 func _build_customize(body: VBoxContainer) -> void:
+	var customize_actions := HBoxContainer.new()
+	customize_actions.add_theme_constant_override("separation", 8)
+	var chest := _button("♜  OPEN NOW", Color("#3A2A52"), func(): _toast("Reward chest is not connected yet."))
+	chest.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	customize_actions.add_child(chest)
+	var done := _button("DONE", ACCENT, func(): show_screen("profile"))
+	done.custom_minimum_size.x = 88
+	customize_actions.add_child(done)
+	body.add_child(customize_actions)
 	var tabs := HBoxContainer.new()
 	for tab in ["BIO", "AVATAR", "FRAME", "BACKGROUND"]:
 		var selected := tab == customize_tab
@@ -338,6 +351,17 @@ func _build_apps(body: VBoxContainer) -> void:
 	body.add_child(desc)
 	body.add_child(_section("RECOMMENDED ACTIONS", MUTED))
 	_card_row(body, "Fill the bar", "🎁", func(): _toast("Rewards are not connected yet."), true)
+	body.add_child(_label("YOUR PROGRESS", 12, MUTED, true))
+	var progress_slots := HBoxContainer.new()
+	progress_slots.add_theme_constant_override("separation", 5)
+	for i in range(8):
+		var slot := _panel(GOLD if i < 3 else Color("#30394B"), 8)
+		slot.custom_minimum_size = Vector2(0, 24)
+		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		progress_slots.add_child(slot)
+	body.add_child(progress_slots)
+	var fill_bar := _button("FILL THE BAR", PURPLE, func(): _toast("Reward progression is not connected yet."))
+	body.add_child(fill_bar)
 
 func _build_settings(body: VBoxContainer) -> void:
 	for entry in ["SAVE / LOAD GAME PROGRESS", "RESET EPISODE", "RESTART STORY", "DELETE ACCOUNT", "Language: English", "Subtitles: Off", "Open help center", "Subscribe to our newsletter", "Privacy Policy", "Data analysis and opt-out", "Personalized offerings"]:
