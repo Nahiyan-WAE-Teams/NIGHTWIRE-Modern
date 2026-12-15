@@ -178,8 +178,10 @@ func _avatar_art(size: float = 56.0) -> TextureRect:
 
 func _screen_background(screen_name: String) -> Color:
 	match screen_name:
-		"home", "call", "incoming_call", "active_call":
+		"home", "call":
 			return Color("#F2F3F6")
+		"incoming_call", "active_call":
+			return Color("#1A1E2E")
 		"chat":
 			return CHAT_BG
 		"splash", "title":
