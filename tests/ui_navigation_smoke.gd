@@ -116,6 +116,11 @@ func _run() -> void:
 			{"text": "Great 😌", "incoming": true, "timestamp": "1:17 AM"},
 			{"text": "You know what I think?", "incoming": false, "timestamp": "1:17 AM"},
 			{"text": "This is just a misunderstanding", "incoming": false, "timestamp": "1:17 AM"}
+		],
+		"post_call_messages": [
+			{"text": "Well, guess I had better get going then", "incoming": true, "timestamp": "1:18 AM"},
+			{"text": "I am sure Adam will turn up sooner or later", "incoming": true, "timestamp": "1:18 AM"},
+			{"text": "And sorry for disturbing you 😊", "incoming": true, "timestamp": "1:18 AM"}
 		]
 	})
 
