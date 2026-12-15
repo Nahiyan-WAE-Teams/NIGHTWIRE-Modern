@@ -187,7 +187,7 @@ func _screen_background(screen_name: String) -> Color:
 	match screen_name:
 		"home", "call":
 			return Color("#F2F3F6")
-		"incoming_call", "active_call", "outgoing_call", "voicemail":
+		"incoming_call", "active_call", "outgoing_call", "scripted_call", "voicemail":
 			return Color("#1A1E2E")
 		"chat":
 			return CHAT_BG
@@ -257,7 +257,7 @@ func show_screen(screen_name: String) -> void:
 	var screen_feature: String = str({"puzzle":"puzzle", "webfox":"webfox", "map":"map", "achievements":"achievements", "story":"stories", "gallery":"gallery"}.get(screen_name, ""))
 	if not str(screen_feature).is_empty() and not is_ui_feature_visible(str(screen_feature)):
 		screen_name = "home"
-	if screen_name in ["call", "incoming_call", "active_call", "outgoing_call", "voicemail"] and not is_ui_feature_visible("calls"):
+	if screen_name in ["call", "incoming_call", "active_call", "outgoing_call", "scripted_call", "voicemail"] and not is_ui_feature_visible("calls"):
 		screen_name = "apps"
 	if screen_name == "character_profile" and not is_ui_feature_visible("character_profiles"):
 		screen_name = "chat"
@@ -305,6 +305,9 @@ func show_screen(screen_name: String) -> void:
 		return
 	if screen_name == "outgoing_call":
 		_build_outgoing_call_screen(page)
+		return
+	if screen_name == "scripted_call":
+		_build_scripted_call_screen(page)
 		return
 	if screen_name == "voicemail":
 		_build_voicemail_screen(page)
@@ -1032,7 +1035,7 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 
 		var message_column := VBoxContainer.new()
 		message_column.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		message_column.custom_maximum_size.x = 330
+		message_column.custom_minimum_size.x = minf(330.0, get_viewport_rect().size.x * 0.72)
 		var bubble := _panel(INCOMING if incoming else CREAM, 16)
 		var bubble_box := _padded_box(bubble, 12, 9, 12, 9)
 		var message_label := _label(str(msg.get("text", "")), 14, WHITE if incoming else Color("#24232A"))
@@ -1138,7 +1141,7 @@ func present_player_call(number: String, response_mode: String = "unavailable", 
 	var this_call_token := outgoing_call_token
 	active_call_number = number
 	active_call_avatar_path = avatar_asset_path
-	outgoing_call_mode = "voicemail" if response_mode == "voicemail" else "unavailable"
+	outgoing_call_mode = response_mode if response_mode in ["voicemail", "scripted_answer"] else "unavailable"
 	outgoing_call_ring_duration = max(1, ring_duration_seconds)
 	voicemail_audio_path = voicemail_asset_path
 	voicemail_message = announcement if not announcement.is_empty() else "This person is not available at the moment. Please leave a voicemail."
@@ -1150,6 +1153,13 @@ func present_player_call(number: String, response_mode: String = "unavailable", 
 				show_screen("voicemail")
 				_play_voicemail_audio()
 		)
+	elif outgoing_call_mode == "scripted_answer":
+		var scripted_stream := load(voicemail_audio_path) as AudioStream if not voicemail_audio_path.is_empty() and ResourceLoader.exists(voicemail_audio_path) else null
+		if scripted_stream == null:
+			push_warning("Scripted call answer has no valid voice asset; keeping the call in the non-connected Calling state.")
+			return
+		show_screen("scripted_call")
+		_play_scripted_call_audio(scripted_stream, this_call_token)
 
 func _build_outgoing_call_screen(page: VBoxContainer) -> void:
 	var canvas := Control.new()
@@ -1182,13 +1192,60 @@ func _build_outgoing_call_screen(page: VBoxContainer) -> void:
 	_call_action_button(canvas, "☎", Color("#C62828"), 0.41, 0.72, func(): _hang_up_outgoing_call())
 
 func _hang_up_outgoing_call() -> void:
-	if current_screen == "outgoing_call" or current_screen == "voicemail":
+	if current_screen in ["outgoing_call", "scripted_call", "voicemail"]:
 		outgoing_call_token += 1
 		if is_instance_valid(voicemail_player):
 			voicemail_player.stop()
 			voicemail_player.queue_free()
 			voicemail_player = null
 		show_screen("chat")
+
+func _build_scripted_call_screen(page: VBoxContainer) -> void:
+	var canvas := Control.new()
+	canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	page.add_child(canvas)
+	var number_label := _label(active_call_number, 28, WHITE, true)
+	number_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	number_label.anchor_left = 0.10
+	number_label.anchor_right = 0.90
+	number_label.anchor_top = 0.15
+	number_label.anchor_bottom = 0.20
+	canvas.add_child(number_label)
+	var status := _label("Connected", 13, WHITE)
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status.anchor_left = 0.15
+	status.anchor_right = 0.85
+	status.anchor_top = 0.205
+	status.anchor_bottom = 0.25
+	canvas.add_child(status)
+	var avatar := _avatar_art(202)
+	if not active_call_avatar_path.is_empty() and ResourceLoader.exists(active_call_avatar_path):
+		avatar.texture = load(active_call_avatar_path) as Texture2D
+	avatar.anchor_left = 0.29
+	avatar.anchor_right = 0.71
+	avatar.anchor_top = 0.35
+	avatar.anchor_bottom = 0.54
+	avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	canvas.add_child(avatar)
+	_call_action_button(canvas, "☎", Color("#C62828"), 0.41, 0.72, func(): _hang_up_outgoing_call())
+
+func _play_scripted_call_audio(stream: AudioStream, call_token: int) -> void:
+	if is_instance_valid(voicemail_player):
+		voicemail_player.stop()
+		voicemail_player.queue_free()
+	voicemail_player = AudioStreamPlayer.new()
+	voicemail_player.stream = stream
+	add_child(voicemail_player)
+	voicemail_player.finished.connect(func():
+		if outgoing_call_token != call_token or current_screen != "scripted_call":
+			return
+		if is_instance_valid(voicemail_player):
+			voicemail_player.queue_free()
+			voicemail_player = null
+		show_screen("chat")
+	)
+	voicemail_player.play()
 
 func _build_voicemail_screen(page: VBoxContainer) -> void:
 	var canvas := Control.new()
