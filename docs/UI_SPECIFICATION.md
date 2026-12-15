@@ -355,3 +355,14 @@ Two independent call directions must be supported by the same episode-aware call
 4. **Character calls player:** retain the incoming-call and active-call states already specified. This direction is independent from the player's outgoing call response mode.
 
 Implementation entry point: `present_player_call(number, response_mode, ring_duration_seconds, avatar_asset_path, voicemail_asset_path, announcement)`. Valid response modes are `unavailable` (persistent Calling...) and `voicemail` (ring, then announcement/audio). Calls are rejected/hidden when the active episode excludes calls. A player hang-up cancels the practical call flow: delayed voicemail callbacks must check that the outgoing-call screen is still active before changing screens.
+
+
+## Role-based player-to-character call outcomes
+
+A player-initiated call is episode-authored and can resolve in distinct ways. These are separate outcomes, not interchangeable screens:
+
+- **No answer / unavailable:** show the outgoing call screen with “Calling...” indefinitely. Do not auto-timeout or switch to voicemail. The player ends the call manually.
+- **Voicemail:** show “Calling...” for the episode-configured ring duration, then show the voicemail announcement and play the episode-supplied voice asset. The default announcement is “This person is not available at the moment. Please leave a voicemail.” If no valid audio asset exists, do not fabricate playback. Hanging up cancels the pending transition and stops audio.
+- **Brief scripted answer:** the character answers, the call connects, and an episode-supplied voice clip plays a short scripted exchange (for example, “Hello? Hello? Can you hear me?”). When that clip finishes, the character ends the call and the UI cuts back to the relevant chat. This simulates a live call without requiring player microphone input. The audio path and optional display transcript are episode data. If the audio asset is missing or invalid, do not claim that the character spoke; end safely or remain in a clearly non-connected state according to the episode event.
+
+Incoming character-to-player calls continue to use the incoming/active call UI. All call outcomes require the calls feature to be visible for the active episode. Call audio must stop on hang-up, scene teardown, or replacement by another call. Call transitions are state-driven and must not report a successful connection before the configured answer event.
