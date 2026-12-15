@@ -284,6 +284,12 @@ func _screen_background(screen_name: String) -> Color:
 		_:
 			return BG
 
+func _stop_call_audio() -> void:
+	if is_instance_valid(voicemail_player):
+		voicemail_player.stop()
+		voicemail_player.queue_free()
+		voicemail_player = null
+
 func _build_layers() -> void:
 	root_layer = Control.new()
 	root_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -353,6 +359,8 @@ func _clear_root() -> void:
 		child.queue_free()
 
 func show_screen(screen_name: String) -> void:
+	if current_screen in ["scripted_call", "voicemail"] and screen_name != current_screen:
+		_stop_call_audio()
 	var screen_feature: String = str({"puzzle":"puzzle", "webfox":"webfox", "map":"map", "achievements":"achievements", "story":"stories", "gallery":"gallery"}.get(screen_name, ""))
 	if not str(screen_feature).is_empty() and not is_ui_feature_visible(str(screen_feature)):
 		screen_name = "home"
@@ -1323,6 +1331,7 @@ func _show_typing_preview() -> void:
 func present_incoming_call(number: String, duration_seconds: int = 40, avatar_asset_path: String = "") -> void:
 	if not is_ui_feature_visible("calls"):
 		return
+	_stop_call_audio()
 	active_call_number = number
 	active_call_avatar_path = avatar_asset_path
 	active_call_seconds = 0
@@ -1333,6 +1342,7 @@ func present_incoming_call(number: String, duration_seconds: int = 40, avatar_as
 func present_player_call(number: String, response_mode: String = "unavailable", ring_duration_seconds: int = 18, avatar_asset_path: String = "", voicemail_asset_path: String = "", announcement: String = "", scripted_transcript: String = "", scripted_audio_asset_path: String = "") -> void:
 	if not is_ui_feature_visible("calls"):
 		return
+	_stop_call_audio()
 	outgoing_call_token += 1
 	var this_call_token := outgoing_call_token
 	active_call_number = number
@@ -1399,10 +1409,7 @@ func _build_outgoing_call_screen(page: VBoxContainer) -> void:
 func _hang_up_outgoing_call() -> void:
 	if current_screen in ["outgoing_call", "scripted_call", "voicemail"]:
 		outgoing_call_token += 1
-		if is_instance_valid(voicemail_player):
-			voicemail_player.stop()
-			voicemail_player.queue_free()
-			voicemail_player = null
+		_stop_call_audio()
 		show_screen("chat")
 
 func _build_scripted_call_screen(page: VBoxContainer) -> void:
