@@ -34,6 +34,7 @@ var shop_more_expanded := false
 var call_number: LineEdit
 var call_status := "READY"
 var active_call_number := "+1 431 893"
+var active_call_avatar_path := ""
 var active_call_seconds := 0
 var active_call_duration := 40
 var chat_new_messages_start := -1
@@ -247,6 +248,8 @@ func _clear_root() -> void:
 		child.queue_free()
 
 func show_screen(screen_name: String) -> void:
+	if screen_name in ["call", "incoming_call", "active_call"] and not is_ui_feature_visible("calls"):
+		screen_name = "apps"
 	if screen_name == "character_profile" and not is_ui_feature_visible("character_profiles"):
 		screen_name = "chat"
 	if screen_name == "media_folder" and not is_ui_feature_visible("media_folders"):
@@ -1082,10 +1085,11 @@ func _show_typing_preview() -> void:
 		show_screen("chat")
 
 ## Episode event entry point. Call screens bypass the normal app chrome.
-func present_incoming_call(number: String, duration_seconds: int = 40) -> void:
+func present_incoming_call(number: String, duration_seconds: int = 40, avatar_asset_path: String = "") -> void:
 	if not is_ui_feature_visible("calls"):
 		return
 	active_call_number = number
+	active_call_avatar_path = avatar_asset_path
 	active_call_seconds = 0
 	active_call_duration = max(1, duration_seconds)
 	show_screen("incoming_call")
@@ -1112,6 +1116,8 @@ func _build_episode_call_screen(page: VBoxContainer, active: bool) -> void:
 	subtitle.anchor_bottom = 0.23
 	canvas.add_child(subtitle)
 	var avatar := _avatar_art(202)
+	if not active_call_avatar_path.is_empty() and ResourceLoader.exists(active_call_avatar_path):
+		avatar.texture = load(active_call_avatar_path) as Texture2D
 	avatar.anchor_left = 0.29
 	avatar.anchor_right = 0.71
 	avatar.anchor_top = 0.34
