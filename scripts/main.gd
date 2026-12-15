@@ -494,6 +494,8 @@ func _build_profile(body: VBoxContainer) -> void:
 	body.add_child(_label("Notifications for achievements", 11, MUTED))
 	body.add_child(_section("SHARE 🔥", ACCENT))
 	body.add_child(_label("Let others know who you are and what you've achieved so far.", 12, MUTED))
+	var share_button := _button("SHARE PROFILE", Color("#293247"), func(): _toast("Profile sharing will use the Android share sheet in the final integration."))
+	body.add_child(share_button)
 
 func _profile_progress_row(parent: VBoxContainer, title: String, value: float) -> void:
 	var row := HBoxContainer.new()
@@ -515,7 +517,7 @@ func _profile_progress_row(parent: VBoxContainer, title: String, value: float) -
 func _build_customize(body: VBoxContainer) -> void:
 	var customize_actions := HBoxContainer.new()
 	customize_actions.add_theme_constant_override("separation", 8)
-	var chest := _button("♜  OPEN NOW", Color("#3A2A52"), func(): _toast("Reward chest is not connected yet."))
+	var chest := _button("♜  OPEN NOW", Color("#3A2A52"), func(): _show_reward_chest_dialog())
 	chest.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	customize_actions.add_child(chest)
 	var done := _button("DONE", ACCENT, func(): show_screen("profile"))
@@ -688,7 +690,7 @@ func _build_apps(body: VBoxContainer) -> void:
 		slot.custom_minimum_size = Vector2(0, 34)
 		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		progress_row.add_child(slot)
-	var fill_button := _button("🎁  FILL THE BAR", Color("#E58B32"), func(): _toast("Reward progression is not connected yet."))
+	var fill_button := _button("🎁  FILL THE BAR", Color("#E58B32"), func(): _show_progress_dialog())
 	fill_button.custom_minimum_size = Vector2(112, 44)
 	progress_row.add_child(fill_button)
 	body.add_child(progress_card)
@@ -999,11 +1001,13 @@ func _build_shop_screen(page: VBoxContainer) -> void:
 		offer_row.add_child(buy)
 		body.add_child(offer_card)
 
-	var more := _button("＋  " + ("SHOW FEWER OFFERS" if shop_more_expanded else "MORE OFFERS"), Color("#58327A"), func():
+	var more := _button("＋  " + ("HIDE OFFER DETAILS" if shop_more_expanded else "MORE OFFERS"), Color("#58327A"), func():
 		shop_more_expanded = not shop_more_expanded
 		show_screen("shop")
 	)
 	body.add_child(more)
+	if shop_more_expanded:
+		body.add_child(_label("All seven configured gem packages are listed above. Additional regional offers can be added through the shop catalogue without changing this screen.", 11, MUTED))
 	var restore := _button("RESTORE PURCHASES", Color("#21113A"), func(): _toast("Restore purchases will be connected to the app store before release."))
 	restore.add_theme_color_override("font_color", MUTED)
 	body.add_child(restore)
@@ -1019,7 +1023,7 @@ func _handle_drawer_action(message: String) -> void:
 	var action := message.replace(" selected.", "")
 	match action:
 		"SAVE / LOAD GAME PROGRESS":
-			_show_info_dialog("SAVE / LOAD", "Save slots and cloud sync are part of the later game-storage phase. Your current profile preferences are already stored locally.")
+			_show_save_load_dialog()
 		"RESET EPISODE", "RESTART STORY", "DELETE ACCOUNT":
 			_show_destructive_confirmation(action)
 		"Language: English":
@@ -1038,6 +1042,41 @@ func _handle_drawer_action(message: String) -> void:
 			_show_info_dialog("NEWSLETTER", "Newsletter signup will be connected only if enabled for the final release.")
 		_:
 			_toast(action)
+
+func _show_save_load_dialog() -> void:
+	var dialog := AcceptDialog.new()
+	dialog.title = "SAVE / LOAD GAME PROGRESS"
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 10)
+	content.add_child(_label("Choose a slot. Story progress storage will be connected in the engine phase.", 12, MUTED))
+	for index in range(3):
+		var slot_row := HBoxContainer.new()
+		var slot_label := _label("SLOT 0%d   •   EMPTY" % (index + 1), 12, WHITE, true)
+		slot_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slot_row.add_child(slot_label)
+		var save_button := _button("SAVE", PURPLE, func():
+			_save_profile_preferences()
+			_toast("Profile preferences saved locally. Story save data is not connected yet.")
+		)
+		save_button.custom_minimum_size.x = 66
+		slot_row.add_child(save_button)
+		var load_button := _button("LOAD", Color("#293247"), func():
+			_toast("This slot has no story data yet.")
+		)
+		load_button.custom_minimum_size.x = 66
+		slot_row.add_child(load_button)
+		content.add_child(slot_row)
+	dialog.add_child(content)
+	add_child(dialog)
+	dialog.confirmed.connect(func(): dialog.queue_free())
+	dialog.close_requested.connect(func(): dialog.queue_free())
+	dialog.popup_centered(Vector2i(390, 280))
+
+func _show_reward_chest_dialog() -> void:
+	_show_info_dialog("REWARD CHEST", "Your reward chest will appear here when an episode or event grants one. No reward is claimed in this UI preview.")
+
+func _show_progress_dialog() -> void:
+	_show_info_dialog("RECOMMENDED ACTIONS", "Complete available in-game actions to fill the eight reward slots. Progress and rewards will be supplied by the episode system later.")
 
 func _show_info_dialog(title: String, message: String) -> void:
 	var dialog := AcceptDialog.new()
