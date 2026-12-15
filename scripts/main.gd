@@ -254,7 +254,7 @@ func _clear_root() -> void:
 		child.queue_free()
 
 func show_screen(screen_name: String) -> void:
-	var screen_feature := {"puzzle":"puzzle", "webfox":"webfox", "map":"map", "achievements":"achievements", "story":"stories", "gallery":"gallery"}.get(screen_name, "")
+	var screen_feature: String = str({"puzzle":"puzzle", "webfox":"webfox", "map":"map", "achievements":"achievements", "story":"stories", "gallery":"gallery"}.get(screen_name, ""))
 	if not str(screen_feature).is_empty() and not is_ui_feature_visible(str(screen_feature)):
 		screen_name = "home"
 	if screen_name in ["call", "incoming_call", "active_call", "outgoing_call", "voicemail"] and not is_ui_feature_visible("calls"):
@@ -1422,7 +1422,7 @@ func _build_dedicated_feature_screen(page: VBoxContainer, screen_id: String) -> 
 	var back := _button("‹", NAVY, func(): show_screen("home" if screen_id in ["puzzle", "achievements"] else "apps"))
 	back.custom_minimum_size.x = 38
 	header_row.add_child(back)
-	var title_text := {"puzzle":"DAILY REWARDS", "webfox":"WEBFOX", "map":"MAP", "achievements":"ACHIEVEMENTS", "gallery":"GALLERY"}.get(screen_id, "NIGHTWIRE")
+	var title_text: String = str({"puzzle":"DAILY REWARDS", "webfox":"WEBFOX", "map":"MAP", "achievements":"ACHIEVEMENTS", "gallery":"GALLERY"}.get(screen_id, "NIGHTWIRE"))
 	var title_label := _label(title_text, 17, WHITE, true)
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header_row.add_child(title_label)
