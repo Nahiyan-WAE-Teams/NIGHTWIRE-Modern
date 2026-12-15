@@ -110,6 +110,26 @@ func _run() -> void:
 		_fail("Post-call messages or new-message divider state missing")
 		return
 	print("EPISODE_CALL_FLOW_OK")
+	app.call("present_player_call", "+1 327 017", "unavailable", 1, "", "", "")
+	await process_frame
+	if str(app.get("current_screen")) != "outgoing_call":
+		_fail("Player call did not open outgoing Calling state")
+		return
+	await create_timer(1.2).timeout
+	if str(app.get("current_screen")) != "outgoing_call":
+		_fail("Unavailable character call timed out automatically")
+		return
+	app.call("_hang_up_outgoing_call")
+	await process_frame
+	app.call("present_player_call", "+1 327 017", "voicemail", 1, "", "", "This person is not available at the moment. Please leave a voicemail.")
+	await create_timer(1.2).timeout
+	if str(app.get("current_screen")) != "voicemail":
+		_fail("Configured voicemail response did not open")
+		return
+	app.call("_hang_up_outgoing_call")
+	await process_frame
+	print("PLAYER_CALL_AND_VOICEMAIL_OK")
+
 
 	var message_input := app.get("message_input") as LineEdit
 	if not is_instance_valid(message_input):
