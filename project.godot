@@ -7,7 +7,6 @@ config/name="NIGHTWIRE"
 config/description="A cinematic interactive story by WAE STUDIO"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
-config/ Made with="WAE STUDIO"
 
 [display]
 window/size/viewport_width=480
