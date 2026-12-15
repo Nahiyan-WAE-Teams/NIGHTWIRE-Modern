@@ -513,65 +513,10 @@ func _build_bottom_nav(page: VBoxContainer) -> void:
 	page.add_child(NightwireUIComponents.bottom_navigation(current_screen, func(target: String): show_screen(target)))
 
 func _open_drawer() -> void:
-	for child in drawer_layer.get_children():
-		child.queue_free()
-	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.58)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	drawer_layer.add_child(shade)
-	shade.modulate.a = 0.0
-	var close := Button.new()
-	close.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	close.flat = true
-	close.pressed.connect(func(): _close_drawer())
-	shade.add_child(close)
-	var drawer := PanelContainer.new()
-	drawer.anchor_right = 0.88
-	drawer.anchor_bottom = 1.0
-	drawer.offset_left = -get_viewport_rect().size.x * 0.88
-	drawer.add_theme_stylebox_override("panel", _flat(DRAWER, 0))
-	drawer_layer.add_child(drawer)
-	var open_tween := create_tween()
-	open_tween.set_parallel(true)
-	open_tween.tween_property(shade, "modulate:a", 1.0, 0.3)
-	open_tween.tween_property(drawer, "offset_left", 0.0, 0.3)
-	var scroll := ScrollContainer.new()
-	drawer.add_child(scroll)
-	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 8)
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 16)
-	margin.add_theme_constant_override("margin_right", 16)
-	margin.add_theme_constant_override("margin_top", 28)
-	margin.add_theme_constant_override("margin_bottom", 16)
-	margin.add_child(body)
-	scroll.add_child(margin)
-	var drawer_top := HBoxContainer.new()
-	var drawer_close := _button("‹  CLOSE", DRAWER, func(): _close_drawer())
-	drawer_close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	drawer_top.add_child(drawer_close)
-	body.add_child(drawer_top)
-	body.add_child(_label("◉   ID: NW_PLAYER_000001", 12, WHITE))
-	for item in ["SAVE / LOAD GAME PROGRESS", "RESET EPISODE", "RESTART STORY", "DELETE ACCOUNT", "◉     ◖     ☎     ⓘ", "Language: English", "Subtitles: Off", "OPEN HELP CENTER", "Subscribe to our newsletter", "Privacy Policy", "Data analysis and opt-out", "Personalized offerings", "Instagram     TikTok     X     Facebook", "NIGHTWIRE  •  WAE STUDIO"]:
-		var value := item
-		body.add_child(_button(value, CARD, func(): _toast(value + " selected.")))
+	NightwireUIDrawer.open(drawer_layer, get_viewport_rect().size.x, func(): _close_drawer(), func(message: String): _toast(message))
 
 func _close_drawer() -> void:
-	var children := drawer_layer.get_children()
-	if children.is_empty():
-		return
-	var shade := children[0] as Control
-	var drawer: Control = children[1] as Control if children.size() > 1 else null
-	var close_tween := create_tween()
-	close_tween.set_parallel(true)
-	if shade != null:
-		close_tween.tween_property(shade, "modulate:a", 0.0, 0.3)
-	if drawer != null:
-		close_tween.tween_property(drawer, "offset_left", -get_viewport_rect().size.x * 0.88, 0.3)
-	close_tween.chain().tween_callback(func():
-		for child in drawer_layer.get_children():
-			child.queue_free()
-	)
+	NightwireUIDrawer.close(drawer_layer, get_viewport_rect().size.x)
 
 func _card_row(parent: VBoxContainer, title: String, trailing: String, action: Callable, dark: bool) -> void:
 	var panel := _panel(CARD if dark else WHITE, 13)
