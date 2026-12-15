@@ -129,7 +129,7 @@ func _add_fullscreen_asset(path: String) -> void:
 
 func _avatar_art(size: float = 56.0) -> TextureRect:
 	var avatar := TextureRect.new()
-	avatar.texture = load("res://assets/placeholders/avatar_placeholder.svg") as Texture2D
+	avatar.texture = load(str(NightwireUICatalog.BRAND_ASSETS["avatar_fallback"])) as Texture2D
 	avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	avatar.custom_minimum_size = Vector2(size, size)
@@ -267,7 +267,7 @@ func _build_splash(page: VBoxContainer) -> void:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(spacer)
-	var logo_texture := load("res://assets/placeholders/wae_studio_logo.svg") as Texture2D
+	var logo_texture := load(str(NightwireUICatalog.BRAND_ASSETS["studio_logo"])) as Texture2D
 	if logo_texture != null:
 		var logo := TextureRect.new()
 		logo.texture = logo_texture
@@ -294,7 +294,7 @@ func _build_splash(page: VBoxContainer) -> void:
 	page.add_child(version)
 
 func _build_title(page: VBoxContainer) -> void:
-	_add_fullscreen_asset("res://assets/placeholders/title_background.svg")
+	_add_fullscreen_asset(str(NightwireUICatalog.BRAND_ASSETS["title_background"]))
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(spacer)
@@ -452,7 +452,7 @@ func _build_home(body: VBoxContainer) -> void:
 	body.add_child(empty)
 
 func _build_profile(body: VBoxContainer) -> void:
-	_add_fullscreen_asset("res://assets/placeholders/profile_background.svg")
+	_add_fullscreen_asset(str(NightwireUICatalog.BRAND_ASSETS["profile_background"]))
 	var card := _panel(Color("#F5F5F7"), 22)
 	var box := _padded_box(card, 18, 20, 18, 20)
 	var avatar := _avatar_art(92)
