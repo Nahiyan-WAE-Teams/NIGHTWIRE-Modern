@@ -47,6 +47,7 @@ var chat_new_messages_start := -1
 var message_input: LineEdit
 var chat_scroll: ScrollContainer
 var chat_messages: Array[Dictionary] = []
+var active_conversation: Dictionary = {"name": "+1 327 017", "status": "online", "identifier": "+1 327 017", "group": false, "participants": []}
 var customize_tab := "BIO"
 var selected_avatar := 0
 var selected_frame := 0
@@ -115,6 +116,14 @@ func is_ui_feature_visible(feature_id: String, show_locked_tile: bool = false) -
 	return feature_state.is_feature_visible(feature_id, show_locked_tile)
 
 ## Episode data can replace every character field and media item without changing the renderer.
+func configure_conversation(conversation_data: Dictionary) -> void:
+	active_conversation = conversation_data.duplicate(true)
+	chat_messages.clear()
+	for message_value in active_conversation.get("messages", []):
+		if message_value is Dictionary:
+			chat_messages.append(message_value.duplicate(true))
+	chat_new_messages_start = int(active_conversation.get("new_messages_start", -1))
+
 func configure_character_profile(profile_data: Dictionary) -> void:
 	active_character_profile = profile_data.duplicate(true)
 
@@ -769,29 +778,29 @@ func _build_profile(body: VBoxContainer) -> void:
 		_card_row(body, entry, "›", func(): show_screen("customize"), false)
 
 	_card_row(body, "AWARDS", "★  LEVEL 1", func(): _toast("No achievements yet."), false)
-	var media_heading := HBoxContainer.new()
-	media_heading.add_child(_label("MEDIA", 13, Color("#171923"), true))
-	var media_spacer := Control.new()
-	media_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	media_heading.add_child(media_spacer)
-	media_heading.add_child(_button("VIEW ALL  ›", WHITE, func(): _toast("Media collection is empty.")))
-	body.add_child(media_heading)
-	body.add_child(_label("☆  Bookmark your favorite media content for it to show up here.", 12, MUTED))
+	if is_ui_feature_visible("media_folders"):
+		var media_heading := HBoxContainer.new()
+		media_heading.add_child(_label("MEDIA", 13, Color("#171923"), true))
+		var media_spacer := Control.new()
+		media_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		media_heading.add_child(media_spacer)
+		media_heading.add_child(_button("VIEW ALL  ›", WHITE, func(): _toast("Media collection is empty.")))
+		body.add_child(media_heading)
+		body.add_child(_label("☆  Bookmark your favorite media content for it to show up here.", 12, MUTED))
 
-	var achievements_heading := HBoxContainer.new()
-	achievements_heading.add_child(_label("ACHIEVEMENTS", 13, Color("#171923"), true))
-	var achievements_spacer := Control.new()
-	achievements_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	achievements_heading.add_child(achievements_spacer)
-	achievements_heading.add_child(_button("VIEW ALL  ›", WHITE, func():
-		if is_ui_feature_visible("achievements"):
-			show_screen("achievements")
-	))
-	body.add_child(achievements_heading)
-	body.add_child(_label("Track your progress and see what you have accomplished.", 12, MUTED))
-	_profile_progress_row(body, "Episode 1", 0)
-	_profile_progress_row(body, "General", 0)
-
+	if is_ui_feature_visible("achievements"):
+		var achievements_heading := HBoxContainer.new()
+		achievements_heading.add_child(_label("ACHIEVEMENTS", 13, Color("#171923"), true))
+		var achievements_spacer := Control.new()
+		achievements_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		achievements_heading.add_child(achievements_spacer)
+		achievements_heading.add_child(_button("VIEW ALL  ›", WHITE, func(): show_screen("achievements")))
+		body.add_child(achievements_heading)
+		body.add_child(_label("Track your progress and see what you have accomplished.", 12, MUTED))
+		var progress_items: Array = ui_feature_content.get("profile_progress", [])
+		for progress_value in progress_items:
+			var progress_item: Dictionary = progress_value if progress_value is Dictionary else {"title": str(progress_value)}
+			_profile_progress_row(body, str(progress_item.get("title", "Progress")), float(progress_item.get("progress", 0.0)))
 	var notification_row := HBoxContainer.new()
 	notification_row.add_child(_label("Notifications", 13, Color("#171923"), true))
 	var notification_spacer := Control.new()
@@ -1035,16 +1044,7 @@ func _build_settings(body: VBoxContainer) -> void:
 		_card_row(body, value, "›", func(): _toast(value + " selected."), true)
 
 func _build_chat_screen(page: VBoxContainer) -> void:
-	if chat_messages.is_empty():
-		chat_messages = [
-			{"text":"Sorry, I meant your contact 😊","incoming":true,"timestamp":"1:16 AM"},
-			{"text":"I see","incoming":false,"timestamp":"1:16 AM"},
-			{"text":"Hm","incoming":true,"timestamp":"1:16 AM"},
-			{"text":"Great 😌","incoming":true,"timestamp":"1:17 AM"},
-			{"text":"You know what I think?","incoming":false,"timestamp":"1:17 AM"},
-			{"text":"This is just a misunderstanding","incoming":false,"timestamp":"1:17 AM"}
-		]
-	var header := PanelContainer.new()
+		var header := PanelContainer.new()
 	header.add_theme_stylebox_override("panel", _flat(NAVY, 0))
 	var hb := _padded_box(header, 14, 12, 14, 12)
 	var chat_header_row := HBoxContainer.new()
@@ -1055,22 +1055,25 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 	chat_header_row.add_child(back)
 	var chat_identity := VBoxContainer.new()
 	chat_identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	chat_identity.add_child(_label("+1 327 017", 17, WHITE, true))
-	chat_identity.add_child(_label("online", 11, MUTED))
+	chat_identity.add_child(_label(str(active_conversation.get("name", active_conversation.get("identifier", "Conversation"))), 17, WHITE, true))
+	chat_identity.add_child(_label(str(active_conversation.get("status", "offline")), 11, MUTED))
 	chat_header_row.add_child(chat_identity)
-	chat_header_row.add_child(_button("◉", NAVY, func():
-		if is_ui_feature_visible("character_profiles"):
-			show_screen("character_profile")
-	))
+	var is_group_chat := bool(active_conversation.get("group", false))
+	if not is_group_chat and is_ui_feature_visible("character_profiles"):
+		chat_header_row.add_child(_button("◉", NAVY, func(): show_screen("character_profile")))
+	elif is_group_chat:
+		chat_header_row.add_child(_button("👥", NAVY, func():
+			_show_info_dialog("GROUP", str(active_conversation.get("participant_summary", "Group conversation")))
+		))
+	var menu_choices := ["Conversation information", "Clear conversation"]
+	if not is_group_chat and is_ui_feature_visible("character_profiles"):
+		menu_choices.insert(0, "View contact profile")
 	chat_header_row.add_child(_button("⋮", NAVY, func():
-		NightwireUIOverlays.show_choice_sheet(choice_layer, ["View contact profile", "Conversation information", "Clear conversation"], func(choice: String):
+		NightwireUIOverlays.show_choice_sheet(choice_layer, menu_choices, func(choice: String):
 			match choice:
 				"View contact profile":
-					if is_ui_feature_visible("character_profiles"):
-						show_screen("character_profile")
-					else:
-						_toast("This contact has no profile in the current episode.")
-				"Conversation information": _toast("Contact information is supplied by the episode.")
+					show_screen("character_profile")
+				"Conversation information": _show_info_dialog("CONVERSATION", str(active_conversation.get("description", "Conversation details are supplied by the episode.")))
 				"Clear conversation":
 					chat_messages.clear()
 					show_screen("chat")
@@ -1089,15 +1092,31 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pad.add_child(stack)
 
+	if chat_messages.is_empty():
+		var empty_state := _label("No messages yet.", 13, MUTED)
+		empty_state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		stack.add_child(empty_state)
 	for message_index in range(chat_messages.size()):
 		if message_index == chat_new_messages_start:
 			stack.add_child(_new_messages_divider())
 		var msg: Dictionary = chat_messages[message_index]
+		if str(msg.get("type", "message")) == "system":
+			var system_panel := _panel(INCOMING, 18)
+			system_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			var system_box := _padded_box(system_panel, 12, 6, 12, 6)
+			var system_text := _label(str(msg.get("text", "")), 11, Color("#E2E4EA"), true)
+			system_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			system_box.add_child(system_text)
+			stack.add_child(system_panel)
+			continue
 		var incoming: bool = bool(msg.get("incoming", false))
 		var message_line := HBoxContainer.new()
 		message_line.add_theme_constant_override("separation", 7)
 		if incoming:
 			var avatar := _avatar_art(43)
+			var avatar_path := str(msg.get("avatar_asset", ""))
+			if not avatar_path.is_empty() and ResourceLoader.exists(avatar_path):
+				avatar.texture = load(avatar_path) as Texture2D
 			avatar.size_flags_vertical = Control.SIZE_SHRINK_END
 			message_line.add_child(avatar)
 		else:
@@ -1110,6 +1129,10 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 		message_column.custom_minimum_size.x = minf(330.0, get_viewport_rect().size.x * 0.72)
 		var bubble := _panel(INCOMING if incoming else CREAM, 16)
 		var bubble_box := _padded_box(bubble, 12, 9, 12, 9)
+		if incoming and is_group_chat:
+			var participant_name := str(msg.get("participant_name", ""))
+			if not participant_name.is_empty():
+				bubble_box.add_child(_label(participant_name, 10, Color("#BFC7D8"), true))
 		var message_label := _label(str(msg.get("text", "")), 14, WHITE if incoming else Color("#24232A"))
 		message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		bubble_box.add_child(message_label)
