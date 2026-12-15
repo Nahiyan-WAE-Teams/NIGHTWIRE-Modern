@@ -548,11 +548,30 @@ func _build_customize(body: VBoxContainer) -> void:
 				show_screen("customize")
 			)
 			tile.custom_minimum_size = Vector2(0, 132 if customize_tab == "AVATAR" else 180)
+			var asset_path := str(item.get("asset", ""))
+			if ResourceLoader.exists(asset_path):
+				var artwork := TextureRect.new()
+				artwork.texture = load(asset_path) as Texture2D
+				artwork.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				artwork.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+				artwork.anchor_left = 0.08
+				artwork.anchor_top = 0.06
+				artwork.anchor_right = 0.92
+				artwork.anchor_bottom = 0.72
+				artwork.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				tile.add_child(artwork)
 			var status := "✓ SELECTED" if is_selected else "OWNED" if owned else "◆ " + str(item["price"])
 			if bool(item.get("is_new", false)):
 				status = "NEW  •  " + status
-			tile.text = str(item["name"]).to_upper() + "\n" + status
-			tile.add_theme_font_size_override("font_size", 11)
+			var tile_caption := _label(str(item["name"]).to_upper() + "\n" + status, 10, WHITE, true)
+			tile_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			tile_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			tile_caption.anchor_left = 0.02
+			tile_caption.anchor_top = 0.72
+			tile_caption.anchor_right = 0.98
+			tile_caption.anchor_bottom = 0.98
+			tile_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tile.add_child(tile_caption)
 			grid.add_child(tile)
 		body.add_child(grid)
 
