@@ -23,6 +23,9 @@ jobs:
       - name: Smoke-test main scene startup
         run: godot --headless --path . --quit-after 180
 
+      - name: Exercise every UI screen and core interactions
+        run: godot --headless --path . --script res://tests/ui_navigation_smoke.gd
+
       - name: Confirm main scene is configured
         run: grep -q 'run/main_scene="res://scenes/main.tscn"' project.godot
 
