@@ -60,6 +60,19 @@ var profile_bio := {
 	"social": "",
 	"zodiac": ""
 }
+var player_profile_data: Dictionary = {
+	"name": "Player",
+	"identifier": "+1 204 966",
+	"awards": "★  LEVEL 1",
+	"fields": [
+		{"key": "status", "placeholder": "Say something about yourself"},
+		{"key": "relationship", "placeholder": "Relationship ..."},
+		{"key": "meet_me", "placeholder": "Meet me here ..."},
+		{"key": "social", "placeholder": "Social media ..."},
+		{"key": "zodiac", "placeholder": "Zodiac sign ..."}
+	],
+	"progress": []
+}
 var profile_scroll: ScrollContainer
 var consent_decided := false
 var consent_config := ConfigFile.new()
@@ -117,6 +130,9 @@ func is_ui_feature_visible(feature_id: String, show_locked_tile: bool = false) -
 	return feature_state.is_feature_visible(feature_id, show_locked_tile)
 
 ## Episode data can replace every character field and media item without changing the renderer.
+func configure_player_profile(profile_data: Dictionary) -> void:
+	player_profile_data = profile_data.duplicate(true)
+
 func configure_conversation(conversation_data: Dictionary) -> void:
 	active_conversation = conversation_data.duplicate(true)
 	chat_messages.clear()
@@ -812,20 +828,32 @@ func _build_profile(body: VBoxContainer) -> void:
 	var avatar := _avatar_art(92)
 	avatar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(avatar)
-	var name := _label("+1 204 966", 16, Color("#171923"), true)
+	var name := _label(str(player_profile_data.get("name", "Player")), 16, Color("#171923"), true)
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(name)
+	var identifier := _label(str(player_profile_data.get("identifier", "")), 11, MUTED)
+	identifier.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(identifier)
 	var edit := _button("✎  CUSTOMIZE", Color("#E5E6EB"), func(): show_screen("customize"))
 	edit.add_theme_color_override("font_color", Color("#242633"))
 	edit.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(edit)
 	body.add_child(card)
 
-	for entry in ["Say something about yourself", "Relationship ...", "Meet me here ...", "Social media ...", "Zodiac sign ..."]:
-		_card_row(body, entry, "›", func(): show_screen("customize"), false)
+	var player_fields: Array = player_profile_data.get("fields", [])
+	for field_value in player_fields:
+		var field_data: Dictionary = field_value if field_value is Dictionary else {"placeholder": str(field_value)}
+		var field_key := str(field_data.get("key", ""))
+		var field_text := str(profile_bio.get(field_key, field_data.get("value", "")))
+		if field_text.is_empty():
+			field_text = str(field_data.get("placeholder", field_data.get("label", "Profile detail")))
+		_card_row(body, field_text, "›", func():
+			customize_tab = "BIO"
+			show_screen("customize")
+		, false)
 
 	if is_ui_feature_visible("achievements"):
-		_card_row(body, "AWARDS", "★  LEVEL 1", func(): show_screen("achievements"), false)
+		_card_row(body, "AWARDS", str(player_profile_data.get("awards", "★  LEVEL 1")), func(): show_screen("achievements"), false)
 	if is_ui_feature_visible("media_folders"):
 		var media_heading := HBoxContainer.new()
 		media_heading.add_child(_label("MEDIA", 13, Color("#171923"), true))
@@ -845,7 +873,7 @@ func _build_profile(body: VBoxContainer) -> void:
 		achievements_heading.add_child(_button("VIEW ALL  ›", WHITE, func(): show_screen("achievements")))
 		body.add_child(achievements_heading)
 		body.add_child(_label("Track your progress and see what you have accomplished.", 12, MUTED))
-		var progress_items: Array = ui_feature_content.get("profile_progress", [])
+		var progress_items: Array = player_profile_data.get("progress", ui_feature_content.get("profile_progress", []))
 		for progress_value in progress_items:
 			var progress_item: Dictionary = progress_value if progress_value is Dictionary else {"title": str(progress_value)}
 			_profile_progress_row(body, str(progress_item.get("title", "Progress")), float(progress_item.get("progress", 0.0)))
@@ -902,7 +930,7 @@ func _build_customize(body: VBoxContainer) -> void:
 	var preview_avatar := _avatar_art(76)
 	preview_avatar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	preview_box.add_child(preview_avatar)
-	var preview_name := _label("YOUR PROFILE  •  +1 204 966", 13, Color("#20232C"), true)
+	var preview_name := _label(str(player_profile_data.get("name", "YOUR PROFILE")) + "  •  " + str(player_profile_data.get("identifier", "")), 13, Color("#20232C"), true)
 	preview_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	preview_box.add_child(preview_name)
 	var preview_hint := _label("Preview updates as you customize", 11, MUTED)
