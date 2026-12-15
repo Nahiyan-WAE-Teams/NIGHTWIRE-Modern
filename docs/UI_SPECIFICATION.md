@@ -219,3 +219,14 @@ Interactions:
 - [ ] Temporary art is isolated and replaceable.
 - [ ] No episode-specific story content is hardcoded into reusable UI components.
 - [ ] UI-to-engine data/state mapping is produced before engine architecture implementation.
+
+
+## Current implementation snapshot
+
+The current branch contains a navigable UI implementation for all eleven specified screens, shared theme/components, a settings drawer, toast/push-notification/choice overlays, local profile preference persistence, and a replaceable asset catalogue. A headless navigation smoke test is included in CI alongside Godot parsing and startup validation.
+
+This is still a UI prototype, not a release-complete game:
+- Final character, episode, shop and app artwork has not been supplied.
+- Store purchases, episode-backed calls/messages, account actions, cloud saves and platform sharing are intentionally not connected.
+- Android device layout/touch validation is still required.
+- Do not begin engine or episode-system implementation until the UI is reviewed and approved.
