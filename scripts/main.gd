@@ -458,32 +458,48 @@ func _build_apps(body: VBoxContainer) -> void:
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
-	for app in ["☎", "▣", "◆", "＋", "▧", "◇", "＋", "＋"]:
-		var app_name := app
-		var b := _button(app_name, FIELD, func():
-			if app_name == "☎": show_screen("call")
-			else: _toast("This app slot is a placeholder.")
+	var app_icons := ["☎", "▣", "◆", "＋", "＋", "＋", "＋", "＋"]
+	for i in range(app_icons.size()):
+		var index := i
+		var icon_text := app_icons[i]
+		var app_button := _button(icon_text, FIELD, func():
+			if index == 0:
+				show_screen("call")
+			elif index == 1:
+				_toast("New app content is not available yet.")
+			elif index == 2:
+				show_screen("shop")
+			else:
+				_toast("This app slot is locked.")
 		)
-		b.custom_minimum_size = Vector2(0, 76)
-		b.add_theme_color_override("font_color", Color("#343847"))
-		grid.add_child(b)
+		app_button.custom_minimum_size = Vector2(0, 78)
+		app_button.add_theme_color_override("font_color", GREEN if index == 0 else Color("#7654C9") if index == 2 else Color("#9AA0B0"))
+		app_button.add_theme_font_size_override("font_size", 28)
+		grid.add_child(app_button)
 	body.add_child(grid)
-	var desc := _label("Apps and tools currently available. More can be unlocked as your experience grows.", 12, MUTED)
+
+	var desc := _label("Apps and tools currently available. Unlock more as your experience grows.", 12, MUTED)
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_child(desc)
-	body.add_child(_section("RECOMMENDED ACTIONS", MUTED))
-	_card_row(body, "Fill the bar", "🎁", func(): _toast("Rewards are not connected yet."), true)
-	body.add_child(_label("YOUR PROGRESS", 12, MUTED, true))
-	var progress_slots := HBoxContainer.new()
-	progress_slots.add_theme_constant_override("separation", 5)
+	var recommended := _section("RECOMMENDED ACTIONS", MUTED)
+	recommended.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(recommended)
+
+	var progress_card := _panel(Color("#171D2C"), 13)
+	var progress_margin := _padded_box(progress_card, 10, 10, 10, 10)
+	var progress_row := HBoxContainer.new()
+	progress_row.add_theme_constant_override("separation", 5)
+	progress_margin.add_child(progress_row)
 	for i in range(8):
-		var slot := _panel(GOLD if i < 3 else Color("#30394B"), 8)
-		slot.custom_minimum_size = Vector2(0, 24)
+		var slot_color := GOLD if i < 3 else Color("#30394B")
+		var slot := _panel(slot_color, 6)
+		slot.custom_minimum_size = Vector2(0, 34)
 		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		progress_slots.add_child(slot)
-	body.add_child(progress_slots)
-	var fill_bar := _button("FILL THE BAR", PURPLE, func(): _toast("Reward progression is not connected yet."))
-	body.add_child(fill_bar)
+		progress_row.add_child(slot)
+	var fill_button := _button("🎁  FILL THE BAR", Color("#E58B32"), func(): _toast("Reward progression is not connected yet."))
+	fill_button.custom_minimum_size = Vector2(112, 44)
+	progress_row.add_child(fill_button)
+	body.add_child(progress_card)
 
 func _build_settings(body: VBoxContainer) -> void:
 	for entry in ["SAVE / LOAD GAME PROGRESS", "RESET EPISODE", "RESTART STORY", "DELETE ACCOUNT", "Language: English", "Subtitles: Off", "Open help center", "Subscribe to our newsletter", "Privacy Policy", "Data analysis and opt-out", "Personalized offerings"]:
