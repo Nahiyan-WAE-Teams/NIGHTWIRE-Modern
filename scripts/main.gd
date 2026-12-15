@@ -30,8 +30,12 @@ var chat_messages: Array[Dictionary] = []
 var customize_tab := "BIO"
 var profile_scroll: ScrollContainer
 var consent_decided := false
+var consent_config := ConfigFile.new()
 
-func _ready() -> void:
+	# Load the player's analytics choice so the consent screen is not shown every launch.
+	var consent_error := consent_config.load("user://nightwire_settings.cfg")
+	if consent_error == OK:
+		consent_decided = consent_config.get_value("privacy", "analytics_decided", false)
 	get_window().content_scale_size = Vector2i(480, 1066)
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	_build_layers()
@@ -39,6 +43,15 @@ func _ready() -> void:
 	await get_tree().create_timer(2.0).timeout
 	if current_screen == "splash":
 		show_screen("title")
+
+	# Persist the decision, including a distinct allowed/declined value.
+func _save_consent(allowed: bool) -> void:
+	consent_decided = true
+	consent_config.set_value("privacy", "analytics_decided", true)
+	consent_config.set_value("privacy", "analytics_allowed", allowed)
+	var save_error := consent_config.save("user://nightwire_settings.cfg")
+	if save_error != OK:
+		push_warning("NIGHTWIRE: Could not persist analytics consent. Error: %s" % save_error)
 
 func _screen_background(screen_name: String) -> Color:
 	match screen_name:
@@ -68,7 +81,9 @@ func _clear_root() -> void:
 	for child in root_layer.get_children():
 		child.queue_free()
 
-func show_screen(screen_name: String) -> void:
+	# Clear references to controls that are about to be freed with the previous screen.
+	message_input = null
+	chat_scroll = null
 	current_screen = screen_name
 	_clear_root()
 	var background := ColorRect.new()
@@ -189,11 +204,11 @@ func _build_consent(page: VBoxContainer) -> void:
 	policy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(policy)
 	box.add_child(_button("ALLOW", PURPLE, func():
-		consent_decided = true
+		_save_consent(true)
 		show_screen("home")
 	))
 	box.add_child(_button("DO NOT ALLOW", CARD, func():
-		consent_decided = true
+		_save_consent(false)
 		show_screen("home")
 	))
 	page.add_child(card)
@@ -368,6 +383,7 @@ func _build_settings(body: VBoxContainer) -> void:
 		var value := entry
 		_card_row(body, value, "›", func(): _toast(value + " selected."), true)
 
+	# Rebuild chat from its local timeline, then scroll to the newest message.
 func _build_chat_screen(page: VBoxContainer) -> void:
 	var header := PanelContainer.new()
 	header.add_theme_stylebox_override("panel", _flat(NAVY, 0))
@@ -417,12 +433,13 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 	send.custom_minimum_size.x = 48
 	ir.add_child(send)
 	page.add_child(input_bar)
+	chat_scroll.call_deferred("ensure_control_visible", stack.get_child(stack.get_child_count() - 1)) if stack.get_child_count() > 0 else null
 
+	# Local prototype enqueue: preserve the message in memory before rebuilding the timeline.
 func _send_message() -> void:
-	if message_input == null or message_input.text.strip_edges().is_empty():
+	if not is_instance_valid(message_input) or message_input.text.strip_edges().is_empty():
 		return
 	chat_messages.append({"text": message_input.text.strip_edges(), "incoming": false, "timestamp": Time.get_time_string_from_system().substr(0, 5)})
-	message_input.clear()
 	show_screen("chat")
 
 func _build_call_screen(page: VBoxContainer) -> void:
