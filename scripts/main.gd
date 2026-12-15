@@ -525,6 +525,7 @@ func _open_drawer() -> void:
 	shade.color = Color(0, 0, 0, 0.58)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	drawer_layer.add_child(shade)
+	shade.modulate.a = 0.0
 	var close := Button.new()
 	close.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	close.flat = true
@@ -533,8 +534,13 @@ func _open_drawer() -> void:
 	var drawer := PanelContainer.new()
 	drawer.anchor_right = 0.88
 	drawer.anchor_bottom = 1.0
+	drawer.offset_left = -get_viewport_rect().size.x * 0.88
 	drawer.add_theme_stylebox_override("panel", _flat(DRAWER, 0))
 	drawer_layer.add_child(drawer)
+	var open_tween := create_tween()
+	open_tween.set_parallel(true)
+	open_tween.tween_property(shade, "modulate:a", 1.0, 0.3)
+	open_tween.tween_property(drawer, "offset_left", 0.0, 0.3)
 	var scroll := ScrollContainer.new()
 	drawer.add_child(scroll)
 	var body := VBoxContainer.new()
@@ -557,8 +563,21 @@ func _open_drawer() -> void:
 		body.add_child(_button(value, CARD, func(): _toast(value + " selected.")))
 
 func _close_drawer() -> void:
-	for child in drawer_layer.get_children():
-		child.queue_free()
+	var children := drawer_layer.get_children()
+	if children.is_empty():
+		return
+	var shade := children[0] as Control
+	var drawer: Control = children[1] as Control if children.size() > 1 else null
+	var close_tween := create_tween()
+	close_tween.set_parallel(true)
+	if shade != null:
+		close_tween.tween_property(shade, "modulate:a", 0.0, 0.3)
+	if drawer != null:
+		close_tween.tween_property(drawer, "offset_left", -get_viewport_rect().size.x * 0.88, 0.3)
+	close_tween.chain().tween_callback(func():
+		for child in drawer_layer.get_children():
+			child.queue_free()
+	)
 
 func _card_row(parent: VBoxContainer, title: String, trailing: String, action: Callable, dark: bool) -> void:
 	var panel := _panel(CARD if dark else WHITE, 13)
@@ -639,6 +658,7 @@ func _toast(message: String) -> void:
 	panel.anchor_left = 0.04
 	panel.anchor_right = 0.96
 	panel.offset_top = 18
+	panel.offset_bottom = 82
 	panel.custom_minimum_size.y = 64
 	toast_layer.add_child(panel)
 	var label := _label(message, 12, WHITE)
