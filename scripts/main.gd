@@ -700,12 +700,41 @@ func _build_media_folder_screen(page: VBoxContainer) -> void:
 	scroll.add_child(grid)
 	var items: Array = active_media_folder.get("items", [])
 	for index in range(items.size()):
-		var item := str(items[index])
-		var tile := _button(item + ("\n▶" if item.to_upper().contains("VIDEO") else ""), Color("#252D40"), func():
-			_toast("Media playback will use the episode asset when connected.")
+		var item_data: Dictionary = {}
+		if items[index] is Dictionary:
+			item_data = (items[index] as Dictionary).duplicate(true)
+		else:
+			item_data = {"title": str(items[index]), "type": "video" if str(items[index]).to_upper().contains("VIDEO") else "image"}
+		var item_title := str(item_data.get("title", "Media"))
+		var is_video := str(item_data.get("type", "image")).to_lower() == "video"
+		var tile := _button(item_title + ("\n▶" if is_video else ""), Color("#252D40"), func():
+			var asset_path := str(item_data.get("asset", ""))
+			if not asset_path.is_empty() and ResourceLoader.exists(asset_path):
+				_toast("Media selected: " + item_title)
+			else:
+				_toast("This media item has no available episode asset yet.")
 		)
 		tile.custom_minimum_size = Vector2(0, 142)
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var asset_path := str(item_data.get("asset", ""))
+		if not asset_path.is_empty() and ResourceLoader.exists(asset_path):
+			var media_texture := TextureRect.new()
+			media_texture.texture = load(asset_path) as Texture2D
+			media_texture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			media_texture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			media_texture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			media_texture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tile.add_child(media_texture)
+			tile.move_child(media_texture, 0)
+		if bool(item_data.get("favorite", false)):
+			var favorite := _label("♥", 15, ACCENT, true)
+			favorite.anchor_left = 0.78
+			favorite.anchor_top = 0.03
+			favorite.anchor_right = 0.98
+			favorite.anchor_bottom = 0.22
+			favorite.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			favorite.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tile.add_child(favorite)
 		grid.add_child(tile)
 	if items.is_empty():
 		var empty := _label("No media has been shared yet.", 13, MUTED)
@@ -1626,20 +1655,59 @@ func _build_story_viewer(page: VBoxContainer) -> void:
 	var row := HBoxContainer.new()
 	header_box.add_child(row)
 	row.add_child(_button("‹", Color.BLACK, func(): show_screen("home")))
-	row.add_child(_label("STORY  •  EPISODE MEDIA", 13, WHITE, true))
+	var identity := VBoxContainer.new()
+	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	identity.add_child(_label(str(active_story.get("name", "STORY")), 13, WHITE, true))
+	identity.add_child(_label(str(active_story.get("subtitle", "EPISODE MEDIA")), 10, MUTED))
+	row.add_child(identity)
 	page.add_child(header)
 	var media := ColorRect.new()
 	media.color = Color("#101522")
 	media.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(media)
-	var media_label := _label("EPISODE STORY MEDIA", 16, MUTED, true)
-	media_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	media.add_child(media_label)
+	var media_path := str(active_story.get("asset", ""))
+	if not media_path.is_empty() and ResourceLoader.exists(media_path):
+		var story_texture := TextureRect.new()
+		story_texture.texture = load(media_path) as Texture2D
+		story_texture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		story_texture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		story_texture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		story_texture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		media.add_child(story_texture)
+	else:
+		var media_label := _label("STORY MEDIA UNAVAILABLE", 14, MUTED, true)
+		media_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		media.add_child(media_label)
+	var caption_text := str(active_story.get("caption", ""))
+	if not caption_text.is_empty():
+		var caption := _label(caption_text, 13, WHITE, true)
+		caption.anchor_left = 0.05
+		caption.anchor_right = 0.95
+		caption.anchor_top = 0.82
+		caption.anchor_bottom = 0.98
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		media.add_child(caption)
 	var actions := HBoxContainer.new()
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
 	actions.add_theme_constant_override("separation", 26)
-	actions.add_child(_button("♡  LIKE", NAVY, func(): _toast("Story reaction saved for this preview.")))
-	actions.add_child(_button("▤  COMMENTS", NAVY, func(): _show_info_dialog("COMMENTS", "Episode comments will be loaded from story data.")))
+	var like_button := _button("♥  LIKED" if bool(active_story.get("liked", false)) else "♡  LIKE", NAVY, func():
+		active_story["liked"] = not bool(active_story.get("liked", false))
+		show_screen("story")
+	)
+	actions.add_child(like_button)
+	actions.add_child(_button("▤  COMMENTS", NAVY, func():
+		var comments: Array = active_story.get("comments", [])
+		var lines := PackedStringArray()
+		for comment_value in comments:
+			if comment_value is Dictionary:
+				lines.append(str(comment_value.get("name", "Player")) + ": " + str(comment_value.get("text", "")))
+			else:
+				lines.append(str(comment_value))
+		var comment_text := "\n".join(lines) if not lines.is_empty() else "No comments yet."
+		_show_info_dialog("COMMENTS", comment_text)
+	))
 	page.add_child(actions)
 
 func _build_shop_screen(page: VBoxContainer) -> void:
