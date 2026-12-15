@@ -777,7 +777,8 @@ func _build_profile(body: VBoxContainer) -> void:
 	for entry in ["Say something about yourself", "Relationship ...", "Meet me here ...", "Social media ...", "Zodiac sign ..."]:
 		_card_row(body, entry, "›", func(): show_screen("customize"), false)
 
-	_card_row(body, "AWARDS", "★  LEVEL 1", func(): _toast("No achievements yet."), false)
+	if is_ui_feature_visible("achievements"):
+		_card_row(body, "AWARDS", "★  LEVEL 1", func(): show_screen("achievements"), false)
 	if is_ui_feature_visible("media_folders"):
 		var media_heading := HBoxContainer.new()
 		media_heading.add_child(_label("MEDIA", 13, Color("#171923"), true))
@@ -1044,7 +1045,7 @@ func _build_settings(body: VBoxContainer) -> void:
 		_card_row(body, value, "›", func(): _toast(value + " selected."), true)
 
 func _build_chat_screen(page: VBoxContainer) -> void:
-		var header := PanelContainer.new()
+	var header := PanelContainer.new()
 	header.add_theme_stylebox_override("panel", _flat(NAVY, 0))
 	var hb := _padded_box(header, 14, 12, 14, 12)
 	var chat_header_row := HBoxContainer.new()
