@@ -10,8 +10,10 @@ Status: Phase 1/2 working specification. This document describes the UI target; 
 - Typography: system sans-serif for UI. NIGHTWIRE/WAE STUDIO identity must be original; Moonvale/Everbyte are visual references only and must not appear as game branding.
 - Type scale: title 22, subtitle 12, body 13–14, small 11, timestamp 10, buttons 13–15 logical px.
 - Palette: black #000000; navy #141A2A; chat #1B2233; card #1A2133; drawer #0F1424; white #FFFFFF; field #E9EAF0; muted #9AA0B0; pink #E85CC0; purple #7B4DD6; accent #FF2E63; gold #FFC93C; cream #F2E8D5; incoming #2A2F3E.
-- Currency HUD on game screens: coin and gem symbols approximately 24 px, bold amount 13 px, clearly legible pill backgrounds. Values must eventually come from player state, not literals.
-- Bottom navigation: Chat, Profile, Apps, Shop; 4 equal-width targets; icon approximately 28 px and label 11 px. Active item dark, inactive muted. Chat unread and Apps availability indicators are state-driven.
+- Currency HUD on eligible game screens: coin and gem symbols approximately 24 px, bold amount 13 px, clearly legible. Values come from player state, never hardcoded. A reward-screen top bar may instead show hearts, rank and currency as specified by that screen.
+- Episode banner: on Messenger, Apps and Shop when the active episode has a completion/update banner; cream bubble, question-mark affordance, episode-supplied text. It is not a universal always-visible header.
+- Stories row: Messenger may show episode-provided story circles between the episode banner and conversation list. Each story is independently available and opens its own viewer.
+- Bottom navigation: Chat, Puzzle, Profile, Apps, Shop; 5 equal-width targets; dark navy #141A2A background, white outline icons and labels, active icon filled white. Chat unread dot, Profile gem badge and Apps WebFox badge are state-driven. Puzzle appears only when included and unlocked by the active episode.
 - Gesture indicator and system status area must respect Android safe areas. Do not draw fake status icons over actual OS chrome.
 - Placeholder art must be clearly replaceable and must not be mistaken for final game assets.
 
@@ -230,3 +232,103 @@ This is still a UI prototype, not a release-complete game:
 - Store purchases, episode-backed calls/messages, account actions, cloud saves and platform sharing are intentionally not connected.
 - Android device layout/touch validation is still required.
 - Do not begin engine or episode-system implementation until the UI is reviewed and approved.
+
+---
+
+# Additional reference capture: progression-aware UI and expanded feature set
+
+This section records the additional video observations supplied after the initial 11-screen reference. It extends the original specification; it does not replace the original Moonvale-derived visual language.
+
+## Critical visibility and episode composition rule
+
+**A UI feature existing in the project does not mean it is visible in every episode.**
+
+The active episode declares which feature types it uses and when each becomes available. The UI must obey these rules:
+
+1. `excluded`: the episode does not use this feature. Do not render its tab, app tile, badge, banner, entry point, empty placeholder, or navigation target unless a specific reference explicitly requires an empty slot.
+2. `included_locked`: the episode uses this feature, but the story has not unlocked it yet. Keep it hidden by default. Render a locked tile only when the reference or episode design explicitly calls for a visible locked item.
+3. `unlocked`: render the feature and its entry points.
+4. `temporarily_unavailable`: the feature is part of the episode but cannot currently be used; show an appropriate disabled/loading/error state only where the reference calls for it.
+
+Do not confuse `excluded` with `locked`. An episode that never uses WebFox must not show a grey WebFox icon saying Locked. An episode that unlocks WebFox later may reveal its icon at the correct story moment. The same rule applies to Puzzle, Map, Gallery, Stories, calls, media, achievements, profile fields and other feature entry points.
+
+The UI catalogue defines what the application can render. Episode/player state decides what is currently visible. Screens must be able to render every supported feature for design/testing, while runtime visibility is filtered by the active episode state. Never hardcode one episode's unlock schedule into a reusable screen.
+
+## Expanded global UI
+
+- Currency reference values in the supplied capture: 552925 coins and 407762 gems, later increasing with rewards. These are visual reference values only; production UI binds to player currency.
+- Episode completion banner: cream speech bubble, approximately 92% width × 6% height, 16 px radius, bold brown episode text and overlapping blue question-mark button. Appears on Messenger, Apps and Shop only when supplied by episode/player state.
+- Bottom navigation: five equal-width tabs, Chat, Puzzle, Profile, Apps and Shop; dark navy background #141A2A; white outline icons and white 11sp labels; active icon filled white. Chat unread dot is pink. Profile can show a purple gem badge. Apps can show a WebFox/fox badge when available.
+- Reward-screen top bar: heart count at left, rank in center, coin/gem HUD at right. Used by Daily Rewards and Achievements rather than the Messenger header.
+
+## Messenger expanded list and stories
+
+- Stories row sits below the episode banner. Four circular story previews are shown in the reference; story content, order, ring color and unread state are data-driven.
+- Conversation list is a white scrolling surface. Rows contain avatar, bold black display name, one-line gray preview, right-aligned timestamp and a light divider. Rows support ordinary contacts, Secret Chat prefixes and Group Chat N Person labels.
+- The reference list includes multiple named and identifier-only conversations, including Eric, Jessy, Ash, Charlie, Sophia, Dan and Cleo, Julie, Thomas, Lilly and several numbered contacts. These are sample reference data, not universal hardcoded characters.
+- Tapping a row opens its conversation by stable conversation ID. Tapping a story opens that story's viewer. Smooth vertical scrolling must work on Android.
+
+## Daily Rewards / Puzzle
+
+- Dark blurred full-screen background; two centered ice-frame reward cards with frosted edges and icicle details.
+- Available card: gold star with level/count, XP reward, progress bar and play/claim action.
+- Locked card: dimmed lock presentation only when that reward slot exists but is not yet unlocked.
+- Lower section contains DAILY REWARDS title, explanatory text and a reset-options action.
+- Claiming rewards updates player state and currency/XP; reset action opens its own confirmation/eligibility flow. No fake reward success in UI-only preview.
+
+## Expanded Profile
+
+- Player profile uses a crow-on-rock background reference, cyan glowing avatar frame and player-supplied profile values.
+- Profile fields are configurable, not fixed labels or fixed personal values. Example fields in the capture include status, relationship, meeting place, social media, zodiac, favorite color and hobbies.
+- Awards can show level and title pills.
+- Achievements progress supports multiple episode bars plus a general bar, with actual percentages from player state.
+- Media empty state includes a bookmark prompt and star icon.
+- Profile is scrollable through Awards, Media, Achievements, Notifications and Share.
+
+## Apps and WebFox
+
+- Apps grid supports Map, WebFox, Call, Gallery, Gems and episode-configured empty slots. App icons and new badges are replaceable assets.
+- Reward progress panel supports eight reward markers, currency markers, timer state and Fill the Bar action. Timer and reward availability come from state.
+- WebFox is a dedicated browser UI: dark purple header, secondary purple search strip, lock/search field, player avatar, light gray body, centered fox logo/title and main search field. Keyboard opens when search is focused. Search backend is a later integration, not simulated as a successful result.
+- If an episode does not include WebFox, its tile and browser entry point remain absent.
+
+## Map feature
+
+- Map loading screen uses a gray gradient, replaceable map icon and animated loading dots.
+- Map screen uses episode-supplied map imagery/data, top place selector/search, player avatar, close action, zoom controls, primary and secondary pins, attribution and a collapsible white place sheet.
+- Place selector opens a dropdown of configured places. Selecting a place updates the map and place details.
+- Expanded place sheet includes horizontal photo carousel, opening-hours row, rating summary, review distribution, review cards, rate-now stars and saved/share actions.
+- Rating changes and achievement toasts are state-driven. Map imagery, place names, reviews and ratings in the supplied capture are reference/sample data only. Do not imply third-party map data or verified reviews in production unless a real provider supplies them.
+
+## Achievements
+
+- Reward-style top bar with heart count, rank and currency.
+- Scrollable list of cream achievement cards. Each card contains badge number/icon, completion label, title and truncated description.
+- Completed and incomplete rows have distinct visual treatments. The achievement catalogue and completion state are data-driven.
+- Achievement toast: cream surface, badge, COMPLETED label, achievement title and gem reward; short slide-in/hold/slide-out animation.
+
+## Character profiles, media folders and stories
+
+- Character profile shares the same Moonvale visual language but uses character-specific episode assets and data. Includes avatar, optional verified marker, identifier, configurable profile fields, media visibility badge, folder card and three-column media grid.
+- Media folders open a dedicated dark gallery grid. Items may be images or videos; video items show a play affordance. Favorite markers and folder counts are data-driven.
+- Story viewer has a black header with story avatar/title/subtitle/close action, full-bleed replaceable media, and bottom comment/like controls. Comments open a comments view; like state persists according to game state.
+- Secret/group chats reuse the same chat renderer with participant lists, per-participant avatars, incoming/outgoing alignment, timestamps and system presence messages such as offline status. These are message types, not separate hardcoded chat screens.
+
+## Expanded Shop and chat
+
+- Shop featured offers support popularity/best-offer ribbons, original/discounted gem amounts, coin bonuses, extra-percentage tags and region-configured prices. The captured BDT values are reference data only. Production offers and prices come from configured store data.
+- More Offers expands the configured offer list. Purchase and restore actions must use a real billing integration before any success is shown.
+- Chat supports character-specific online/offline state, centered system presence messages, group participant avatars and the same reusable incoming/outgoing bubble language. The supplied Eric offline and Dan/Cleo group examples are data fixtures, not universal text.
+
+## UI completion and validation additions
+
+- [ ] Five-tab navigation is episode-aware and reflects the supplied visual style.
+- [ ] Episode banner and stories row appear only when configured and available.
+- [ ] Excluded features produce no visible entry point.
+- [ ] Included-but-locked features remain hidden unless a specific design requires a visible locked tile.
+- [ ] Unlocking a feature reveals its entry point without redesigning the screen.
+- [ ] Puzzle/Daily Rewards, WebFox, Map, Achievements, Story Viewer, Character Profile and Media Folder have dedicated reusable screen layouts.
+- [ ] Messenger supports a long episode-configured conversation list and smooth scrolling.
+- [ ] Profile, currency, reward, map and achievement values are data-driven.
+- [ ] Group and secret chats use the shared conversation renderer.
+- [ ] Every new screen follows the same Moonvale-derived visual system; no Duskwood UI language is mixed in.
