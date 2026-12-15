@@ -523,45 +523,88 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 	chat_header_row.add_child(chat_identity)
 	chat_header_row.add_child(_button("◉", NAVY, func(): show_screen("profile")))
 	page.add_child(header)
+
 	chat_scroll = ScrollContainer.new()
 	chat_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	chat_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page.add_child(chat_scroll)
 	var stack := VBoxContainer.new()
 	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stack.add_theme_constant_override("separation", 12)
-	var pad := _padded_box(chat_scroll, 14, 14, 14, 14)
+	var pad := _padded_box(chat_scroll, 12, 14, 12, 14)
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pad.add_child(stack)
+
 	for msg in chat_messages:
-		var line := HBoxContainer.new()
-		line.alignment = BoxContainer.ALIGNMENT_END if not msg["incoming"] else BoxContainer.ALIGNMENT_BEGIN
-		var bubble := _panel(CREAM if not msg["incoming"] else INCOMING, 16)
-		bubble.custom_maximum_size.x = 330
-		var bb := _padded_box(bubble, 12, 9, 12, 9)
-		bb.add_child(_label(str(msg["text"]), 14, Color("#24232A") if not msg["incoming"] else WHITE))
-		bb.add_child(_label(str(msg.get("timestamp", "")), 10, Color("#77727A") if not msg["incoming"] else MUTED))
-		line.add_child(bubble)
-		stack.add_child(line)
+		var incoming: bool = bool(msg.get("incoming", false))
+		var message_line := HBoxContainer.new()
+		message_line.add_theme_constant_override("separation", 7)
+		if incoming:
+			var avatar := _label("◉", 25, Color("#A6ACB9"), true)
+			avatar.custom_minimum_size = Vector2(34, 34)
+			avatar.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+			message_line.add_child(avatar)
+		else:
+			var left_space := Control.new()
+			left_space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			message_line.add_child(left_space)
+
+		var message_column := VBoxContainer.new()
+		message_column.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		message_column.custom_maximum_size.x = 330
+		var bubble := _panel(INCOMING if incoming else CREAM, 16)
+		var bubble_box := _padded_box(bubble, 12, 9, 12, 9)
+		var message_label := _label(str(msg.get("text", "")), 14, WHITE if incoming else Color("#24232A"))
+		message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bubble_box.add_child(message_label)
+		message_column.add_child(bubble)
+		var timestamp := _label(str(msg.get("timestamp", "")), 10, MUTED if incoming else Color("#77727A"))
+		timestamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if not incoming else HORIZONTAL_ALIGNMENT_LEFT
+		message_column.add_child(timestamp)
+		message_line.add_child(message_column)
+		if incoming:
+			var right_space := Control.new()
+			right_space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			message_line.add_child(right_space)
+		stack.add_child(message_line)
+
+	var bottom_space := Control.new()
+	bottom_space.custom_minimum_size.y = 8
+	stack.add_child(bottom_space)
+
 	var input_bar := PanelContainer.new()
 	input_bar.add_theme_stylebox_override("panel", _flat(WHITE, 0))
-	var ir := HBoxContainer.new()
-	var im := _padded_box(input_bar, 10, 10, 10, 10)
-	im.add_child(ir)
+	var input_row := HBoxContainer.new()
+	input_row.add_theme_constant_override("separation", 8)
+	var input_margin := _padded_box(input_bar, 10, 9, 10, 9)
+	input_margin.add_child(input_row)
 	message_input = LineEdit.new()
 	message_input.placeholder_text = "Write message..."
 	message_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	message_input.custom_minimum_size.y = 42
+	message_input.add_theme_stylebox_override("normal", _flat(FIELD, 22))
 	message_input.text_submitted.connect(func(_submitted: String): _send_message())
-	ir.add_child(message_input)
+	input_row.add_child(message_input)
 	var send := _button("➤", NAVY, func(): _send_message())
-	send.custom_minimum_size.x = 48
-	ir.add_child(send)
+	send.custom_minimum_size = Vector2(44, 42)
+	input_row.add_child(send)
 	page.add_child(input_bar)
-	if stack.get_child_count() > 0:
-		chat_scroll.call_deferred("ensure_control_visible", stack.get_child(stack.get_child_count() - 1))
+	if stack.get_child_count() > 1:
+		chat_scroll.call_deferred("ensure_control_visible", stack.get_child(stack.get_child_count() - 2))
 
 func _send_message() -> void:
 	if not is_instance_valid(message_input) or message_input.text.strip_edges().is_empty():
 		return
-	chat_messages.append({"text": message_input.text.strip_edges(), "incoming": false, "timestamp": Time.get_time_string_from_system().substr(0, 5)})
+	var raw_time := Time.get_time_string_from_system()
+	var time_parts := raw_time.split(":")
+	var hour := int(time_parts[0])
+	var minute := time_parts[1] if time_parts.size() > 1 else "00"
+	var suffix := "AM" if hour < 12 else "PM"
+	var display_hour := hour % 12
+	if display_hour == 0:
+		display_hour = 12
+	var stamp := "%02d:%s %s" % [display_hour, minute, suffix]
+	chat_messages.append({"text": message_input.text.strip_edges(), "incoming": false, "timestamp": stamp})
 	show_screen("chat")
 
 func _build_call_screen(page: VBoxContainer) -> void:
@@ -606,35 +649,107 @@ func _build_call_screen(page: VBoxContainer) -> void:
 func _build_shop_screen(page: VBoxContainer) -> void:
 	var header := PanelContainer.new()
 	header.add_theme_stylebox_override("panel", _flat(Color("#21113A"), 0))
-	var hb := _padded_box(header, 16, 14, 16, 14)
-	var row := HBoxContainer.new()
-	hb.add_child(row)
+	var header_box := _padded_box(header, 14, 10, 14, 10)
+	var header_row := HBoxContainer.new()
+	header_row.add_theme_constant_override("separation", 7)
+	header_box.add_child(header_row)
 	var shop_back := _button("‹", Color("#21113A"), func(): show_screen("home"))
-	shop_back.custom_minimum_size.x = 40
-	row.add_child(shop_back)
-	row.add_child(_label("THE SHOP", 18, WHITE, true))
-	var fill := Control.new()
-	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(fill)
-	row.add_child(_currency_pill("●", str(coins), GOLD))
-	row.add_child(_currency_pill("◆", str(gems), Color("#B58BFF")))
+	shop_back.custom_minimum_size.x = 38
+	header_row.add_child(shop_back)
+	header_row.add_child(_label("THE SHOP", 18, WHITE, true))
+	var header_spacer := Control.new()
+	header_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header_row.add_child(header_spacer)
+	header_row.add_child(_currency_pill("●", str(coins), GOLD))
+	header_row.add_child(_currency_pill("◆", str(gems), Color("#B58BFF")))
 	page.add_child(header)
+
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page.add_child(scroll)
-	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 12)
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 18)
 	margin.add_theme_constant_override("margin_right", 18)
-	margin.add_child(body)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 14)
 	scroll.add_child(margin)
-	_card_row(body, "BEGINNERS PACKAGE", "125 gems  +  250 coins     ৳1300", func(): _toast("Purchase flow will be connected later."), true)
-	_card_row(body, "BEST OFFER", "1500 gems  +  2000 coins     ৳13000", func(): _toast("Purchase flow will be connected later."), true)
-	for offer in ["10 gems + 20 coins     ৳120", "22 gems + 40 coins     ৳250", "60 gems + 100 coins     ৳650", "125 gems + 200 coins     ৳1300", "260 gems + 400 coins     ৳2500", "675 gems + 1000 coins     ৳6400", "1500 gems + 2000 coins     ৳13000"]:
-		var offer_text := offer
-		_card_row(body, offer_text, "BUY", func(): _toast("Temporary purchase placeholder."), true)
-	var restore := _button("RESTORE PURCHASES", Color("#392451"), func(): _toast("Purchases are not connected yet."))
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 10)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.add_child(body)
+
+	# Featured packages are deliberately presentation-only until a real store is integrated.
+	var featured := [
+		{"title":"BEGINNERS PACKAGE", "gems":"125 GEMS", "coins":"+ 250 COINS", "price":"৳ 1,300", "extra":"35% EXTRA", "gift":"🎁", "ribbon":"STARTER DEAL"},
+		{"title":"BEST OFFER", "gems":"1,500 GEMS", "coins":"+ 2,000 COINS", "price":"৳ 13,000", "extra":"50% EXTRA", "gift":"🧰", "ribbon":"BEST VALUE"}
+	]
+	for item in featured:
+		var card := _panel(Color("#392052"), 16)
+		var card_box := _padded_box(card, 12, 10, 12, 10)
+		var ribbon_row := HBoxContainer.new()
+		ribbon_row.add_child(_label(str(item["ribbon"]), 10, GOLD, true))
+		var ribbon_spacer := Control.new()
+		ribbon_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ribbon_row.add_child(ribbon_spacer)
+		var extra_tag := _label(str(item["extra"]), 10, Color("#FF9C9C"), true)
+		ribbon_row.add_child(extra_tag)
+		card_box.add_child(ribbon_row)
+		var content_row := HBoxContainer.new()
+		content_row.add_theme_constant_override("separation", 10)
+		var gift := _label(str(item["gift"]), 46, Color("#D6B4FF"), true)
+		gift.custom_minimum_size.x = 72
+		gift.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		gift.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		content_row.add_child(gift)
+		var package_info := VBoxContainer.new()
+		package_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		package_info.add_child(_label(str(item["title"]), 13, WHITE, true))
+		package_info.add_child(_label(str(item["gems"]), 15, Color("#D7C5FF"), true))
+		package_info.add_child(_label(str(item["coins"]), 12, GOLD, true))
+		content_row.add_child(package_info)
+		var price_button := _button(str(item["price"]), GOLD, func(): _toast("Purchase flow will be connected later."))
+		price_button.add_theme_color_override("font_color", Color("#21152A"))
+		price_button.custom_minimum_size = Vector2(104, 42)
+		content_row.add_child(price_button)
+		card_box.add_child(content_row)
+		body.add_child(card)
+
+	var offers := [
+		{"gems":"10", "coins":"+ 20 coins", "price":"৳120", "extra":""},
+		{"gems":"22", "coins":"+ 40 coins", "price":"৳250", "extra":""},
+		{"gems":"60", "coins":"+ 100 coins", "price":"৳650", "extra":"20% EXTRA"},
+		{"gems":"125", "coins":"+ 200 coins", "price":"৳1,300", "extra":"25% EXTRA"},
+		{"gems":"260", "coins":"+ 400 coins", "price":"৳2,500", "extra":""},
+		{"gems":"675", "coins":"+ 1,000 coins", "price":"৳6,400", "extra":"35% EXTRA"},
+		{"gems":"1,500", "coins":"+ 2,000 coins", "price":"৳13,000", "extra":"50% EXTRA"}
+	]
+	for offer in offers:
+		var offer_card := _panel(Color("#2E1A45"), 12)
+		var offer_box := _padded_box(offer_card, 10, 7, 10, 7)
+		var offer_row := HBoxContainer.new()
+		offer_row.add_theme_constant_override("separation", 8)
+		offer_box.add_child(offer_row)
+		var gem_icon := _label("◆", 25, Color("#B58BFF"), true)
+		offer_row.add_child(gem_icon)
+		var offer_info := VBoxContainer.new()
+		offer_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		offer_info.add_child(_label(str(offer["gems"]) + " GEMS", 13, WHITE, true))
+		offer_info.add_child(_label(str(offer["coins"]), 11, MUTED))
+		offer_row.add_child(offer_info)
+		if str(offer["extra"]) != "":
+			var offer_tag := _label(str(offer["extra"]), 9, Color("#FF9C9C"), true)
+			offer_row.add_child(offer_tag)
+		var buy := _button(str(offer["price"]), Color("#E9B94B"), func(): _toast("Purchase flow will be connected later."))
+		buy.add_theme_color_override("font_color", Color("#25172F"))
+		buy.custom_minimum_size = Vector2(82, 40)
+		offer_row.add_child(buy)
+		body.add_child(offer_card)
+
+	var more := _button("＋  MORE OFFERS", Color("#58327A"), func(): _toast("No additional offers are available yet."))
+	body.add_child(more)
+	var restore := _button("RESTORE PURCHASES", Color("#21113A"), func(): _toast("Purchases are not connected yet."))
+	restore.add_theme_color_override("font_color", MUTED)
 	body.add_child(restore)
 	_build_bottom_nav(page)
 
