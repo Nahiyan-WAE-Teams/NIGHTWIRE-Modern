@@ -23,10 +23,14 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Validate project and parse scripts
-        run: godot --headless --editor --quit --path .
+        run: |
+          godot --headless --editor --quit --path . 2>&1 | tee /tmp/nightwire-parse.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' /tmp/nightwire-parse.log; then exit 1; fi
 
       - name: Smoke-test main scene startup
-        run: godot --headless --path . --quit-after 180
+        run: |
+          godot --headless --path . --quit-after 180 2>&1 | tee /tmp/nightwire-startup.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' /tmp/nightwire-startup.log; then exit 1; fi
 
       - name: Exercise every UI screen and core interactions
         run: |
