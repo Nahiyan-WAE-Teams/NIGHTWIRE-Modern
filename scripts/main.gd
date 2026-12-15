@@ -839,28 +839,43 @@ func _build_apps(body: VBoxContainer) -> void:
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	var app_items := NightwireUICatalog.get_items("APPS")
-	for i in range(app_items.size()):
-		var index := i
-		var app: Dictionary = app_items[i]
-		var available := bool(app.get("available", false))
-		var app_button := _button(str(app["icon"]) + "\n" + str(app["name"]), FIELD if available else Color("#D8DAE1"), func():
-			match str(app["id"]):
-				"phone": show_screen("call")
-				"shop": show_screen("shop")
-				"gallery": _toast("Your media gallery is empty for now.")
-				_: _toast(str(app["name"]) + " unlocks as the story progresses.")
+	var visible_count := 0
+	for app_value in app_items:
+		var app: Dictionary = app_value
+		var feature_id := str(app.get("feature_id", ""))
+		if not feature_id.is_empty() and not is_ui_feature_visible(feature_id):
+			continue
+		visible_count += 1
+		var app_id := str(app.get("id", ""))
+		var is_unlocked := feature_id.is_empty() or (feature_state != null and feature_state.is_feature_unlocked(feature_id))
+		var is_temporarily_unavailable := feature_id != "" and feature_state != null and feature_state.get_feature_state(feature_id) == NightwireUIFeatureState.TEMPORARILY_UNAVAILABLE
+		var app_title := str(app.get("name", "App"))
+		var app_text := str(app.get("icon", "□")) + "\n" + app_title
+		if is_temporarily_unavailable:
+			app_text += "\nUNAVAILABLE"
+		var app_button := _button(app_text, FIELD if is_unlocked else Color("#D8DAE1"), func():
+			match app_id:
+				"phone":
+					if is_ui_feature_visible("calls"):
+						show_screen("call")
+				"shop":
+					show_screen("shop")
+				"gallery":
+					_toast("Gallery is available when this episode provides media.")
+				"map":
+					_toast("Map screen is being built for episode-provided locations.")
+				"browser":
+					_toast("WebFox screen is being built. Search will be connected later.")
 		)
 		app_button.custom_minimum_size = Vector2(0, 88)
-		app_button.add_theme_color_override("font_color", GREEN if str(app["id"]) == "phone" else Color("#7654C9") if str(app["id"]) == "shop" else Color("#687080"))
+		app_button.add_theme_color_override("font_color", GREEN if app_id == "phone" else Color("#7654C9") if app_id == "shop" else Color("#687080"))
 		app_button.add_theme_font_size_override("font_size", 16)
 		if bool(app.get("is_new", false)):
 			app_button.text += "\nNEW"
-		if not available:
-			app_button.text += "\nLOCKED"
 		grid.add_child(app_button)
-	body.add_child(grid)
-
-	var desc := _label("Apps and tools currently available. Unlock more as your experience grows.", 12, MUTED)
+	if visible_count > 0:
+		body.add_child(grid)
+	var desc := _label("Only tools included in this episode are shown here.", 12, MUTED)
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_child(desc)
 	var recommended := _section("RECOMMENDED ACTIONS", MUTED)
