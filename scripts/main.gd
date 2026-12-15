@@ -929,7 +929,86 @@ func _build_bottom_nav(page: VBoxContainer) -> void:
 	page.add_child(NightwireUIComponents.bottom_navigation(current_screen, func(target: String): show_screen(target)))
 
 func _open_drawer() -> void:
-	NightwireUIDrawer.open(drawer_layer, get_viewport_rect().size.x, func(): _close_drawer(), func(message: String): _toast(message))
+	NightwireUIDrawer.open(drawer_layer, get_viewport_rect().size.x, func(): _close_drawer(), func(message: String): _handle_drawer_action(message))
+
+func _handle_drawer_action(message: String) -> void:
+	var action := message.replace(" selected.", "")
+	match action:
+		"SAVE / LOAD GAME PROGRESS":
+			_show_info_dialog("SAVE / LOAD", "Save slots and cloud sync are part of the later game-storage phase. Your current profile preferences are already stored locally.")
+		"RESET EPISODE", "RESTART STORY", "DELETE ACCOUNT":
+			_show_destructive_confirmation(action)
+		"Language: English":
+			_show_language_selector()
+		"Subtitles: Off":
+			_show_subtitle_toggle()
+		"OPEN HELP CENTER":
+			_show_info_dialog("HELP CENTER", "Help and support destinations will be configured before release.")
+		"Privacy Policy":
+			_show_info_dialog("PRIVACY POLICY", "The final privacy policy URL will be connected before release.")
+		"Data analysis and opt-out":
+			_show_info_dialog("DATA & PRIVACY", "Analytics is optional. Your current consent choice is stored on this device.")
+		"Personalized offerings":
+			_show_info_dialog("PERSONALIZED OFFERINGS", "Personalized offers are not active in this UI prototype.")
+		"Subscribe to our newsletter":
+			_show_info_dialog("NEWSLETTER", "Newsletter signup will be connected only if enabled for the final release.")
+		_:
+			_toast(action)
+
+func _show_info_dialog(title: String, message: String) -> void:
+	var dialog := AcceptDialog.new()
+	dialog.title = title
+	dialog.dialog_text = message
+	add_child(dialog)
+	dialog.confirmed.connect(func(): dialog.queue_free())
+	dialog.canceled.connect(func(): dialog.queue_free())
+	dialog.popup_centered(Vector2i(340, 190))
+
+func _show_destructive_confirmation(action: String) -> void:
+	var dialog := ConfirmationDialog.new()
+	dialog.title = action
+	dialog.dialog_text = "This action is not connected in the UI prototype. No progress or account data will be changed."
+	dialog.ok_button_text = "CONTINUE"
+	dialog.cancel_button_text = "CANCEL"
+	add_child(dialog)
+	dialog.confirmed.connect(func():
+		dialog.queue_free()
+		_toast(action + " is reserved for the game-storage phase.")
+	)
+	dialog.canceled.connect(func(): dialog.queue_free())
+	dialog.popup_centered(Vector2i(350, 190))
+
+func _show_language_selector() -> void:
+	var dialog := AcceptDialog.new()
+	dialog.title = "LANGUAGE"
+	var options := OptionButton.new()
+	options.add_item("English")
+	options.add_item("Español  •  Coming later")
+	options.add_item("Français  •  Coming later")
+	options.select(0)
+	dialog.add_child(options)
+	add_child(dialog)
+	dialog.confirmed.connect(func():
+		if options.selected != 0:
+			_toast("That language pack is not available yet.")
+		dialog.queue_free()
+	)
+	dialog.canceled.connect(func(): dialog.queue_free())
+	dialog.popup_centered(Vector2i(320, 180))
+
+func _show_subtitle_toggle() -> void:
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "SUBTITLES"
+	dialog.dialog_text = "Subtitles are currently off in this UI prototype."
+	dialog.ok_button_text = "ENABLE"
+	dialog.cancel_button_text = "CLOSE"
+	add_child(dialog)
+	dialog.confirmed.connect(func():
+		dialog.queue_free()
+		_toast("Subtitle preference UI will be connected to episode playback.")
+	)
+	dialog.canceled.connect(func(): dialog.queue_free())
+	dialog.popup_centered(Vector2i(320, 170))
 
 func _close_drawer() -> void:
 	NightwireUIDrawer.close(drawer_layer, get_viewport_rect().size.x)
