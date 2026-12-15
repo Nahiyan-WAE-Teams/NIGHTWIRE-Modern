@@ -1,413 +1,568 @@
 extends Control
-## NIGHTWIRE UI foundation
-## Copyright (c) WAE STUDIO - We Are Everything
+## NIGHTWIRE responsive UI prototype
+## Temporary artwork is procedural and replaceable. WAE STUDIO.
 
 const BG := Color("#0B0F1A")
 const NAVY := Color("#141A2A")
-const PANEL := Color("#1A2133")
 const CHAT_BG := Color("#1B2233")
+const CARD := Color("#1A2133")
+const DRAWER := Color("#0F1424")
 const MUTED := Color("#9AA0B0")
 const WHITE := Color("#FFFFFF")
+const FIELD := Color("#E9EAF0")
 const PINK := Color("#E85CC0")
 const PURPLE := Color("#7B4DD6")
 const ACCENT := Color("#FF2E63")
 const GOLD := Color("#FFC93C")
 const CREAM := Color("#F2E8D5")
 const INCOMING := Color("#2A2F3E")
+const GREEN := Color("#2DBD78")
 
-var current_screen := "home"
-var screen_root: Control
-var content_root: VBoxContainer
-var toast_layer: CanvasLayer
 var coins := 250
 var gems := 30
-var messages: Array[Dictionary] = [
-	{"text": "You made it. I was beginning to think you wouldn't.", "incoming": true},
-	{"text": "I said I'd be here.", "incoming": false},
-	{"text": "Then let's not waste another second.", "incoming": true}
-]
+var current_screen := "splash"
+var root_layer: Control
+var toast_layer: CanvasLayer
+var drawer_layer: CanvasLayer
+var message_input: LineEdit
+var chat_scroll: ScrollContainer
+var chat_messages: Array[Dictionary] = []
+var customize_tab := "BIO"
+var profile_scroll: ScrollContainer
 
 func _ready() -> void:
-	_build_shell()
+	get_viewport().content_scale_size = Vector2i(480, 1066)
+	get_viewport().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	_build_layers()
 	show_screen("splash")
+	await get_tree().create_timer(2.0).timeout
+	if current_screen == "splash":
+		show_screen("title")
 
-func _build_shell() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var bg := ColorRect.new()
-	bg.color = BG
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
-
-	screen_root = Control.new()
-	screen_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(screen_root)
-
+func _build_layers() -> void:
+	root_layer = Control.new()
+	root_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(root_layer)
 	toast_layer = CanvasLayer.new()
-	toast_layer.layer = 10
+	toast_layer.layer = 20
 	add_child(toast_layer)
+	drawer_layer = CanvasLayer.new()
+	drawer_layer.layer = 15
+	add_child(drawer_layer)
+
+func _clear_root() -> void:
+	for child in root_layer.get_children():
+		child.queue_free()
 
 func show_screen(screen_name: String) -> void:
 	current_screen = screen_name
-	for child in screen_root.get_children():
-		child.queue_free()
+	_clear_root()
 	var page := VBoxContainer.new()
 	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	page.add_theme_constant_override("separation", 0)
-	screen_root.add_child(page)
-
-	if screen_name in ["splash", "title", "consent"]:
-		_build_entry_screen(page, screen_name)
+	root_layer.add_child(page)
+	if screen_name == "splash":
+		_build_splash(page)
 		return
-
+	if screen_name == "title":
+		_build_title(page)
+		return
+	if screen_name == "consent":
+		_build_consent(page)
+		return
+	if screen_name == "chat":
+		_build_chat_screen(page)
+		return
+	if screen_name == "call":
+		_build_call_screen(page)
+		return
+	if screen_name == "shop":
+		_build_shop_screen(page)
+		return
 	_build_header(page, screen_name)
-	content_root = VBoxContainer.new()
-	content_root.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	content_root.add_theme_constant_override("separation", 12)
-	content_root.add_theme_constant_override("margin_left", 18)
-	content_root.add_theme_constant_override("margin_right", 18)
-	page.add_child(content_root)
-
-	match screen_name:
-		"home": _build_home()
-		"chat": _build_chat()
-		"profile": _build_profile()
-		"customize": _build_customize()
-		"apps": _build_apps()
-		"call": _build_call()
-		"shop": _build_shop()
-		"settings": _build_settings()
-		_: _build_home()
-
-	_build_bottom_nav(page)
-
-func _build_header(page: VBoxContainer, screen_name: String) -> void:
-	var header := HBoxContainer.new()
-	header.custom_minimum_size.y = 76
-	header.add_theme_constant_override("separation", 8)
-	header.add_theme_constant_override("margin_left", 18)
-	header.add_theme_constant_override("margin_right", 18)
-	header.add_theme_constant_override("margin_top", 12)
-	header.add_theme_constant_override("margin_bottom", 8)
-	page.add_child(header)
-
-	var title_box := VBoxContainer.new()
-	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_box.add_theme_constant_override("separation", 1)
-	header.add_child(title_box)
-	var title := _label(_screen_title(screen_name), 25, WHITE, true)
-	title_box.add_child(title)
-	title_box.add_child(_label(_screen_subtitle(screen_name), 11, MUTED))
-
-	if screen_name not in ["shop"]:
-		var currency := HBoxContainer.new()
-		currency.add_theme_constant_override("separation", 7)
-		header.add_child(currency)
-		currency.add_child(_currency_pill("●", str(coins), GOLD))
-		currency.add_child(_currency_pill("◆", str(gems), Color("#8BD5FF")))
-
-func _currency_pill(symbol: String, amount: String, tint: Color) -> Control:
-	var pill := PanelContainer.new()
-	pill.add_theme_stylebox_override("panel", _style(Color("#252C3D"), 16, Color("#41495C"), 1))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 5)
-	row.add_theme_constant_override("margin_left", 9)
-	row.add_theme_constant_override("margin_right", 9)
-	row.add_theme_constant_override("margin_top", 6)
-	row.add_theme_constant_override("margin_bottom", 6)
-	pill.add_child(row)
-	row.add_child(_label(symbol, 17, tint, true))
-	row.add_child(_label(amount, 14, WHITE, true))
-	return pill
-
-func _screen_title(id: String) -> String:
-	var titles := {"home":"Messenger", "chat":"Messages", "profile":"Profile", "customize":"Customize", "apps":"Apps", "call":"Phone", "shop":"The Shop", "settings":"Settings"}
-	return titles.get(id, "NIGHTWIRE")
-
-func _screen_subtitle(id: String) -> String:
-	var subtitles := {"home":"Your story continues here", "chat":"A private conversation", "profile":"Your identity", "customize":"Make it yours", "apps":"Tools at your fingertips", "call":"Stay connected", "shop":"A little something extra", "settings":"Your experience"}
-	return subtitles.get(id, "WAE STUDIO")
-
-func _build_home() -> void:
-	_section_label("YOUR MESSAGES")
-	_card_action("MAYA", "You made it. I was beginning to worry.", "Now", func(): show_screen("chat"), ACCENT)
-	_card_action("UNKNOWN", "We need to talk. Not over text.", "12 min", func(): show_screen("chat"), PURPLE)
-	_card_action("SYSTEM", "A new chapter is available.", "Yesterday", func(): show_screen("chat"), GOLD)
-	_section_label("QUICK ACCESS")
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	content_root.add_child(row)
-	_small_action(row, "☎", "Call", "call")
-	_small_action(row, "▦", "Apps", "apps")
-	_small_action(row, "◈", "Profile", "profile")
-
-func _build_chat() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content_root.add_child(scroll)
+	page.add_child(scroll)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 19)
+	margin.add_theme_constant_override("margin_right", 19)
+	margin.add_theme_constant_override("margin_top", 16)
+	margin.add_theme_constant_override("margin_bottom", 14)
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(margin)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 12)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.add_child(body)
+	match screen_name:
+		"home": _build_home(body)
+		"profile": _build_profile(body)
+		"customize": _build_customize(body)
+		"apps": _build_apps(body)
+		"settings": _build_settings(body)
+		_: _build_home(body)
+	_build_bottom_nav(page)
+
+func _build_splash(page: VBoxContainer) -> void:
+	page.add_theme_constant_override("separation", 0)
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(spacer)
+	var logo := _label("EVERBYTE", 34, WHITE, true)
+	logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	page.add_child(logo)
+	var flame := _label("✦", 56, Color("#FF8B32"), true)
+	flame.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	page.add_child(flame)
+	var lower := Control.new()
+	lower.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(lower)
+	var disclaimer := _label("This is a work of fiction. Names, characters, places and incidents are products of the author's imagination or are used fictitiously. Any resemblance to actual events or persons is coincidental.", 10, Color("#A7A7A7"))
+	disclaimer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	page.add_child(disclaimer)
+	var version := _label("loading...                                           v1.3.10", 10, MUTED)
+	page.add_child(version)
+
+func _build_title(page: VBoxContainer) -> void:
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(spacer)
+	var title := _label("NIGHTWIRE", 42, WHITE, true)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	page.add_child(title)
+	var subtitle := _label("A STORY IN THE DARK", 14, ACCENT, true)
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	page.add_child(subtitle)
+	var image_placeholder := _panel(Color("#18243A"), 0)
+	image_placeholder.custom_minimum_size.y = 240
+	page.add_child(image_placeholder)
+	var bottom := Control.new()
+	bottom.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(bottom)
+	var start := _button("START STORY", ACCENT, func(): show_screen("consent"))
+	start.custom_minimum_size = Vector2(154, 48)
+	start.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	page.add_child(start)
+	var ver := _label("WAE STUDIO  •  VERSION 1.0", 10, MUTED)
+	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	page.add_child(ver)
+
+func _build_consent(page: VBoxContainer) -> void:
+	page.add_theme_constant_override("separation", 0)
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(spacer)
+	var card := _panel(Color("#151A2E"), 18)
+	var box := _padded_box(card, 24, 20, 24, 20)
+	box.add_child(_label("💡", 46, Color("#C98BFF"), true))
+	box.add_child(_label("Help us and share analytics data with us", 22, Color("#C86DD7"), true))
+	box.add_child(_label("Sharing anonymous analytics helps us understand the player experience and improve the game. 👍", 14, WHITE))
+	box.add_child(_label("Your choice is optional. ❤️", 14, WHITE, true))
+	var policy := _label("By continuing, you confirm that you have read our Privacy Policy.", 11, MUTED)
+	policy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(policy)
+	box.add_child(_button("ALLOW", PURPLE, func(): show_screen("home")))
+	box.add_child(_button("DO NOT ALLOW", CARD, func(): show_screen("home")))
+	page.add_child(card)
+	var end_space := Control.new()
+	end_space.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(end_space)
+
+func _build_header(page: VBoxContainer, screen_name: String) -> void:
+	var header := PanelContainer.new()
+	header.custom_minimum_size.y = 94
+	header.add_theme_stylebox_override("panel", _flat(NAVY, 0))
+	page.add_child(header)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
+	var pad := _padded_box(header, 14, 8, 14, 8)
+	pad.add_child(row)
+	var menu := _button("☰", NAVY, func(): _open_drawer())
+	menu.custom_minimum_size.x = 42
+	row.add_child(menu)
+	var titles := VBoxContainer.new()
+	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	titles.add_child(_label(_screen_title(screen_name), 22, WHITE, true))
+	titles.add_child(_label(_screen_subtitle(screen_name), 11, MUTED))
+	row.add_child(titles)
+	row.add_child(_currency_pill("●", str(coins), GOLD))
+	row.add_child(_currency_pill("◆", str(gems), Color("#B58BFF")))
+
+func _screen_title(id: String) -> String:
+	return {"home":"Messenger", "profile":"Profile", "customize":"Customize", "apps":"Apps", "settings":"Settings"}.get(id, "NIGHTWIRE")
+
+func _screen_subtitle(id: String) -> String:
+	return {"home":"Your Chats and Stories", "profile":"Your profile", "customize":"Make it yours", "apps":"Your apps and tools", "settings":"Your experience"}.get(id, "WAE STUDIO")
+
+func _currency_pill(symbol: String, amount: String, tint: Color) -> Control:
+	var panel := _panel(Color("#293247"), 18)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	var margin := _padded_box(panel, 8, 5, 8, 5)
+	margin.add_child(row)
+	row.add_child(_label(symbol, 19, tint, true))
+	row.add_child(_label(amount, 14, WHITE, true))
+	return panel
+
+func _build_home(body: VBoxContainer) -> void:
+	body.add_child(_section("MESSAGES", Color("#171923")))
+	var notification := _panel(WHITE, 14)
+	var nb := _padded_box(notification, 12, 10, 12, 10)
+	nb.add_child(_label("●   +1 327 017", 15, Color("#171923"), true))
+	nb.add_child(_label("     New chat request", 12, Color("#555B68")))
+	body.add_child(notification)
+	var row := _panel(WHITE, 0)
+	var rb := _padded_box(row, 10, 16, 10, 16)
+	var button := Button.new()
+	button.text = "◉     +1 327 017\n        New chat request                                      ●"
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.custom_minimum_size.y = 74
+	button.add_theme_font_size_override("font_size", 15)
+	button.add_theme_color_override("font_color", Color("#171923"))
+	button.add_theme_stylebox_override("normal", _flat(WHITE, 0))
+	button.pressed.connect(func(): show_screen("chat"))
+	rb.add_child(button)
+	body.add_child(row)
+	var empty := Control.new()
+	empty.custom_minimum_size.y = 260
+	body.add_child(empty)
+
+func _build_profile(body: VBoxContainer) -> void:
+	var card := _panel(Color("#F5F5F7"), 22)
+	var box := _padded_box(card, 18, 20, 18, 20)
+	box.add_child(_label("◉", 72, Color("#9298A5"), true))
+	var name := _label("+1 204 966", 16, Color("#171923"), true)
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(name)
+	var edit := _button("✎  CUSTOMIZE", Color("#E5E6EB"), func(): show_screen("customize"))
+	edit.add_theme_color_override("font_color", Color("#242633"))
+	box.add_child(edit)
+	body.add_child(card)
+	for entry in ["Say something about yourself", "Relationship ...", "Meet me here ...", "Social media ...", "Zodiac sign ..."]:
+		_card_row(body, entry, "›", func(): _toast("Profile field selected."), false)
+	_card_row(body, "AWARDS", "★  LEVEL 1", func(): _toast("No achievements yet."), false)
+	body.add_child(_section("MEDIA", Color("#171923")))
+	body.add_child(_label("☆  Bookmark your favorite media content for it to show up here.", 12, MUTED))
+	body.add_child(_section("ACHIEVEMENTS", Color("#171923")))
+	body.add_child(_label("Your progress will appear here as you play.", 12, MUTED))
+	for label in ["Episode 1", "General"]:
+		_card_row(body, label, "0%", func(): pass, false)
+	body.add_child(_section("NOTIFICATIONS", Color("#171923")))
+	_card_row(body, "Notifications for achievements", "OFF", func(): _toast("Notification preference."), false)
+	body.add_child(_section("SHARE 🔥", ACCENT))
+
+func _build_customize(body: VBoxContainer) -> void:
+	var tabs := HBoxContainer.new()
+	for tab in ["BIO", "AVATAR", "FRAME", "BACKGROUND"]:
+		var selected := tab == customize_tab
+		var tab_name := tab
+		var b := _button(tab, WHITE if selected else FIELD, func(): customize_tab = tab_name; show_screen("customize"))
+		b.add_theme_color_override("font_color", Color("#171923"))
+		b.custom_minimum_size.x = 94
+		tabs.add_child(b)
+	body.add_child(tabs)
+	if customize_tab == "BIO":
+		for item in ["Enter your status here...", "Relationship ...", "Meet me here ...", "Social media ...", "Zodiac sign ...", "Own panel"]:
+			_card_row(body, item, "✎", func(): _toast("Editor placeholder."), false)
+		body.add_child(_label("Customize your profile information.", 12, MUTED))
+	else:
+		var grid := GridContainer.new()
+		grid.columns = 2 if customize_tab != "AVATAR" else 3
+		grid.add_theme_constant_override("h_separation", 10)
+		grid.add_theme_constant_override("v_separation", 10)
+		for i in range(8):
+			var tile := _panel([Color("#29364A"), Color("#3D2B51"), Color("#243E48"), Color("#51402F")][i % 4], 16)
+			tile.custom_minimum_size = Vector2(0, 132 if customize_tab == "AVATAR" else 180)
+			var tbox := _padded_box(tile, 8, 8, 8, 8)
+			tbox.add_child(_label("◉" if customize_tab == "AVATAR" else "✧", 38, WHITE, true))
+			tbox.add_child(_label("PLACEHOLDER %02d" % (i + 1), 10, WHITE))
+			grid.add_child(tile)
+		body.add_child(grid)
+
+func _build_apps(body: VBoxContainer) -> void:
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	for app in ["☎", "▣", "◆", "＋", "▧", "◇", "＋", "＋"]:
+		var app_name := app
+		var b := _button(app_name, FIELD, func():
+			if app_name == "☎": show_screen("call")
+			else: _toast("This app slot is a placeholder.")
+		)
+		b.custom_minimum_size = Vector2(0, 76)
+		b.add_theme_color_override("font_color", Color("#343847"))
+		grid.add_child(b)
+	body.add_child(grid)
+	var desc := _label("Apps and tools currently available. More can be unlocked as your experience grows.", 12, MUTED)
+	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(desc)
+	body.add_child(_section("RECOMMENDED ACTIONS", MUTED))
+	_card_row(body, "Fill the bar", "🎁", func(): _toast("Rewards are not connected yet."), true)
+
+func _build_settings(body: VBoxContainer) -> void:
+	for entry in ["SAVE / LOAD GAME PROGRESS", "RESET EPISODE", "RESTART STORY", "DELETE ACCOUNT", "Language: English", "Subtitles: Off", "Open help center", "Subscribe to our newsletter", "Privacy Policy", "Data analysis and opt-out", "Personalized offerings"]:
+		var value := entry
+		_card_row(body, value, "›", func(): _toast(value + " selected."), true)
+
+func _build_chat_screen(page: VBoxContainer) -> void:
+	var header := PanelContainer.new()
+	header.add_theme_stylebox_override("panel", _flat(NAVY, 0))
+	var hb := _padded_box(header, 14, 12, 14, 12)
+	hb.add_child(_label("‹     +1 327 017                         ◉", 18, WHITE, true))
+	hb.add_child(_label("          online", 11, MUTED))
+	page.add_child(header)
+	chat_scroll = ScrollContainer.new()
+	chat_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(chat_scroll)
 	var stack := VBoxContainer.new()
 	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stack.add_theme_constant_override("separation", 12)
-	scroll.add_child(stack)
-	for item in messages:
+	var pad := _padded_box(chat_scroll, 14, 14, 14, 14)
+	pad.add_child(stack)
+	for msg in chat_messages:
 		var line := HBoxContainer.new()
-		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		line.alignment = BoxContainer.ALIGNMENT_END if not item.incoming else BoxContainer.ALIGNMENT_BEGIN
-		stack.add_child(line)
-		var bubble := PanelContainer.new()
-		bubble.custom_minimum_size.x = 230
-		bubble.add_theme_stylebox_override("panel", _style(CREAM if not item.incoming else INCOMING, 17))
-		var txt := _label(item.text, 15, Color("#25232A") if not item.incoming else WHITE)
-		txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		txt.custom_minimum_size = Vector2(210, 0)
-		bubble.add_child(txt)
+		line.alignment = BoxContainer.ALIGNMENT_END if not msg["incoming"] else BoxContainer.ALIGNMENT_BEGIN
+		var bubble := _panel(CREAM if not msg["incoming"] else INCOMING, 16)
+		bubble.custom_maximum_size.x = 330
+		var bb := _padded_box(bubble, 12, 9, 12, 9)
+		bb.add_child(_label(str(msg["text"]), 14, Color("#24232A") if not msg["incoming"] else WHITE))
 		line.add_child(bubble)
-	var input_row := HBoxContainer.new()
-	input_row.add_theme_constant_override("separation", 8)
-	content_root.add_child(input_row)
-	var input := LineEdit.new()
-	input.placeholder_text = "Write a message..."
-	input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	input.custom_minimum_size.y = 48
-	input_row.add_child(input)
-	var send := _button("SEND", ACCENT, func():
-		if input.text.strip_edges() != "":
-			messages.append({"text": input.text.strip_edges(), "incoming": false})
-			input.clear()
-			show_screen("chat")
-	)
-	input_row.add_child(send)
+		stack.add_child(line)
+	var input_bar := PanelContainer.new()
+	input_bar.add_theme_stylebox_override("panel", _flat(WHITE, 0))
+	var ir := HBoxContainer.new()
+	var im := _padded_box(input_bar, 10, 10, 10, 10)
+	im.add_child(ir)
+	message_input = LineEdit.new()
+	message_input.placeholder_text = "Write message..."
+	message_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ir.add_child(message_input)
+	var send := _button("➤", NAVY, func(): _send_message())
+	send.custom_minimum_size.x = 48
+	ir.add_child(send)
+	page.add_child(input_bar)
 
-func _build_profile() -> void:
-	_profile_card()
-	_section_label("YOUR JOURNEY")
-	_card_action("AWARDS", "Achievements and milestones", "›", func(): _toast("Achievements are coming soon."), GOLD)
-	_card_action("MEDIA", "Your collected memories", "›", func(): _toast("Your gallery is being prepared."), PURPLE)
-	_card_action("CUSTOMIZE", "Change your look", "›", func(): show_screen("customize"), PINK)
-	_card_action("SETTINGS", "Manage your experience", "›", func(): show_screen("settings"), MUTED)
+func _send_message() -> void:
+	if message_input == null or message_input.text.strip_edges().is_empty():
+		return
+	chat_messages.append({"text": message_input.text.strip_edges(), "incoming": false})
+	message_input.clear()
+	show_screen("chat")
 
-func _profile_card() -> void:
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _style(Color("#F1F1F5"), 20))
-	content_root.add_child(panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
-	box.add_theme_constant_override("margin_left", 18)
-	box.add_theme_constant_override("margin_right", 18)
-	box.add_theme_constant_override("margin_top", 18)
-	box.add_theme_constant_override("margin_bottom", 18)
-	panel.add_child(box)
-	var avatar := _label("NW", 30, PURPLE, true)
-	avatar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(avatar)
-	var name := _label("Player", 22, Color("#171923"), true)
-	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(name)
-	var id := _label("PLAYER ID  •  NW-000001", 10, Color("#666B79"))
-	id.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(id)
-	var edit := _button("EDIT PROFILE", PURPLE, func(): show_screen("customize"))
-	box.add_child(edit)
-
-func _build_customize() -> void:
-	_section_label("PROFILE EDITOR")
-	for tab in ["BIO", "AVATAR", "FRAME", "BACKGROUND"]:
-		_card_action(tab, "Tap to customize this section", "›", func(): _toast(tab + " editor selected."), PINK)
-	_section_label("AVAILABLE ITEMS")
-	_card_action("MIDNIGHT FRAME", "A clean, quiet look", "250 coins", func(): _toast("Item preview selected."), GOLD)
-	_card_action("DEFAULT AVATAR", "Your current avatar", "OWNED", func(): _toast("Already equipped."), PURPLE)
-
-func _build_apps() -> void:
-	_section_label("YOUR APPS")
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 10)
-	content_root.add_child(grid)
-	for app in ["Messages", "Phone", "Gallery", "Notes", "Settings", "Browser"]:
-		var b := _button("▣  " + app, PANEL, func(): _toast(app + " opened."))
-		b.custom_minimum_size.y = 76
-		grid.add_child(b)
-	_section_label("RECOMMENDED")
-	_card_action("STAY CONNECTED", "Your conversations are waiting.", "OPEN", func(): show_screen("chat"), ACCENT)
-
-func _build_call() -> void:
-	_section_label("ENTER A NUMBER")
+func _build_call_screen(page: VBoxContainer) -> void:
+	var header := PanelContainer.new()
+	header.add_theme_stylebox_override("panel", _flat(NAVY, 0))
+	var hb := _padded_box(header, 16, 14, 16, 14)
+	hb.add_child(_label("‹     Apps / Call", 17, WHITE, true))
+	page.add_child(header)
 	var number := LineEdit.new()
 	number.placeholder_text = "Enter phone number"
-	number.custom_minimum_size.y = 54
+	number.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	number.add_theme_font_size_override("font_size", 22)
-	content_root.add_child(number)
-	var keypad := GridContainer.new()
-	keypad.columns = 3
-	keypad.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	keypad.add_theme_constant_override("h_separation", 12)
-	keypad.add_theme_constant_override("v_separation", 12)
-	content_root.add_child(keypad)
-	for key in ["1","2","3","4","5","6","7","8","9","*","0","#"]:
-		var b := _button(key, PANEL, func(): number.text += key)
-		b.custom_minimum_size = Vector2(72, 58)
-		keypad.add_child(b)
-	var call_button := _button("CALL", Color("#2DBD78"), func(): _toast("Calling " + number.text if number.text != "" else "Enter a number first."))
-	call_button.custom_minimum_size.y = 54
-	content_root.add_child(call_button)
-
-func _build_shop() -> void:
-	_section_label("SPECIAL OFFERS")
-	_card_action("STARTER PACK", "A small boost for your journey", "৳ 99", func(): _toast("Purchases will be enabled in a later build."), GOLD)
-	_card_action("GEM BUNDLE", "A handful of premium gems", "৳ 199", func(): _toast("Purchases will be enabled in a later build."), PURPLE)
-	_card_action("COIN VAULT", "Keep your story moving", "৳ 49", func(): _toast("Purchases will be enabled in a later build."), PINK)
-	_button("RESTORE PURCHASES", PANEL, func(): _toast("No purchases to restore."))
-
-func _build_settings() -> void:
-	_section_label("GAME")
-	_card_action("SAVE PROGRESS", "Keep your story safe", "›", func(): _toast("Save system will be connected to story data."), PURPLE)
-	_card_action("LOAD GAME", "Continue a saved story", "›", func(): _toast("No save slot selected."), PURPLE)
-	_section_label("PREFERENCES")
-	_card_action("LANGUAGE", "English", "›", func(): _toast("Language settings coming soon."), PINK)
-	_card_action("SUBTITLES", "Enabled", "›", func(): _toast("Subtitles are enabled."), GOLD)
-	_card_action("PRIVACY", "Your data and permissions", "›", func(): _toast("Privacy information."), MUTED)
-	_card_action("RESTART STORY", "Start the story again", "›", func(): _toast("Restart requires confirmation."), ACCENT)
-
-func _build_entry_screen(page: VBoxContainer, screen_name: String) -> void:
+	number.custom_minimum_size.y = 64
+	page.add_child(number)
 	var center := CenterContainer.new()
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(center)
-	var stack := VBoxContainer.new()
-	stack.custom_minimum_size.x = 330
-	stack.add_theme_constant_override("separation", 18)
-	center.add_child(stack)
-	var brand := _label("WAE  STUDIO", 15, MUTED, true)
-	brand.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	stack.add_child(brand)
-	var heading := _label("NIGHTWIRE", 38, WHITE, true)
-	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	stack.add_child(heading)
-	var subtitle := _label("A story is waiting in the dark.", 14, MUTED)
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	stack.add_child(subtitle)
-	if screen_name == "consent":
-		stack.add_child(_label("Help us improve your experience by allowing anonymous analytics.", 14, WHITE))
-		stack.add_child(_button("ALLOW", PURPLE, func(): show_screen("title")))
-		stack.add_child(_button("DO NOT ALLOW", PANEL, func(): show_screen("title")))
-	elif screen_name == "splash":
-		stack.add_child(_label("WAE STUDIO PRESENTS", 11, MUTED))
-		stack.add_child(_button("CONTINUE", ACCENT, func(): show_screen("title")))
-	else:
-		stack.add_child(_label("Your choices shape what happens next.", 13, MUTED))
-		stack.add_child(_button("START STORY", ACCENT, func(): show_screen("consent")))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 16)
+	grid.add_theme_constant_override("v_separation", 12)
+	center.add_child(grid)
+	var keys := ["1","2","3","4","5","6","7","8","9","*","0","+","#"]
+	var letters := ["","ABC","DEF","GHI","JKL","MNO","PQRS","TUV","WXYZ","","+","",""]
+	for i in range(keys.size()):
+		var key := keys[i]
+		var b := _button(key + "\n" + letters[i], FIELD, func(): number.text += key)
+		b.custom_minimum_size = Vector2(92, 68)
+		b.add_theme_color_override("font_color", Color("#353846"))
+		grid.add_child(b)
+	var call_btn := _button("☎", GREEN, func(): _toast("Call preview: " + number.text))
+	call_btn.custom_minimum_size = Vector2(76, 76)
+	call_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	page.add_child(call_btn)
+	_build_bottom_nav(page)
+
+func _build_shop_screen(page: VBoxContainer) -> void:
+	var header := PanelContainer.new()
+	header.add_theme_stylebox_override("panel", _flat(Color("#21113A"), 0))
+	var hb := _padded_box(header, 16, 14, 16, 14)
+	var row := HBoxContainer.new()
+	hb.add_child(row)
+	row.add_child(_label("‹   THE SHOP", 18, WHITE, true))
+	var fill := Control.new()
+	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(fill)
+	row.add_child(_currency_pill("●", str(coins), GOLD))
+	row.add_child(_currency_pill("◆", str(gems), Color("#B58BFF")))
+	page.add_child(header)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(scroll)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 12)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_child(body)
+	scroll.add_child(margin)
+	_card_row(body, "BEGINNERS PACKAGE", "125 gems  +  250 coins     ৳1300", func(): _toast("Purchase flow will be connected later."), true)
+	_card_row(body, "BEST OFFER", "1500 gems  +  2000 coins     ৳13000", func(): _toast("Purchase flow will be connected later."), true)
+	for offer in ["10 gems + 20 coins     ৳120", "22 gems + 40 coins     ৳250", "60 gems + 100 coins     ৳650", "125 gems + 200 coins     ৳1300", "260 gems + 400 coins     ৳2500", "675 gems + 1000 coins     ৳6400", "1500 gems + 2000 coins     ৳13000"]:
+		var offer_text := offer
+		_card_row(body, offer_text, "BUY", func(): _toast("Temporary purchase placeholder."), true)
+	var restore := _button("RESTORE PURCHASES", Color("#392451"), func(): _toast("Purchases are not connected yet."))
+	body.add_child(restore)
 
 func _build_bottom_nav(page: VBoxContainer) -> void:
-	var nav := HBoxContainer.new()
-	nav.custom_minimum_size.y = 70
-	nav.add_theme_constant_override("separation", 0)
-	nav.add_theme_constant_override("margin_left", 8)
-	nav.add_theme_constant_override("margin_right", 8)
-	nav.add_theme_constant_override("margin_top", 7)
-	nav.add_theme_constant_override("margin_bottom", 7)
+	var nav := PanelContainer.new()
+	nav.custom_minimum_size.y = 78
+	nav.add_theme_stylebox_override("panel", _flat(WHITE, 0))
 	page.add_child(nav)
-	for item in [{"id":"home","icon":"▤","name":"Chat"},{"id":"profile","icon":"●","name":"Profile"},{"id":"apps","icon":"▦","name":"Apps"},{"id":"shop","icon":"◆","name":"Shop"}]:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 0)
+	var pad := _padded_box(nav, 6, 5, 6, 5)
+	pad.add_child(row)
+	for item in [{"id":"home","icon":"▤","name":"Chat"},{"id":"profile","icon":"●","name":"Profile"},{"id":"apps","icon":"▦","name":"Apps"},{"id":"shop","icon":"▣","name":"Shop"}]:
+		var target := str(item["id"])
+		var active := current_screen == target
 		var b := Button.new()
-		b.text = item.icon + "\n" + item.name
+		b.text = str(item["icon"]) + "\n" + str(item["name"])
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.flat = true
 		b.add_theme_font_size_override("font_size", 12)
-		b.add_theme_color_override("font_color", WHITE if current_screen == item.id else MUTED)
-		b.pressed.connect(func(): show_screen(item.id))
-		nav.add_child(b)
+		b.add_theme_color_override("font_color", Color("#151721") if active else Color("#8B909B"))
+		b.pressed.connect(func(): show_screen(target))
+		row.add_child(b)
 
-func _section_label(value: String) -> void:
-	var label := _label(value, 11, MUTED, true)
-	content_root.add_child(label)
+func _open_drawer() -> void:
+	for child in drawer_layer.get_children():
+		child.queue_free()
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 0.58)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	drawer_layer.add_child(shade)
+	var close := Button.new()
+	close.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	close.flat = true
+	close.pressed.connect(func(): _close_drawer())
+	shade.add_child(close)
+	var drawer := PanelContainer.new()
+	drawer.anchor_right = 0.88
+	drawer.anchor_bottom = 1.0
+	drawer.add_theme_stylebox_override("panel", _flat(DRAWER, 0))
+	drawer_layer.add_child(drawer)
+	var scroll := ScrollContainer.new()
+	drawer.add_child(scroll)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 8)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_top", 28)
+	margin.add_theme_constant_override("margin_bottom", 16)
+	margin.add_child(body)
+	scroll.add_child(margin)
+	body.add_child(_label("◉   ID: NW_PLAYER_000001", 12, WHITE))
+	for item in ["SAVE / LOAD GAME PROGRESS", "RESET EPISODE", "RESTART STORY", "DELETE ACCOUNT", "◉     ◖     ☎     ⓘ", "Language: English", "Subtitles: Off", "OPEN HELP CENTER", "Subscribe to our newsletter", "Privacy Policy", "Data analysis and opt-out", "Personalized offerings", "Instagram     TikTok     X     Facebook", "NIGHTWIRE  •  WAE STUDIO"]:
+		var value := item
+		body.add_child(_button(value, CARD, func(): _toast(value + " selected.")))
 
-func _card_action(title: String, detail: String, trailing: String, action: Callable, tint: Color) -> void:
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _style(PANEL, 15))
-	content_root.add_child(panel)
+func _close_drawer() -> void:
+	for child in drawer_layer.get_children():
+		child.queue_free()
+
+func _card_row(parent: VBoxContainer, title: String, trailing: String, action: Callable, dark: bool) -> void:
+	var panel := _panel(CARD if dark else WHITE, 13)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	row.add_theme_constant_override("margin_left", 14)
-	row.add_theme_constant_override("margin_right", 14)
-	row.add_theme_constant_override("margin_top", 12)
-	row.add_theme_constant_override("margin_bottom", 12)
-	panel.add_child(row)
-	var marker := ColorRect.new()
-	marker.color = tint
-	marker.custom_minimum_size = Vector2(3, 34)
-	row.add_child(marker)
-	var text_box := VBoxContainer.new()
-	text_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text_box.add_child(_label(title, 13, WHITE, true))
-	var sub := _label(detail, 11, MUTED)
-	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text_box.add_child(sub)
-	row.add_child(text_box)
-	var button := Button.new()
-	button.text = trailing
-	button.flat = true
-	button.add_theme_color_override("font_color", WHITE)
-	button.pressed.connect(action)
-	row.add_child(button)
-
-func _small_action(parent: HBoxContainer, icon_text: String, caption: String, target: String) -> void:
-	var b := _button(icon_text + "\n" + caption, PANEL, func(): show_screen(target))
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.custom_minimum_size.y = 72
-	parent.add_child(b)
-
-func _button(text_value: String, color: Color, action: Callable) -> Button:
+	row.add_theme_constant_override("separation", 8)
+	var pad := _padded_box(panel, 13, 12, 13, 12)
+	pad.add_child(row)
+	var label := _label(title, 13, WHITE if dark else Color("#20232C"), true)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
 	var b := Button.new()
-	b.text = text_value
-	b.custom_minimum_size.y = 46
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.text = trailing
+	b.flat = true
+	b.add_theme_color_override("font_color", WHITE if dark else Color("#737987"))
+	b.pressed.connect(action)
+	row.add_child(b)
+	parent.add_child(panel)
+
+func _section(value: String, color: Color) -> Label:
+	return _label(value, 12, color, true)
+
+func _panel(color: Color, radius: int) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", _flat(color, radius))
+	return p
+
+func _flat(color: Color, radius: int) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = color
+	s.corner_radius_top_left = radius
+	s.corner_radius_top_right = radius
+	s.corner_radius_bottom_left = radius
+	s.corner_radius_bottom_right = radius
+	s.shadow_color = Color(0, 0, 0, 0.20)
+	s.shadow_size = 4
+	s.content_margin_left = 10
+	s.content_margin_right = 10
+	s.content_margin_top = 8
+	s.content_margin_bottom = 8
+	return s
+
+func _padded_box(parent: Control, left: int, top: int, right: int, bottom: int) -> VBoxContainer:
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", left)
+	margin.add_theme_constant_override("margin_top", top)
+	margin.add_theme_constant_override("margin_right", right)
+	margin.add_theme_constant_override("margin_bottom", bottom)
+	parent.add_child(margin)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 9)
+	margin.add_child(box)
+	return box
+
+func _label(value: String, size: int, color: Color, bold := false) -> Label:
+	var l := Label.new()
+	l.text = value
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+func _button(value: String, color: Color, action: Callable) -> Button:
+	var b := Button.new()
+	b.text = value
+	b.custom_minimum_size.y = 44
 	b.add_theme_font_size_override("font_size", 13)
 	b.add_theme_color_override("font_color", WHITE)
-	b.add_theme_stylebox_override("normal", _style(color, 13))
-	b.add_theme_stylebox_override("hover", _style(color.lightened(0.08), 13))
-	b.add_theme_stylebox_override("pressed", _style(color.darkened(0.12), 13))
+	b.add_theme_stylebox_override("normal", _flat(color, 24))
+	b.add_theme_stylebox_override("hover", _flat(color.lightened(0.08), 24))
+	b.add_theme_stylebox_override("pressed", _flat(color.darkened(0.12), 24))
 	b.pressed.connect(action)
 	return b
-
-func _label(value: String, font_size: int, color: Color, bold := false) -> Label:
-	var label := Label.new()
-	label.text = value
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	if bold:
-		label.add_theme_font_size_override("font_size", font_size)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	return label
-
-func _style(color: Color, radius := 12, border_color := Color.TRANSPARENT, border_width := 0) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	style.corner_radius_top_left = radius
-	style.corner_radius_top_right = radius
-	style.corner_radius_bottom_left = radius
-	style.corner_radius_bottom_right = radius
-	style.border_color = border_color
-	style.set_border_width_all(border_width)
-	style.content_margin_left = 10
-	style.content_margin_right = 10
-	style.content_margin_top = 8
-	style.content_margin_bottom = 8
-	return style
 
 func _toast(message: String) -> void:
 	for child in toast_layer.get_children():
 		child.queue_free()
-	var panel := PanelContainer.new()
-	panel.position = Vector2(18, 16)
-	panel.size = Vector2(444, 48)
-	panel.add_theme_stylebox_override("panel", _style(Color("#30384B"), 18))
+	var panel := _panel(Color("#2A2A2E"), 24)
+	panel.anchor_left = 0.04
+	panel.anchor_right = 0.96
+	panel.offset_top = 18
+	panel.custom_minimum_size.y = 64
 	toast_layer.add_child(panel)
 	var label := _label(message, 12, WHITE)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	panel.add_child(label)
-	var tween := create_tween()
 	panel.modulate.a = 0.0
-	tween.tween_property(panel, "modulate:a", 1.0, 0.25)
-	tween.tween_interval(2.5)
+	var tween := create_tween()
+	tween.tween_property(panel, "modulate:a", 1.0, 0.3)
+	tween.tween_interval(3.0)
 	tween.tween_property(panel, "modulate:a", 0.0, 0.3)
 	tween.tween_callback(panel.queue_free)
