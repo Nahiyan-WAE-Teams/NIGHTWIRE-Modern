@@ -944,11 +944,9 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 	chat_identity.add_child(_label("+1 327 017", 17, WHITE, true))
 	chat_identity.add_child(_label("online", 11, MUTED))
 	chat_header_row.add_child(chat_identity)
-	chat_header_row.add_child(_button("☎", NAVY, func():
-		if is_ui_feature_visible("calls"):
-			present_incoming_call("+1 431 893", 40)
-		else:
-			_toast("Calling is not part of this episode.")
+	chat_header_row.add_child(_button("◉", NAVY, func():
+		if is_ui_feature_visible("character_profiles"):
+			show_screen("character_profile")
 	))
 	chat_header_row.add_child(_button("⋮", NAVY, func():
 		NightwireUIOverlays.show_choice_sheet(choice_layer, ["View contact profile", "Conversation information", "Clear conversation"], func(choice: String):
@@ -972,7 +970,7 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 	page.add_child(chat_scroll)
 	var stack := VBoxContainer.new()
 	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	stack.add_theme_constant_override("separation", 12)
+	stack.add_theme_constant_override("separation", 18)
 	var pad := _padded_box(chat_scroll, 12, 14, 12, 14)
 	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pad.add_child(stack)
@@ -985,7 +983,7 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 		var message_line := HBoxContainer.new()
 		message_line.add_theme_constant_override("separation", 7)
 		if incoming:
-			var avatar := _avatar_art(34)
+			var avatar := _avatar_art(43)
 			avatar.size_flags_vertical = Control.SIZE_SHRINK_END
 			message_line.add_child(avatar)
 		else:
@@ -1028,6 +1026,7 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 	stack.add_child(bottom_space)
 
 	var input_bar := PanelContainer.new()
+	input_bar.custom_minimum_size.y = 75
 	input_bar.add_theme_stylebox_override("panel", _flat(WHITE, 0))
 	var input_row := HBoxContainer.new()
 	input_row.add_theme_constant_override("separation", 8)
@@ -1040,19 +1039,8 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 	message_input.add_theme_stylebox_override("normal", _flat(FIELD, 22))
 	message_input.text_submitted.connect(func(_submitted: String): _send_message())
 	input_row.add_child(message_input)
-	var choices_button := _button("＋", Color("#E9EAF0"), func():
-		NightwireUIOverlays.show_choice_sheet(choice_layer, ["Send a photo", "Share a location", "Choose a response"], func(choice: String):
-			if choice == "Choose a response":
-				_open_response_choices()
-			else:
-				_toast(choice + " will be available when episode media is connected.")
-		)
-	)
-	choices_button.custom_minimum_size = Vector2(40, 42)
-	choices_button.add_theme_color_override("font_color", Color("#343846"))
-	input_row.add_child(choices_button)
 	var send := _button("➤", NAVY, func(): _send_message())
-	send.custom_minimum_size = Vector2(44, 42)
+	send.custom_minimum_size = Vector2(32, 42)
 	input_row.add_child(send)
 	page.add_child(input_bar)
 	if stack.get_child_count() > 1:
