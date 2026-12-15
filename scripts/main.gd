@@ -400,6 +400,7 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 		bubble.custom_maximum_size.x = 330
 		var bb := _padded_box(bubble, 12, 9, 12, 9)
 		bb.add_child(_label(str(msg["text"]), 14, Color("#24232A") if not msg["incoming"] else WHITE))
+		bb.add_child(_label(str(msg.get("timestamp", "")), 10, Color("#77727A") if not msg["incoming"] else MUTED))
 		line.add_child(bubble)
 		stack.add_child(line)
 	var input_bar := PanelContainer.new()
@@ -410,6 +411,7 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 	message_input = LineEdit.new()
 	message_input.placeholder_text = "Write message..."
 	message_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	message_input.text_submitted.connect(func(_submitted: String): _send_message())
 	ir.add_child(message_input)
 	var send := _button("➤", NAVY, func(): _send_message())
 	send.custom_minimum_size.x = 48
@@ -419,7 +421,7 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 func _send_message() -> void:
 	if message_input == null or message_input.text.strip_edges().is_empty():
 		return
-	chat_messages.append({"text": message_input.text.strip_edges(), "incoming": false})
+	chat_messages.append({"text": message_input.text.strip_edges(), "incoming": false, "timestamp": Time.get_time_string_from_system().substr(0, 5)})
 	message_input.clear()
 	show_screen("chat")
 
