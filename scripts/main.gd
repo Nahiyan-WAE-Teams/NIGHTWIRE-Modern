@@ -78,6 +78,9 @@ var active_character_profile: Dictionary = {
 	"media_preview": ["PHOTO 01", "PHOTO 02", "VIDEO 01"]
 }
 var active_media_folder: Dictionary = {"title": "Shared media", "items": []}
+var episode_banner_data: Dictionary = {}
+var episode_stories: Array[Dictionary] = []
+var active_story: Dictionary = {}
 
 func _ready() -> void:
 	feature_state = NightwireUIFeatureState.new()
@@ -116,6 +119,35 @@ func configure_character_profile(profile_data: Dictionary) -> void:
 
 func configure_character_media_folder(folder_data: Dictionary) -> void:
 	active_media_folder = folder_data.duplicate(true)
+
+## Optional episode banner and story rail. Empty data means no UI entry point.
+func configure_messenger_content(banner_data: Dictionary, stories_data: Array, _conversations_data: Array = []) -> void:
+	episode_banner_data = banner_data.duplicate(true)
+	episode_stories.clear()
+	for story_value in stories_data:
+		if story_value is Dictionary:
+			episode_stories.append(story_value.duplicate(true))
+
+func _add_episode_banner(parent: VBoxContainer) -> void:
+	if episode_banner_data.is_empty():
+		return
+	var banner := _panel(CREAM, 16)
+	banner.custom_minimum_size.y = 64
+	var banner_box := _padded_box(banner, 12, 8, 12, 8)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	banner_box.add_child(row)
+	var message := _label(str(episode_banner_data.get("text", "")), 14, Color("#6E4C2A"), true)
+	message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	row.add_child(message)
+	var help := _button("?", Color("#3975A5"), func():
+		_show_info_dialog(str(episode_banner_data.get("title", "EPISODE")), str(episode_banner_data.get("description", "Episode information.")))
+	)
+	help.custom_minimum_size = Vector2(34, 34)
+	row.add_child(help)
+	parent.add_child(banner)
 
 func _save_profile_preferences() -> void:
 	consent_config.set_value("profile", "bio", profile_bio)
@@ -492,16 +524,21 @@ func _currency_pill(symbol: String, amount: String, tint: Color) -> Control:
 	return NightwireUIComponents.currency_pill(symbol, amount, tint)
 
 func _build_home(body: VBoxContainer) -> void:
-	if is_ui_feature_visible("stories"):
+	_add_episode_banner(body)
+	if is_ui_feature_visible("stories") and not episode_stories.is_empty():
 		var stories_row := HBoxContainer.new()
 		stories_row.add_theme_constant_override("separation", 12)
-		for story_name in ["Eric", "Jessy", "Ash", "Charlie"]:
+		for story_value in episode_stories:
+			var story: Dictionary = story_value
 			var story_button := Button.new()
 			story_button.flat = true
 			story_button.custom_minimum_size = Vector2(76, 82)
-			story_button.text = "◉\n" + story_name
+			story_button.text = "◉\n" + str(story.get("name", "Story"))
 			story_button.add_theme_color_override("font_color", Color("#303545"))
-			story_button.pressed.connect(func(): show_screen("story"))
+			story_button.pressed.connect(func():
+				active_story = story.duplicate(true)
+				show_screen("story")
+			)
 			stories_row.add_child(story_button)
 		body.add_child(stories_row)
 	body.add_child(_section("MESSAGES", Color("#171923")))
@@ -890,6 +927,7 @@ func _edit_bio_field(key: String, placeholder: String) -> void:
 	dialog.popup_centered(Vector2i(340, 180))
 
 func _build_apps(body: VBoxContainer) -> void:
+	_add_episode_banner(body)
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 8)
@@ -1636,6 +1674,7 @@ func _build_shop_screen(page: VBoxContainer) -> void:
 	body.add_theme_constant_override("separation", 10)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	margin.add_child(body)
+	_add_episode_banner(body)
 
 	# Featured packages are deliberately presentation-only until a real store is integrated.
 	var featured := [
