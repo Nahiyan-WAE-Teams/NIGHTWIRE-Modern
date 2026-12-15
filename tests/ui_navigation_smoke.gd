@@ -138,6 +138,11 @@ func _run() -> void:
 	print("PLAYER_CALL_AND_VOICEMAIL_OK")
 
 
+	# Isolate the message-send assertion from the scripted call fixture above.
+	app.set("chat_messages", [])
+	app.set("chat_new_messages_start", -1)
+	app.call("show_screen", "chat")
+	await process_frame
 	var message_input := app.get("message_input") as LineEdit
 	if not is_instance_valid(message_input):
 		_fail("Chat input was not created")
