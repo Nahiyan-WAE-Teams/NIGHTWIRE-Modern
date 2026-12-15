@@ -250,6 +250,23 @@ func _avatar_art(size: float = 56.0) -> TextureRect:
 	avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return avatar
 
+func _player_avatar_art(size: float = 56.0) -> TextureRect:
+	var avatar := _avatar_art(size)
+	var items := NightwireUICatalog.get_items("AVATAR")
+	if selected_avatar >= 0 and selected_avatar < items.size():
+		var asset_path := str(items[selected_avatar].get("asset", ""))
+		if not asset_path.is_empty() and ResourceLoader.exists(asset_path):
+			avatar.texture = load(asset_path) as Texture2D
+	return avatar
+
+func _selected_profile_background_path() -> String:
+	var items := NightwireUICatalog.get_items("BACKGROUND")
+	if selected_background >= 0 and selected_background < items.size():
+		var asset_path := str(items[selected_background].get("asset", ""))
+		if not asset_path.is_empty() and ResourceLoader.exists(asset_path):
+			return asset_path
+	return str(NightwireUICatalog.BRAND_ASSETS["profile_background"])
+
 func _screen_background(screen_name: String) -> Color:
 	match screen_name:
 		"home", "call":
@@ -819,13 +836,13 @@ func _build_media_folder_screen(page: VBoxContainer) -> void:
 		grid.add_child(empty)
 
 func _build_profile(body: VBoxContainer) -> void:
-	_add_fullscreen_asset(str(NightwireUICatalog.BRAND_ASSETS["profile_background"]))
+	_add_fullscreen_asset(_selected_profile_background_path())
 	var profile_top_space := Control.new()
 	profile_top_space.custom_minimum_size.y = 170
 	body.add_child(profile_top_space)
 	var card := _panel(Color("#F5F5F7"), 22)
 	var box := _padded_box(card, 18, 20, 18, 20)
-	var avatar := _avatar_art(92)
+	var avatar := _player_avatar_art(92)
 	avatar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(avatar)
 	var name := _label(str(player_profile_data.get("name", "Player")), 16, Color("#171923"), true)
@@ -844,7 +861,9 @@ func _build_profile(body: VBoxContainer) -> void:
 	for field_value in player_fields:
 		var field_data: Dictionary = field_value if field_value is Dictionary else {"placeholder": str(field_value)}
 		var field_key := str(field_data.get("key", ""))
-		var field_text := str(profile_bio.get(field_key, field_data.get("value", "")))
+		var field_text := str(profile_bio.get(field_key, ""))
+		if field_text.is_empty():
+			field_text = str(field_data.get("value", ""))
 		if field_text.is_empty():
 			field_text = str(field_data.get("placeholder", field_data.get("label", "Profile detail")))
 		var edit_field_action: Callable = func():
@@ -928,7 +947,7 @@ func _build_customize(body: VBoxContainer) -> void:
 
 	var preview := _panel(Color("#F5F5F7"), 18)
 	var preview_box := _padded_box(preview, 14, 12, 14, 12)
-	var preview_avatar := _avatar_art(76)
+	var preview_avatar := _player_avatar_art(76)
 	preview_avatar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	preview_box.add_child(preview_avatar)
 	var preview_name := _label(str(player_profile_data.get("name", "YOUR PROFILE")) + "  •  " + str(player_profile_data.get("identifier", "")), 13, Color("#20232C"), true)
@@ -956,11 +975,14 @@ func _build_customize(body: VBoxContainer) -> void:
 	body.add_child(tabs)
 
 	if customize_tab == "BIO":
-		_add_bio_editor_row(body, "status", "Enter your status here...")
-		_add_bio_editor_row(body, "relationship", "Relationship ...")
-		_add_bio_editor_row(body, "meet_me", "Meet me here ...")
-		_add_bio_editor_row(body, "social", "Social media ...")
-		_add_bio_editor_row(body, "zodiac", "Zodiac sign ...")
+		var editable_fields: Array = player_profile_data.get("fields", [])
+		for field_value in editable_fields:
+			var field_data: Dictionary = field_value if field_value is Dictionary else {}
+			var field_key := str(field_data.get("key", ""))
+			if field_key.is_empty():
+				continue
+			var field_placeholder := str(field_data.get("placeholder", field_data.get("label", "Profile detail")))
+			_add_bio_editor_row(body, field_key, field_placeholder)
 		var own := _panel(Color("#F5F5F7"), 13)
 		var own_box := _padded_box(own, 14, 12, 14, 12)
 		own_box.add_child(_label("OWN PANEL", 13, Color("#20232C"), true))
