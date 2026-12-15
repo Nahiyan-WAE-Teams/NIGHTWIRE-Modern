@@ -24,6 +24,12 @@ var current_screen := "splash"
 var root_layer: Control
 var toast_layer: CanvasLayer
 var drawer_layer: CanvasLayer
+var notification_layer: CanvasLayer
+var choice_layer: CanvasLayer
+var notification_shown := false
+var shop_more_expanded := false
+var call_number: LineEdit
+var call_status := "READY"
 var message_input: LineEdit
 var chat_scroll: ScrollContainer
 var chat_messages: Array[Dictionary] = []
@@ -81,12 +87,49 @@ func _build_layers() -> void:
 	root_layer = Control.new()
 	root_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(root_layer)
-	toast_layer = CanvasLayer.new()
-	toast_layer.layer = 20
-	add_child(toast_layer)
 	drawer_layer = CanvasLayer.new()
 	drawer_layer.layer = 15
 	add_child(drawer_layer)
+	notification_layer = CanvasLayer.new()
+	notification_layer.layer = 18
+	add_child(notification_layer)
+	choice_layer = CanvasLayer.new()
+	choice_layer.layer = 19
+	add_child(choice_layer)
+	toast_layer = CanvasLayer.new()
+	toast_layer.layer = 20
+	add_child(toast_layer)
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ESCAPE or event.keycode == KEY_BACK:
+			_handle_back()
+			get_viewport().set_input_as_handled()
+
+func _handle_back() -> void:
+	if choice_layer.get_child_count() > 0:
+		NightwireUIOverlays.close(choice_layer)
+		return
+	if drawer_layer.get_child_count() > 0:
+		_close_drawer()
+		return
+	match current_screen:
+		"chat": show_screen("home")
+		"call": show_screen("apps")
+		"shop": show_screen("home")
+		"customize": show_screen("profile")
+		"profile", "apps", "settings": show_screen("home")
+		"consent": show_screen("title")
+		"title": return
+		_: show_screen("title")
+
+func _maybe_show_home_notification() -> void:
+	if notification_shown or current_screen != "home":
+		return
+	notification_shown = true
+	await get_tree().create_timer(1.2).timeout
+	if current_screen == "home":
+		NightwireUIOverlays.show_push_notification(notification_layer, "NIGHTWIRE  •  NEW MESSAGE", "+1 327 017 sent you a chat request.", func(): show_screen("chat"))
 
 func _clear_root() -> void:
 	for child in root_layer.get_children():
@@ -148,6 +191,8 @@ func show_screen(screen_name: String) -> void:
 		"settings": _build_settings(body)
 		_: _build_home(body)
 	_build_bottom_nav(page)
+	if screen_name == "home":
+		call_deferred("_maybe_show_home_notification")
 
 func _build_splash(page: VBoxContainer) -> void:
 	page.add_theme_constant_override("separation", 0)
@@ -269,11 +314,8 @@ func _currency_pill(symbol: String, amount: String, tint: Color) -> Control:
 
 func _build_home(body: VBoxContainer) -> void:
 	body.add_child(_section("MESSAGES", Color("#171923")))
-	var notification := _panel(WHITE, 14)
-	var nb := _padded_box(notification, 12, 10, 12, 10)
-	nb.add_child(_label("●   +1 327 017", 15, Color("#171923"), true))
-	nb.add_child(_label("     New chat request", 12, Color("#555B68")))
-	body.add_child(notification)
+	var section_hint := _label("1 NEW REQUEST", 10, ACCENT, true)
+	body.add_child(section_hint)
 	var row := _panel(WHITE, 0)
 	var rb := _padded_box(row, 10, 16, 10, 16)
 	var button := Button.new()
@@ -406,13 +448,18 @@ func _build_customize(body: VBoxContainer) -> void:
 		grid.columns = 3 if customize_tab == "AVATAR" else 2
 		grid.add_theme_constant_override("h_separation", 10)
 		grid.add_theme_constant_override("v_separation", 10)
-		var item_count := 9 if customize_tab == "AVATAR" else 6
-		for i in range(item_count):
+		var items := NightwireUICatalog.get_items(customize_tab)
+		for i in range(items.size()):
 			var index := i
+			var item: Dictionary = items[i]
 			var selected_index := selected_avatar if customize_tab == "AVATAR" else selected_frame if customize_tab == "FRAME" else selected_background
 			var is_selected := index == selected_index
-			var tile_color := Color("#4B3A68") if is_selected else [Color("#29364A"), Color("#3D2B51"), Color("#243E48"), Color("#51402F")][i % 4]
+			var owned := bool(item.get("owned", false))
+			var tile_color := Color("#4B3A68") if is_selected else Color("#29364A") if owned else Color("#20283A")
 			var tile := _button("", tile_color, func():
+				if not owned:
+					_toast("Unlock " + str(item["name"]) + " for " + str(item["price"]) + " gems. Store connection comes later.")
+					return
 				if customize_tab == "AVATAR":
 					selected_avatar = index
 				elif customize_tab == "FRAME":
@@ -422,8 +469,10 @@ func _build_customize(body: VBoxContainer) -> void:
 				show_screen("customize")
 			)
 			tile.custom_minimum_size = Vector2(0, 132 if customize_tab == "AVATAR" else 180)
-			var caption := "AVATAR" if customize_tab == "AVATAR" else "FRAME" if customize_tab == "FRAME" else "BACKGROUND"
-			tile.text = ("✓ " if is_selected else "") + caption + " %02d" % (index + 1)
+			var status := "✓ SELECTED" if is_selected else "OWNED" if owned else "◆ " + str(item["price"])
+			if bool(item.get("is_new", false)):
+				status = "NEW  •  " + status
+			tile.text = str(item["name"]).to_upper() + "\n" + status
 			tile.add_theme_font_size_override("font_size", 11)
 			grid.add_child(tile)
 		body.add_child(grid)
@@ -458,23 +507,25 @@ func _build_apps(body: VBoxContainer) -> void:
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
-	var app_icons := ["☎", "▣", "◆", "＋", "＋", "＋", "＋", "＋"]
-	for i in range(app_icons.size()):
+	var app_items := NightwireUICatalog.get_items("APPS")
+	for i in range(app_items.size()):
 		var index := i
-		var icon_text := app_icons[i]
-		var app_button := _button(icon_text, FIELD, func():
-			if index == 0:
-				show_screen("call")
-			elif index == 1:
-				_toast("New app content is not available yet.")
-			elif index == 2:
-				show_screen("shop")
-			else:
-				_toast("This app slot is locked.")
+		var app: Dictionary = app_items[i]
+		var available := bool(app.get("available", false))
+		var app_button := _button(str(app["icon"]) + "\n" + str(app["name"]), FIELD if available else Color("#D8DAE1"), func():
+			match str(app["id"]):
+				"phone": show_screen("call")
+				"shop": show_screen("shop")
+				"gallery": _toast("Your media gallery is empty for now.")
+				_: _toast(str(app["name"]) + " unlocks as the story progresses.")
 		)
-		app_button.custom_minimum_size = Vector2(0, 78)
-		app_button.add_theme_color_override("font_color", GREEN if index == 0 else Color("#7654C9") if index == 2 else Color("#9AA0B0"))
-		app_button.add_theme_font_size_override("font_size", 28)
+		app_button.custom_minimum_size = Vector2(0, 88)
+		app_button.add_theme_color_override("font_color", GREEN if str(app["id"]) == "phone" else Color("#7654C9") if str(app["id"]) == "shop" else Color("#687080"))
+		app_button.add_theme_font_size_override("font_size", 16)
+		if bool(app.get("is_new", false)):
+			app_button.text += "\nNEW"
+		if not available:
+			app_button.text += "\nLOCKED"
 		grid.add_child(app_button)
 	body.add_child(grid)
 
@@ -521,7 +572,16 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 	chat_identity.add_child(_label("+1 327 017", 17, WHITE, true))
 	chat_identity.add_child(_label("online", 11, MUTED))
 	chat_header_row.add_child(chat_identity)
-	chat_header_row.add_child(_button("◉", NAVY, func(): show_screen("profile")))
+	chat_header_row.add_child(_button("⋮", NAVY, func():
+		NightwireUIOverlays.show_choice_sheet(choice_layer, ["View contact profile", "Conversation information", "Clear conversation"], func(choice: String):
+			match choice:
+				"View contact profile": show_screen("profile")
+				"Conversation information": _toast("Contact information is supplied by the episode.")
+				"Clear conversation":
+					chat_messages.clear()
+					show_screen("chat")
+		)
+	))
 	page.add_child(header)
 
 	chat_scroll = ScrollContainer.new()
@@ -585,6 +645,17 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 	message_input.add_theme_stylebox_override("normal", _flat(FIELD, 22))
 	message_input.text_submitted.connect(func(_submitted: String): _send_message())
 	input_row.add_child(message_input)
+	var choices_button := _button("＋", Color("#E9EAF0"), func():
+		NightwireUIOverlays.show_choice_sheet(choice_layer, ["Send a photo", "Share a location", "Choose a response"], func(choice: String):
+			if choice == "Choose a response":
+				_open_response_choices()
+			else:
+				_toast(choice + " will be available when episode media is connected.")
+		)
+	)
+	choices_button.custom_minimum_size = Vector2(40, 42)
+	choices_button.add_theme_color_override("font_color", Color("#343846"))
+	input_row.add_child(choices_button)
 	var send := _button("➤", NAVY, func(): _send_message())
 	send.custom_minimum_size = Vector2(44, 42)
 	input_row.add_child(send)
@@ -592,9 +663,13 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 	if stack.get_child_count() > 1:
 		chat_scroll.call_deferred("ensure_control_visible", stack.get_child(stack.get_child_count() - 2))
 
-func _send_message() -> void:
-	if not is_instance_valid(message_input) or message_input.text.strip_edges().is_empty():
-		return
+func _open_response_choices() -> void:
+	NightwireUIOverlays.show_choice_sheet(choice_layer, ["I need to know the truth.", "Who is this?", "I don't have time for this."], func(choice: String):
+		chat_messages.append({"text": choice, "incoming": false, "timestamp": _current_timestamp()})
+		show_screen("chat")
+	)
+
+func _current_timestamp() -> String:
 	var raw_time := Time.get_time_string_from_system()
 	var time_parts := raw_time.split(":")
 	var hour := int(time_parts[0])
@@ -603,9 +678,35 @@ func _send_message() -> void:
 	var display_hour := hour % 12
 	if display_hour == 0:
 		display_hour = 12
-	var stamp := "%02d:%s %s" % [display_hour, minute, suffix]
+	return "%02d:%s %s" % [display_hour, minute, suffix]
+
+func _send_message() -> void:
+	if not is_instance_valid(message_input) or message_input.text.strip_edges().is_empty():
+		return
+	var stamp := _current_timestamp()
 	chat_messages.append({"text": message_input.text.strip_edges(), "incoming": false, "timestamp": stamp})
 	show_screen("chat")
+	_show_typing_preview()
+
+func _show_typing_preview() -> void:
+	if current_screen != "chat":
+		return
+	var typing := PanelContainer.new()
+	typing.add_theme_stylebox_override("panel", _flat(INCOMING, 14))
+	var label := _label("●   ●   ●", 12, Color("#D7D9E1"), true)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	typing.add_child(label)
+	var bubble_row := HBoxContainer.new()
+	bubble_row.add_child(typing)
+	root_layer.add_child(bubble_row)
+	var pulse := create_tween()
+	pulse.set_loops(2)
+	pulse.tween_property(label, "modulate:a", 0.35, 0.4)
+	pulse.tween_property(label, "modulate:a", 1.0, 0.4)
+	pulse.tween_callback(func():
+		if is_instance_valid(bubble_row):
+			bubble_row.queue_free()
+	)
 
 func _build_call_screen(page: VBoxContainer) -> void:
 	var header := PanelContainer.new()
@@ -618,12 +719,13 @@ func _build_call_screen(page: VBoxContainer) -> void:
 	call_head_row.add_child(call_back)
 	call_head_row.add_child(_label("Apps / Call", 17, WHITE, true))
 	page.add_child(header)
-	var number := LineEdit.new()
-	number.placeholder_text = "Enter phone number"
-	number.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	number.add_theme_font_size_override("font_size", 22)
-	number.custom_minimum_size.y = 64
-	page.add_child(number)
+	call_number = LineEdit.new()
+	call_number.placeholder_text = "Enter phone number"
+	call_number.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	call_number.add_theme_font_size_override("font_size", 22)
+	call_number.custom_minimum_size.y = 64
+	call_number.add_theme_stylebox_override("normal", _flat(WHITE, 0))
+	page.add_child(call_number)
 	var center := CenterContainer.new()
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(center)
@@ -636,14 +738,34 @@ func _build_call_screen(page: VBoxContainer) -> void:
 	var letters := ["","ABC","DEF","GHI","JKL","MNO","PQRS","TUV","WXYZ","","+","",""]
 	for i in range(keys.size()):
 		var key := keys[i]
-		var b := _button(key + "\n" + letters[i], FIELD, func(): number.text += key)
+		var b := _button(key + "\n" + letters[i], FIELD, func(): call_number.text += key)
 		b.custom_minimum_size = Vector2(92, 68)
 		b.add_theme_color_override("font_color", Color("#353846"))
 		grid.add_child(b)
-	var call_btn := _button("☎", GREEN, func(): _toast("Call preview: " + number.text))
+	var dialer_actions := HBoxContainer.new()
+	dialer_actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	dialer_actions.add_theme_constant_override("separation", 18)
+	var delete_key := _button("⌫", Color("#E4E6EC"), func():
+		if not call_number.text.is_empty():
+			call_number.text = call_number.text.substr(0, call_number.text.length() - 1)
+	)
+	delete_key.custom_minimum_size = Vector2(58, 58)
+	delete_key.add_theme_color_override("font_color", Color("#343846"))
+	dialer_actions.add_child(delete_key)
+	var call_btn := _button("☎", GREEN, func():
+		if call_number.text.strip_edges().length() < 3:
+			_toast("Enter a valid number first.")
+		else:
+			call_status = "CALL PREVIEW"
+			_toast("Call interface preview for " + call_number.text + ". Episode call media will be connected later.")
+	)
 	call_btn.custom_minimum_size = Vector2(76, 76)
-	call_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	page.add_child(call_btn)
+	dialer_actions.add_child(call_btn)
+	var clear_key := _button("CLEAR", Color("#E4E6EC"), func(): call_number.clear())
+	clear_key.custom_minimum_size = Vector2(68, 58)
+	clear_key.add_theme_color_override("font_color", Color("#343846"))
+	dialer_actions.add_child(clear_key)
+	page.add_child(dialer_actions)
 	_build_bottom_nav(page)
 
 func _build_shop_screen(page: VBoxContainer) -> void:
@@ -715,16 +837,10 @@ func _build_shop_screen(page: VBoxContainer) -> void:
 		card_box.add_child(content_row)
 		body.add_child(card)
 
-	var offers := [
-		{"gems":"10", "coins":"+ 20 coins", "price":"৳120", "extra":""},
-		{"gems":"22", "coins":"+ 40 coins", "price":"৳250", "extra":""},
-		{"gems":"60", "coins":"+ 100 coins", "price":"৳650", "extra":"20% EXTRA"},
-		{"gems":"125", "coins":"+ 200 coins", "price":"৳1,300", "extra":"25% EXTRA"},
-		{"gems":"260", "coins":"+ 400 coins", "price":"৳2,500", "extra":""},
-		{"gems":"675", "coins":"+ 1,000 coins", "price":"৳6,400", "extra":"35% EXTRA"},
-		{"gems":"1,500", "coins":"+ 2,000 coins", "price":"৳13,000", "extra":"50% EXTRA"}
-	]
-	for offer in offers:
+	var offers := NightwireUICatalog.get_items("SHOP")
+	var visible_offer_count := offers.size() if shop_more_expanded else 5
+	for offer_index in range(visible_offer_count):
+		var offer: Dictionary = offers[offer_index]
 		var offer_card := _panel(Color("#2E1A45"), 12)
 		var offer_box := _padded_box(offer_card, 10, 7, 10, 7)
 		var offer_row := HBoxContainer.new()
@@ -746,9 +862,12 @@ func _build_shop_screen(page: VBoxContainer) -> void:
 		offer_row.add_child(buy)
 		body.add_child(offer_card)
 
-	var more := _button("＋  MORE OFFERS", Color("#58327A"), func(): _toast("No additional offers are available yet."))
+	var more := _button("＋  " + ("SHOW FEWER OFFERS" if shop_more_expanded else "MORE OFFERS"), Color("#58327A"), func():
+		shop_more_expanded = not shop_more_expanded
+		show_screen("shop")
+	)
 	body.add_child(more)
-	var restore := _button("RESTORE PURCHASES", Color("#21113A"), func(): _toast("Purchases are not connected yet."))
+	var restore := _button("RESTORE PURCHASES", Color("#21113A"), func(): _toast("Restore purchases will be connected to the app store before release."))
 	restore.add_theme_color_override("font_color", MUTED)
 	body.add_child(restore)
 	_build_bottom_nav(page)
