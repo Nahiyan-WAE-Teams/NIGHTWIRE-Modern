@@ -254,14 +254,7 @@ func _screen_subtitle(id: String) -> String:
 	return {"home":"Your Chats and Stories", "profile":"Your profile", "customize":"Make it yours", "apps":"Your apps and tools", "settings":"Your experience"}.get(id, "WAE STUDIO")
 
 func _currency_pill(symbol: String, amount: String, tint: Color) -> Control:
-	var panel := _panel(Color("#293247"), 18)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 4)
-	var margin := _padded_box(panel, 8, 5, 8, 5)
-	margin.add_child(row)
-	row.add_child(_label(symbol, 24, tint, true))
-	row.add_child(_label(amount, 14, WHITE, true))
-	return panel
+	return NightwireUIComponents.currency_pill(symbol, amount, tint)
 
 func _build_home(body: VBoxContainer) -> void:
 	body.add_child(_section("MESSAGES", Color("#171923")))
@@ -517,25 +510,7 @@ func _build_shop_screen(page: VBoxContainer) -> void:
 	_build_bottom_nav(page)
 
 func _build_bottom_nav(page: VBoxContainer) -> void:
-	var nav := PanelContainer.new()
-	nav.custom_minimum_size.y = 78
-	nav.add_theme_stylebox_override("panel", _flat(WHITE, 0))
-	page.add_child(nav)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 0)
-	var pad := _padded_box(nav, 6, 5, 6, 5)
-	pad.add_child(row)
-	for item in [{"id":"home","icon":"▤","name":"Chat"},{"id":"profile","icon":"●","name":"Profile"},{"id":"apps","icon":"▦","name":"Apps"},{"id":"shop","icon":"▣","name":"Shop"}]:
-		var target := str(item["id"])
-		var active := current_screen == target or (current_screen == "call" and target == "apps")
-		var b := Button.new()
-		b.text = str(item["icon"]) + "\n" + str(item["name"])
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.flat = true
-		b.add_theme_font_size_override("font_size", 12)
-		b.add_theme_color_override("font_color", Color("#151721") if active else Color("#8B909B"))
-		b.pressed.connect(func(): show_screen(target))
-		row.add_child(b)
+	page.add_child(NightwireUIComponents.bottom_navigation(current_screen, func(target: String): show_screen(target)))
 
 func _open_drawer() -> void:
 	for child in drawer_layer.get_children():
