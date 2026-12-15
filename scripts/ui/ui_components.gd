@@ -74,6 +74,15 @@ static func bottom_navigation(current_screen: String, navigate: Callable) -> Pan
 		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		content.add_child(name_label)
 		button.add_child(content)
+		if target == "home" or target == "apps":
+			var indicator := NightwireUITheme.make_label("●", 9, Color("#FF2E63") if target == "home" else Color("#2DBD78"), true)
+			indicator.anchor_left = 0.60
+			indicator.anchor_top = 0.18
+			indicator.anchor_right = 0.82
+			indicator.anchor_bottom = 0.42
+			indicator.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			indicator.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			button.add_child(indicator)
 		row.add_child(button)
 	return nav
 
