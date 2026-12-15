@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="260" viewBox="0 0 640 260">
+<defs><linearGradient id="flame" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#FF6A3D"/><stop offset=".55" stop-color="#F7B64A"/><stop offset="1" stop-color="#E85CC0"/></linearGradient></defs>
+<path d="M128 22c-12 44-60 67-58 124 2 44 34 77 76 77s77-31 77-77c0-34-18-57-34-75 1 28-7 40-18 48 2-38-10-69-43-97z" fill="url(#flame)"/>
+<path d="M143 116c-17 23-28 37-27 58 1 17 13 29 29 29 17 0 30-14 29-31-1-17-14-34-31-56z" fill="#FFF2D9" opacity=".88"/>
+<text x="260" y="132" font-family="Arial,sans-serif" font-size="56" font-weight="700" letter-spacing="5" fill="#FFFFFF">WAE</text>
+<text x="263" y="174" font-family="Arial,sans-serif" font-size="23" font-weight="600" letter-spacing="7" fill="#B8C0D3">STUDIO</text>
+<path d="M262 192h236" stroke="#E85CC0" stroke-width="2" opacity=".8"/>
+<text x="263" y="220" font-family="Arial,sans-serif" font-size="13" letter-spacing="3" fill="#9AA0B0">WE ARE EVERYTHING</text>
+</svg>
