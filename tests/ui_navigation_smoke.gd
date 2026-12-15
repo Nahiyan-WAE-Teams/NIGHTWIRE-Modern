@@ -89,6 +89,22 @@ func _run() -> void:
 		_fail("Missing story media must show a clear fallback")
 		return
 	print("EPISODE_BANNER_AND_STORIES_OK")
+	app.call("configure_conversation", {
+		"name": "Investigation Group",
+		"status": "3 participants",
+		"group": true,
+		"participant_summary": "Dan, Cleo and Jessy",
+		"messages": [
+			{"type": "system", "text": "Dan is offline"},
+			{"text": "Any updates?", "incoming": true, "participant_name": "Jessy", "timestamp": "1:20 AM"}
+		]
+	})
+	app.call("show_screen", "chat")
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "Dan is offline") or not _contains_text(app.get("root_layer"), "Jessy"):
+		_fail("Group chat participant and system messages did not use the shared chat renderer")
+		return
+	print("GROUP_CHAT_RENDERER_OK")
 
 	app.call("configure_character_profile", {
 		"name": "Test Character",
