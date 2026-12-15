@@ -29,7 +29,7 @@ var messages: Array[Dictionary] = [
 
 func _ready() -> void:
 	_build_shell()
-	show_screen("home")
+	show_screen("splash")
 
 func _build_shell() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
