@@ -41,6 +41,8 @@ var outgoing_call_mode := "unavailable"
 var outgoing_call_ring_duration := 18
 var voicemail_audio_path := ""
 var voicemail_message := "This person is not available at the moment. Please leave a voicemail."
+var outgoing_call_token := 0
+var voicemail_player: AudioStreamPlayer
 var chat_new_messages_start := -1
 var message_input: LineEdit
 var chat_scroll: ScrollContainer
@@ -1132,6 +1134,8 @@ func present_incoming_call(number: String, duration_seconds: int = 40, avatar_as
 func present_player_call(number: String, response_mode: String = "unavailable", ring_duration_seconds: int = 18, avatar_asset_path: String = "", voicemail_asset_path: String = "", announcement: String = "") -> void:
 	if not is_ui_feature_visible("calls"):
 		return
+	outgoing_call_token += 1
+	var this_call_token := outgoing_call_token
 	active_call_number = number
 	active_call_avatar_path = avatar_asset_path
 	outgoing_call_mode = "voicemail" if response_mode == "voicemail" else "unavailable"
@@ -1142,7 +1146,7 @@ func present_player_call(number: String, response_mode: String = "unavailable", 
 	if outgoing_call_mode == "voicemail":
 		var ring_timer := get_tree().create_timer(float(outgoing_call_ring_duration))
 		ring_timer.timeout.connect(func():
-			if current_screen == "outgoing_call" and outgoing_call_mode == "voicemail":
+			if current_screen == "outgoing_call" and outgoing_call_mode == "voicemail" and outgoing_call_token == this_call_token:
 				show_screen("voicemail")
 				_play_voicemail_audio()
 		)
@@ -1179,6 +1183,11 @@ func _build_outgoing_call_screen(page: VBoxContainer) -> void:
 
 func _hang_up_outgoing_call() -> void:
 	if current_screen == "outgoing_call" or current_screen == "voicemail":
+		outgoing_call_token += 1
+		if is_instance_valid(voicemail_player):
+			voicemail_player.stop()
+			voicemail_player.queue_free()
+			voicemail_player = null
 		show_screen("chat")
 
 func _build_voicemail_screen(page: VBoxContainer) -> void:
@@ -1210,11 +1219,18 @@ func _play_voicemail_audio() -> void:
 	var stream := load(voicemail_audio_path) as AudioStream
 	if stream == null:
 		return
-	var player := AudioStreamPlayer.new()
-	player.stream = stream
-	add_child(player)
-	player.finished.connect(func(): player.queue_free())
-	player.play()
+	if is_instance_valid(voicemail_player):
+		voicemail_player.stop()
+		voicemail_player.queue_free()
+	voicemail_player = AudioStreamPlayer.new()
+	voicemail_player.stream = stream
+	add_child(voicemail_player)
+	voicemail_player.finished.connect(func():
+		if is_instance_valid(voicemail_player):
+			voicemail_player.queue_free()
+			voicemail_player = null
+	)
+	voicemail_player.play()
 
 func _build_episode_call_screen(page: VBoxContainer, active: bool) -> void:
 	var canvas := Control.new()
