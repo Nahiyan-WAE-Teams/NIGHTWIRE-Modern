@@ -52,6 +52,21 @@ var profile_scroll: ScrollContainer
 var consent_decided := false
 var consent_config := ConfigFile.new()
 var feature_state: NightwireUIFeatureState
+var active_character_profile: Dictionary = {
+	"name": "Eric",
+	"identifier": "+1 327 017",
+	"verified": true,
+	"subtitle": "Online",
+	"fields": [
+		{"label": "ABOUT", "value": "I prefer facts over assumptions."},
+		{"label": "LOCATION", "value": "Unknown"},
+		{"label": "OCCUPATION", "value": "Classified"}
+	],
+	"media_enabled": true,
+	"media_count": 6,
+	"media_preview": ["PHOTO 01", "PHOTO 02", "VIDEO 01"]
+}
+var active_media_folder: Dictionary = {"title": "Shared media", "items": []}
 
 func _ready() -> void:
 	feature_state = NightwireUIFeatureState.new()
@@ -218,6 +233,10 @@ func _clear_root() -> void:
 		child.queue_free()
 
 func show_screen(screen_name: String) -> void:
+	if screen_name == "character_profile" and not is_ui_feature_visible("character_profiles"):
+		screen_name = "chat"
+	if screen_name == "media_folder" and not is_ui_feature_visible("media_folders"):
+		screen_name = "character_profile" if is_ui_feature_visible("character_profiles") else "chat"
 	# Clear references to controls that are about to be freed with the previous screen.
 	message_input = null
 	chat_scroll = null
@@ -242,6 +261,12 @@ func show_screen(screen_name: String) -> void:
 		return
 	if screen_name == "chat":
 		_build_chat_screen(page)
+		return
+	if screen_name == "character_profile":
+		_build_character_profile_screen(page)
+		return
+	if screen_name == "media_folder":
+		_build_media_folder_screen(page)
 		return
 	if screen_name == "call":
 		_build_call_screen(page)
@@ -417,10 +442,10 @@ func _build_header(page: VBoxContainer, screen_name: String) -> void:
 	row.add_child(_currency_pill("◆", str(gems), Color("#B58BFF")))
 
 func _screen_title(id: String) -> String:
-	return {"home":"Messenger", "profile":"Profile", "customize":"Customize", "apps":"Apps", "settings":"Settings"}.get(id, "NIGHTWIRE")
+	return {"home":"Messenger", "profile":"Profile", "customize":"Customize", "apps":"Apps", "settings":"Settings", "character_profile":"Profile"}.get(id, "NIGHTWIRE")
 
 func _screen_subtitle(id: String) -> String:
-	return {"home":"Your Chats and Stories", "profile":"Your profile", "customize":"Make it yours", "apps":"Your apps and tools", "settings":"Your experience"}.get(id, "WAE STUDIO")
+	return {"home":"Your Chats and Stories", "profile":"Your profile", "customize":"Make it yours", "apps":"Your apps and tools", "settings":"Your experience", "character_profile":"Contact information"}.get(id, "WAE STUDIO")
 
 func _currency_pill(symbol: String, amount: String, tint: Color) -> Control:
 	return NightwireUIComponents.currency_pill(symbol, amount, tint)
@@ -469,6 +494,133 @@ func _build_home(body: VBoxContainer) -> void:
 	var empty := Control.new()
 	empty.custom_minimum_size.y = 260
 	body.add_child(empty)
+
+func _build_character_profile_screen(page: VBoxContainer) -> void:
+	var header := PanelContainer.new()
+	header.add_theme_stylebox_override("panel", _flat(NAVY, 0))
+	var header_box := _padded_box(header, 14, 10, 14, 10)
+	var header_row := HBoxContainer.new()
+	header_box.add_child(header_row)
+	var back := _button("‹", NAVY, func(): show_screen("chat"))
+	back.custom_minimum_size.x = 40
+	header_row.add_child(back)
+	var identity := VBoxContainer.new()
+	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	identity.add_child(_label(str(active_character_profile.get("name", "Character")), 18, WHITE, true))
+	identity.add_child(_label(str(active_character_profile.get("identifier", "")), 11, MUTED))
+	header_row.add_child(identity)
+	header_row.add_child(_currency_pill("●", str(coins), GOLD))
+	header_row.add_child(_currency_pill("◆", str(gems), Color("#B58BFF")))
+	page.add_child(header)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page.add_child(scroll)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_top", 18)
+	margin.add_theme_constant_override("margin_bottom", 20)
+	scroll.add_child(margin)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 13)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.add_child(body)
+
+	var hero := _panel(Color("#F5F5F7"), 20)
+	var hero_box := _padded_box(hero, 18, 18, 18, 18)
+	var avatar := _avatar_art(112)
+	avatar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	hero_box.add_child(avatar)
+	var name_row := HBoxContainer.new()
+	name_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	name_row.add_child(_label(str(active_character_profile.get("name", "Character")), 20, Color("#20232C"), true))
+	if bool(active_character_profile.get("verified", false)):
+		name_row.add_child(_label("✓", 16, Color("#3989D8"), true))
+	hero_box.add_child(name_row)
+	var identifier := _label(str(active_character_profile.get("identifier", "")), 12, MUTED)
+	identifier.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hero_box.add_child(identifier)
+	var presence := _label(str(active_character_profile.get("subtitle", "")), 11, GREEN, true)
+	presence.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hero_box.add_child(presence)
+	body.add_child(hero)
+
+	var fields: Array = active_character_profile.get("fields", [])
+	for field_value in fields:
+		var field: Dictionary = field_value
+		var field_card := _panel(Color("#F5F5F7"), 12)
+		var field_box := _padded_box(field_card, 14, 10, 14, 10)
+		field_box.add_child(_label(str(field.get("label", "")).to_upper(), 10, MUTED, true))
+		field_box.add_child(_label(str(field.get("value", "")), 13, Color("#20232C")))
+		body.add_child(field_card)
+
+	if bool(active_character_profile.get("media_enabled", false)) and is_ui_feature_visible("media_folders"):
+		var media_card := _panel(Color("#F5F5F7"), 16)
+		var media_box := _padded_box(media_card, 14, 12, 14, 12)
+		var media_row := HBoxContainer.new()
+		media_row.add_child(_label("MEDIA", 13, Color("#20232C"), true))
+		var media_spacer := Control.new()
+		media_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		media_row.add_child(media_spacer)
+		media_row.add_child(_button("VIEW ALL  ›", Color("#E5E6EB"), func():
+			active_media_folder = {"title": str(active_character_profile.get("name", "Character")) + " • Media", "items": active_character_profile.get("media_preview", [])}
+			show_screen("media_folder")
+		))
+		media_box.add_child(media_row)
+		media_box.add_child(_label("%d saved items" % int(active_character_profile.get("media_count", 0)), 11, MUTED))
+		var preview_row := HBoxContainer.new()
+		preview_row.add_theme_constant_override("separation", 8)
+		for preview_item in active_character_profile.get("media_preview", []):
+			var preview := _panel(Color("#DDE0E8"), 10)
+			preview.custom_minimum_size = Vector2(0, 82)
+			preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var preview_label := _label(str(preview_item), 9, Color("#596071"), true)
+			preview_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			preview_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			preview.add_child(preview_label)
+			preview_row.add_child(preview)
+		media_box.add_child(preview_row)
+		body.add_child(media_card)
+
+	_build_bottom_nav(page)
+
+func _build_media_folder_screen(page: VBoxContainer) -> void:
+	var header := PanelContainer.new()
+	header.add_theme_stylebox_override("panel", _flat(Color("#101625"), 0))
+	var header_box := _padded_box(header, 14, 10, 14, 10)
+	var header_row := HBoxContainer.new()
+	header_box.add_child(header_row)
+	var back := _button("‹", Color("#101625"), func(): show_screen("character_profile"))
+	back.custom_minimum_size.x = 40
+	header_row.add_child(back)
+	var title := _label(str(active_media_folder.get("title", "Media")), 18, WHITE, true)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header_row.add_child(title)
+	page.add_child(header)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(scroll)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 7)
+	grid.add_theme_constant_override("v_separation", 7)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(grid)
+	var items: Array = active_media_folder.get("items", [])
+	for index in range(items.size()):
+		var item := str(items[index])
+		var tile := _button(item + ("\n▶" if item.to_upper().contains("VIDEO") else ""), Color("#252D40"), func():
+			_toast("Media playback will use the episode asset when connected.")
+		)
+		tile.custom_minimum_size = Vector2(0, 142)
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(tile)
+	if items.is_empty():
+		var empty := _label("No media has been shared yet.", 13, MUTED)
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		grid.add_child(empty)
 
 func _build_profile(body: VBoxContainer) -> void:
 	_add_fullscreen_asset(str(NightwireUICatalog.BRAND_ASSETS["profile_background"]))
@@ -754,7 +906,11 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 	chat_header_row.add_child(_button("⋮", NAVY, func():
 		NightwireUIOverlays.show_choice_sheet(choice_layer, ["View contact profile", "Conversation information", "Clear conversation"], func(choice: String):
 			match choice:
-				"View contact profile": show_screen("profile")
+				"View contact profile":
+					if is_ui_feature_visible("character_profiles"):
+						show_screen("character_profile")
+					else:
+						_toast("This contact has no profile in the current episode.")
 				"Conversation information": _toast("Contact information is supplied by the episode.")
 				"Clear conversation":
 					chat_messages.clear()
