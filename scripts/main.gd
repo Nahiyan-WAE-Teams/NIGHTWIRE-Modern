@@ -1054,7 +1054,7 @@ func _build_shop_screen(page: VBoxContainer) -> void:
 	_build_bottom_nav(page)
 
 func _build_bottom_nav(page: VBoxContainer) -> void:
-	page.add_child(NightwireUIComponents.bottom_navigation(current_screen, func(target: String): show_screen(target)))
+	page.add_child(NightwireUIComponents.bottom_navigation(current_screen, func(target: String): show_screen(target), feature_state))
 
 func _open_drawer() -> void:
 	NightwireUIDrawer.open(drawer_layer, get_viewport_rect().size.x, func(): _close_drawer(), func(message: String): _handle_drawer_action(message))
