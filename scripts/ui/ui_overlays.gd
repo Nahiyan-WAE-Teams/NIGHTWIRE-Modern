@@ -1,0 +1,84 @@
+class_name NightwireUIOverlays
+extends RefCounted
+## Shared overlay patterns. All overlay content is presentation-only and receives actions from the caller.
+
+static func show_push_notification(layer: CanvasLayer, title: String, message: String, action: Callable) -> void:
+	for child in layer.get_children():
+		child.queue_free()
+	var card := PanelContainer.new()
+	card.anchor_left = 0.04
+	card.anchor_right = 0.96
+	card.offset_top = -130
+	card.offset_bottom = -42
+	card.add_theme_stylebox_override("panel", NightwireUITheme.panel_style(Color("#F7F7FA"), 16))
+	layer.add_child(card)
+	var button := Button.new()
+	button.flat = true
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	button.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
+	button.pressed.connect(action)
+	card.add_child(button)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 3)
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(content)
+	var heading := NightwireUITheme.make_label(title, 13, Color("#171923"), true)
+	content.add_child(heading)
+	var body := NightwireUITheme.make_label(message, 12, Color("#555B68"))
+	content.add_child(body)
+	var tween := layer.create_tween()
+	tween.tween_property(card, "offset_top", 18.0, 0.3)
+	tween.parallel().tween_property(card, "offset_bottom", 106.0, 0.3)
+	tween.tween_interval(6.0)
+	tween.tween_property(card, "offset_top", -130.0, 0.3)
+	tween.parallel().tween_property(card, "offset_bottom", -42.0, 0.3)
+	tween.tween_callback(card.queue_free)
+
+static func show_choice_sheet(layer: CanvasLayer, choices: Array, choose_action: Callable) -> void:
+	for child in layer.get_children():
+		child.queue_free()
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 0.0)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(shade)
+	var dismiss := Button.new()
+	dismiss.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dismiss.flat = true
+	dismiss.pressed.connect(func(): close(layer))
+	shade.add_child(dismiss)
+	var sheet := PanelContainer.new()
+	sheet.anchor_left = 0.04
+	sheet.anchor_right = 0.96
+	sheet.anchor_top = 1.0
+	sheet.anchor_bottom = 1.0
+	sheet.offset_top = 0
+	sheet.offset_bottom = 360
+	sheet.add_theme_stylebox_override("panel", NightwireUITheme.panel_style(Color("#111827"), 20))
+	layer.add_child(sheet)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_top", 18)
+	margin.add_theme_constant_override("margin_bottom", 18)
+	sheet.add_child(margin)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 10)
+	margin.add_child(body)
+	body.add_child(NightwireUITheme.make_label("CHOOSE YOUR RESPONSE", 12, Color("#B8A0E8"), true))
+	for choice in choices:
+		var choice_text := str(choice)
+		var option := NightwireUITheme.make_button(choice_text, Color("#252D40"), func():
+			choose_action.call(choice_text)
+			close(layer)
+		)
+		option.custom_minimum_size.y = 52
+		body.add_child(option)
+	var tween := layer.create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(shade, "color:a", 0.55, 0.3)
+	tween.tween_property(sheet, "anchor_top", 1.0 - (minf(360.0, 1066.0) / 1066.0), 0.3)
+
+static func close(layer: CanvasLayer) -> void:
+	for child in layer.get_children():
+		child.queue_free()
