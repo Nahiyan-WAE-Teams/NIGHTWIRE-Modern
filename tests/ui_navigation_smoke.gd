@@ -12,8 +12,12 @@ func _initialize() -> void:
 		push_error("UI smoke test watchdog expired")
 		quit(2)
 	)
-	watchdog.start()
+	call_deferred("_start_watchdog")
 	call_deferred("_run")
+
+func _start_watchdog() -> void:
+	if is_instance_valid(watchdog):
+		watchdog.start()
 
 func _fail(message: String) -> void:
 	push_error(message)

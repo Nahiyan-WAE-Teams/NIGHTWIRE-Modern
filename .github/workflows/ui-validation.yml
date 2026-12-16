@@ -36,6 +36,7 @@ jobs:
         run: |
           godot --headless --path . --script res://tests/ui_navigation_smoke.gd --quit-after 6000 2>&1 | tee /tmp/nightwire-ui-smoke.log
           grep -q 'NIGHTWIRE_UI_SMOKE_TEST: PASS' /tmp/nightwire-ui-smoke.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' /tmp/nightwire-ui-smoke.log; then exit 1; fi
 
       - name: Exercise episode runtime, state, conditions and transactions
         run: |

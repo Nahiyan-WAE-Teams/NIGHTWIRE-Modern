@@ -12,8 +12,12 @@ func _initialize() -> void:
 		push_error("ENGINE smoke test watchdog expired")
 		quit(2)
 	)
-	watchdog.start()
+	call_deferred("_start_watchdog")
 	call_deferred("_run")
+
+func _start_watchdog() -> void:
+	if is_instance_valid(watchdog):
+		watchdog.start()
 
 func _fail(message: String) -> void:
 	push_error(message)
@@ -95,10 +99,10 @@ func _run() -> void:
 	if str(open_result.get("status", "")) != "accepted":
 		_fail("Runtime did not open an episode conversation")
 		return
-	var notification_count := 0
-	var call_count := 0
-	runtime.notification_requested.connect(func(_data: Dictionary): notification_count += 1)
-	runtime.call_requested.connect(func(_data: Dictionary): call_count += 1)
+	var notification_events: Array[Dictionary] = []
+	var call_events: Array[Dictionary] = []
+	runtime.notification_requested.connect(func(data: Dictionary): notification_events.append(data))
+	runtime.call_requested.connect(func(data: Dictionary): call_events.append(data))
 
 	var name_command := {"command_id": "name-001", "command_type": "profile.name.set", "payload": {"display_name": "Mara's Investigator"}}
 	if str(runtime.submit_command(name_command).get("status", "")) != "accepted":
@@ -136,7 +140,7 @@ func _run() -> void:
 	if str(choice_result.get("status", "")) != "accepted":
 		_fail("Free episode choice was not accepted")
 		return
-	if not runtime.player_state.get_flag("met_mara") or runtime.player_state.get_currency("coins") != 2 or notification_count != 1:
+	if not runtime.player_state.get_flag("met_mara") or runtime.player_state.get_currency("coins") != 2 or notification_events.size() != 1:
 		_fail("Choice outcome event did not apply its declarative effects")
 		return
 	var duplicate_choice := runtime.submit_command({
@@ -167,7 +171,7 @@ func _run() -> void:
 		_fail("Map save/rating commands did not update player state")
 		return
 	var call_result := runtime.submit_command({"command_id": "call-001", "command_type": "call.request", "payload": {"contact_id": "mara_call"}})
-	if str(call_result.get("status", "")) != "pending" or call_count != 1:
+	if str(call_result.get("status", "")) != "pending" or call_events.size() != 1:
 		_fail("Episode-authorized player-to-character call request was not surfaced")
 		return
 	var transfer_result := runtime.submit_command({"command_id": "transfer-001", "command_type": "file.transfer.request", "payload": {"event_id": "send_field_note", "conversation_id": "intro_chat"}})
