@@ -6,9 +6,9 @@ concurrency:
 
 on:
   push:
-    branches: [main]
+    branches: [main, engine-development]
   pull_request:
-    branches: [main]
+    branches: [main, engine-development]
   workflow_dispatch:
 
 jobs:
