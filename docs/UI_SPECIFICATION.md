@@ -518,3 +518,42 @@ The shared call presentation must support explicit states such as scheduled, inc
 12. Repeated calls can produce different outcomes when episode state says so.
 13. No call is triggered merely by opening a chat, opening the dialer or sending a message unless an explicit episode event says so.
 
+
+
+## Episode-authored premium message choices
+
+Choice prompts are supplied by the active episode. Each option may be free or require a configured amount of the player's premium currency (diamonds/gems). The shared choice-sheet renderer presents the option text, price and availability without embedding episode-specific choice content.
+
+### Choice option data
+
+Each option should have a stable choice ID, display text, cost type (free or premium), currency identifier, price, availability conditions, and the episode-defined result/branch/event to execute after a successful selection. A free option has no currency deduction. A premium option must explicitly declare its price; missing or invalid price data must never silently turn it into a free option.
+
+Example presentation:
+- “I don't know” — Free.
+- “I think you're doing too much” — Free.
+- “Say nothing” — 10 diamonds.
+
+The example text and price are illustrative only. The episode chooses the actual options, order, labels, costs, conditions and consequences. It may offer all-free choices, mixed free/premium choices, or no choice prompt at all.
+
+### Purchase and selection rules
+
+- The UI displays the premium currency icon and exact configured price beside the premium option.
+- Selecting a premium option first checks current player balance and option eligibility. If balance is insufficient, show a clear insufficient-diamonds state and do not select the option or advance the story.
+- If eligible, confirm the purchase where required by the UX, then request one atomic currency deduction and choice selection. Deduct only after the transaction is accepted; prevent double taps and duplicate deductions with a stable choice/transaction ID.
+- If the transaction fails, is cancelled, or the option becomes ineligible, preserve the player's balance and remain on the choice prompt with a truthful error state.
+- A successful premium choice records the selected choice ID and payment result, then executes only the outcome supplied by the episode.
+- Hiding or disabling an option in the UI is not authorization. The selection action must revalidate episode permission, conditions, price and balance.
+- Missing cost type defaults to free only for explicitly declared free options; malformed or missing option data is rejected rather than guessed. Missing premium price is invalid.
+- The engine does not invent a paid branch or grant premium outcomes based solely on display state.
+
+### UI acceptance cases
+
+1. Free option displays without a price and selects without currency deduction.
+2. Premium option displays its configured diamond price.
+3. Sufficient balance allows one successful selection and exactly one deduction.
+4. Insufficient balance prevents selection and story progression, with no deduction.
+5. Double taps/retries cannot charge twice for one choice ID.
+6. Cancelled or failed purchase leaves balance and story state unchanged.
+7. Episode conditions can hide, disable or enable an option as configured.
+8. Missing/invalid premium price is rejected and never treated as free.
+9. Different episodes can use different free/premium options and outcomes through the same renderer.
