@@ -239,6 +239,7 @@ func _run() -> void:
 	print("EPISODE_EVENT_SCHEDULER_OK")
 
 	var persisted_episode_state: Dictionary = runtime.player_state.get_episode_progress("episode_smoke")
+	print("PERSISTED_EPISODE_DEBUG: " + JSON.stringify(persisted_episode_state))
 	if not bool(persisted_episode_state.get("flags", {}).get("met_mara", false)) or not bool(persisted_episode_state.get("variables", {}).get("tip_received", false)) or not (persisted_episode_state.get("completed_events", []) as Array).has("player_greeted"):
 		_fail("Episode-specific flags, variables and event completion were not persisted")
 		return
