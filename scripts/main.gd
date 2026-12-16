@@ -18,8 +18,8 @@ const CREAM := Color("#F2E8D5")
 const INCOMING := Color("#2A2F3E")
 const GREEN := Color("#2DBD78")
 
-var coins := 250
-var gems := 30
+var coins := 0
+var gems := 0
 var current_screen := "splash"
 var root_layer: Control
 var toast_layer: CanvasLayer
@@ -33,7 +33,7 @@ var spinner_tween: Tween
 var shop_more_expanded := false
 var call_number: LineEdit
 var call_status := "READY"
-var active_call_number := "+1 431 893"
+var active_call_number := ""
 var active_call_avatar_path := ""
 var active_call_seconds := 0
 var active_call_duration := 40
@@ -49,7 +49,7 @@ var chat_new_messages_start := -1
 var message_input: LineEdit
 var chat_scroll: ScrollContainer
 var chat_messages: Array[Dictionary] = []
-var active_conversation: Dictionary = {"name": "+1 327 017", "status": "online", "identifier": "+1 327 017", "group": false, "participants": []}
+var active_conversation: Dictionary = {}
 var customize_tab := "BIO"
 var selected_avatar := 0
 var selected_frame := 0
@@ -64,15 +64,9 @@ var profile_bio := {
 }
 var player_profile_data: Dictionary = {
 	"name": "Player",
-	"identifier": "+1 204 966",
-	"awards": "★  LEVEL 1",
-	"fields": [
-		{"key": "status", "placeholder": "Say something about yourself"},
-		{"key": "relationship", "placeholder": "Relationship ..."},
-		{"key": "meet_me", "placeholder": "Meet me here ..."},
-		{"key": "social", "placeholder": "Social media ..."},
-		{"key": "zodiac", "placeholder": "Zodiac sign ..."}
-	],
+	"identifier": "",
+	"awards": "",
+	"fields": [],
 	"progress": []
 }
 var profile_scroll: ScrollContainer
@@ -80,18 +74,14 @@ var consent_decided := false
 var consent_config := ConfigFile.new()
 var feature_state: NightwireUIFeatureState
 var active_character_profile: Dictionary = {
-	"name": "Eric",
-	"identifier": "+1 327 017",
-	"verified": true,
-	"subtitle": "Online",
-	"fields": [
-		{"label": "ABOUT", "value": "I prefer facts over assumptions."},
-		{"label": "LOCATION", "value": "Unknown"},
-		{"label": "OCCUPATION", "value": "Classified"}
-	],
-	"media_enabled": true,
-	"media_count": 6,
-	"media_preview": ["PHOTO 01", "PHOTO 02", "VIDEO 01"]
+	"name": "",
+	"identifier": "",
+	"verified": false,
+	"subtitle": "",
+	"fields": [],
+	"media_enabled": false,
+	"media_count": 0,
+	"media_preview": []
 }
 var active_media_folder: Dictionary = {"title": "Shared media", "items": []}
 var episode_banner_data: Dictionary = {}
@@ -2363,10 +2353,7 @@ func _build_shop_screen(page: VBoxContainer) -> void:
 	_add_episode_banner(body)
 
 	# Featured packages are deliberately presentation-only until a real store is integrated.
-	var featured: Array = ui_feature_content.get("featured_shop_offers", [
-		{"title":"BEGINNERS PACKAGE", "gems":"125 GEMS", "coins":"+ 250 COINS", "price":"৳ 1,300", "extra":"35% EXTRA", "gift":"🎁", "ribbon":"STARTER DEAL"},
-		{"title":"BEST OFFER", "gems":"1,500 GEMS", "coins":"+ 2,000 COINS", "price":"৳ 13,000", "extra":"50% EXTRA", "gift":"🧰", "ribbon":"BEST VALUE"}
-	])
+	var featured: Array = ui_feature_content.get("featured_shop_offers", [])
 	for item in featured:
 		var card := _panel(Color("#392052"), 16)
 		var card_box := _padded_box(card, 12, 10, 12, 10)
@@ -2398,7 +2385,12 @@ func _build_shop_screen(page: VBoxContainer) -> void:
 		card_box.add_child(content_row)
 		body.add_child(card)
 
-	var offers: Array = ui_feature_content.get("shop_offers", NightwireUICatalog.get_items("SHOP"))
+	var offers: Array = ui_feature_content.get("shop_offers", [])
+	if featured.is_empty() and offers.is_empty():
+		var empty_offers := _label("Offers will appear here when this episode has configured a shop.", 12, MUTED)
+		empty_offers.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty_offers.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body.add_child(empty_offers)
 	var visible_offer_count: int = offers.size() if shop_more_expanded else mini(3, offers.size())
 	for offer_index in range(visible_offer_count):
 		var offer: Dictionary = offers[offer_index]
