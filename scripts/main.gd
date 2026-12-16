@@ -31,6 +31,8 @@ var typing_preview_active := false
 var transition_busy := false
 var spinner_tween: Tween
 var shop_more_expanded := false
+var map_zoom_level := 1.0
+var map_saved_places: Array[String] = []
 var call_number: LineEdit
 var call_status := "READY"
 var active_call_number := ""
@@ -2183,32 +2185,7 @@ func _build_dedicated_feature_screen(page: VBoxContainer, screen_id: String) -> 
 			fox_box.add_child(search_button)
 			body.add_child(fox_card)
 		"map":
-			var map_panel := _panel(Color("#D8DDE4"), 14)
-			var map_box := _padded_box(map_panel, 12, 12, 12, 12)
-			var map_art := _label("⌖", 72, Color("#53647B"), true)
-			map_art.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			map_box.add_child(map_art)
-			var map_title := _label("EPISODE MAP", 16, Color("#263448"), true)
-			map_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			map_box.add_child(map_title)
-			var locations: Array = ui_feature_content.get("map_locations", [])
-			var location_picker := OptionButton.new()
-			location_picker.add_item("Select a location")
-			for location_value in locations:
-				var location: Dictionary = location_value if location_value is Dictionary else {"name": str(location_value)}
-				location_picker.add_item(str(location.get("name", "Location")))
-			location_picker.disabled = locations.is_empty()
-			map_box.add_child(location_picker)
-			var location_detail := _label("Map imagery and place details are supplied by the active episode.", 12, Color("#53647B"))
-			location_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			map_box.add_child(location_detail)
-			location_picker.item_selected.connect(func(index: int):
-				if index > 0 and index - 1 < locations.size():
-					var selected_value = locations[index - 1]
-					var selected_location: Dictionary = selected_value if selected_value is Dictionary else {"description": str(selected_value)}
-					location_detail.text = str(selected_location.get("description", selected_location.get("name", "Location selected.")))
-			)
-			body.add_child(map_panel)
+			_build_episode_map(body)
 		"achievements":
 			var achievements: Array = ui_feature_content.get("achievements", [])
 			if achievements.is_empty():
@@ -2255,6 +2232,164 @@ func _build_dedicated_feature_screen(page: VBoxContainer, screen_id: String) -> 
 				body.add_child(_label("No gallery media is available in this episode.", 12, MUTED))
 			else:
 				body.add_child(grid)
+
+func _build_episode_map(body: VBoxContainer) -> void:
+	var locations: Array = ui_feature_content.get("map_locations", [])
+	var selector_panel := _panel(NAVY, 14)
+	var selector_box := _padded_box(selector_panel, 12, 10, 12, 10)
+	var selector_row := HBoxContainer.new()
+	selector_row.add_theme_constant_override("separation", 8)
+	selector_box.add_child(selector_row)
+	var location_picker := OptionButton.new()
+	location_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	location_picker.add_item("Choose a place")
+	for location_value in locations:
+		var location: Dictionary = location_value if location_value is Dictionary else {"name": str(location_value)}
+		location_picker.add_item(str(location.get("name", "Location")))
+	selector_row.add_child(location_picker)
+	selector_row.add_child(_button("×", NAVY, func(): show_screen("apps")))
+	body.add_child(selector_panel)
+
+	var map_panel := _panel(Color("#D8DDE4"), 14)
+	map_panel.custom_minimum_size.y = 290
+	map_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var map_content := Control.new()
+	map_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	map_panel.add_child(map_content)
+	var map_asset := str(ui_feature_content.get("map_asset", ""))
+	if not map_asset.is_empty() and ResourceLoader.exists(map_asset):
+		var map_texture := TextureRect.new()
+		map_texture.texture = load(map_asset) as Texture2D
+		map_texture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		map_texture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		map_texture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		map_texture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		map_content.add_child(map_texture)
+	else:
+		var map_art := _label("⌖", 72, Color("#53647B"), true)
+		map_art.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		map_content.add_child(map_art)
+	var map_controls := VBoxContainer.new()
+	map_controls.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	map_controls.anchor_left = 1.0
+	map_controls.anchor_right = 1.0
+	map_controls.offset_left = -54
+	map_controls.offset_right = -8
+	map_controls.offset_top = 10
+	map_controls.add_child(_button("+", WHITE, func():
+		map_zoom_level = minf(3.0, map_zoom_level + 0.25)
+		_toast("Map zoom: %.2fx" % map_zoom_level)
+	))
+	map_controls.add_child(_button("−", WHITE, func():
+		map_zoom_level = maxf(0.75, map_zoom_level - 0.25)
+		_toast("Map zoom: %.2fx" % map_zoom_level)
+	))
+	map_content.add_child(map_controls)
+	var attribution := _label(str(ui_feature_content.get("map_attribution", "Map artwork supplied by this episode.")), 9, Color("#53647B"))
+	attribution.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	attribution.anchor_top = 1.0
+	attribution.anchor_bottom = 1.0
+	attribution.offset_left = 8
+	attribution.offset_top = -22
+	attribution.offset_bottom = -5
+	map_content.add_child(attribution)
+	body.add_child(map_panel)
+
+	var place_sheet := VBoxContainer.new()
+	place_sheet.add_theme_constant_override("separation", 9)
+	body.add_child(place_sheet)
+	if locations.is_empty():
+		place_sheet.add_child(_label("No places are configured for this episode.", 12, MUTED))
+	else:
+		var first_value = locations[0]
+		var first_location: Dictionary = first_value if first_value is Dictionary else {"name": str(first_value)}
+		_populate_map_place_sheet(place_sheet, first_location)
+	location_picker.disabled = locations.is_empty()
+	location_picker.item_selected.connect(func(index: int):
+		if index > 0 and index - 1 < locations.size():
+			var selected_value = locations[index - 1]
+			var selected_location: Dictionary = selected_value if selected_value is Dictionary else {"name": str(selected_value)}
+			for child in place_sheet.get_children():
+				child.queue_free()
+			_populate_map_place_sheet(place_sheet, selected_location)
+	)
+
+func _populate_map_place_sheet(sheet: VBoxContainer, location: Dictionary) -> void:
+	var title := _label(str(location.get("name", "Unknown place")), 17, Color("#252833"), true)
+	sheet.add_child(title)
+	var description := _label(str(location.get("description", "")), 12, MUTED)
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sheet.add_child(description)
+	var photos: Array = location.get("photos", [])
+	if not photos.is_empty():
+		var photo_row := HBoxContainer.new()
+		photo_row.add_theme_constant_override("separation", 7)
+		for photo_value in photos:
+			var photo_path := str(photo_value)
+			var photo_card := _panel(Color("#DDE1E8"), 10)
+			photo_card.custom_minimum_size = Vector2(118, 76)
+			if not photo_path.is_empty() and ResourceLoader.exists(photo_path):
+				var photo := TextureRect.new()
+				photo.texture = load(photo_path) as Texture2D
+				photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+				photo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+				photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				photo_card.add_child(photo)
+			else:
+				var unavailable := _label("PHOTO", 10, MUTED, true)
+				unavailable.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+				photo_card.add_child(unavailable)
+			photo_row.add_child(photo_card)
+		sheet.add_child(photo_row)
+	var hours := _label("◷  " + str(location.get("hours", "Hours not provided")), 11, Color("#454B58"))
+	sheet.add_child(hours)
+	var rating := float(location.get("rating", 0.0))
+	var review_count := int(location.get("review_count", 0))
+	sheet.add_child(_label("★  %.1f   •   %d reviews" % [rating, review_count], 13, Color("#8A672B"), true))
+	var distribution: Array = location.get("rating_distribution", [])
+	for distribution_value in distribution:
+		var distribution_data: Dictionary = distribution_value if distribution_value is Dictionary else {}
+		var distribution_row := HBoxContainer.new()
+		distribution_row.add_child(_label(str(distribution_data.get("stars", 5)) + " ★", 9, MUTED))
+		var bar := ProgressBar.new()
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.custom_minimum_size.y = 7
+		bar.show_percentage = false
+		bar.value = clampf(float(distribution_data.get("percent", 0.0)), 0.0, 100.0)
+		distribution_row.add_child(bar)
+		sheet.add_child(distribution_row)
+	var reviews: Array = location.get("reviews", [])
+	for review_value in reviews:
+		var review: Dictionary = review_value if review_value is Dictionary else {"text": str(review_value)}
+		var review_card := _panel(Color("#F1F2F5"), 10)
+		var review_box := _padded_box(review_card, 10, 8, 10, 8)
+		review_box.add_child(_label(str(review.get("name", "Player")) + "  •  " + str(review.get("rating", "")) + " ★", 10, Color("#333846"), true))
+		review_box.add_child(_label(str(review.get("text", "")), 11, Color("#555B68")))
+		sheet.add_child(review_card)
+	sheet.add_child(_label("RATE THIS PLACE", 10, MUTED, true))
+	var stars_row := HBoxContainer.new()
+	for star in range(1, 6):
+		stars_row.add_child(_button("★" if star <= int(location.get("user_rating", 0)) else "☆", CREAM, func():
+			location["user_rating"] = star
+			_toast("Your rating is selected for this preview.")
+			show_screen("map")
+		))
+	sheet.add_child(stars_row)
+	var place_id := str(location.get("id", location.get("name", "")))
+	var is_saved := map_saved_places.has(place_id)
+	var action_row := HBoxContainer.new()
+	action_row.add_child(_button("♥  " + ("SAVED" if is_saved else "SAVE"), NAVY, func():
+		if map_saved_places.has(place_id):
+			map_saved_places.erase(place_id)
+		else:
+			map_saved_places.append(place_id)
+		show_screen("map")
+	))
+	action_row.add_child(_button("↗  SHARE", NAVY, func():
+		_toast("Place details are ready to share when sharing is connected.")
+	))
+	sheet.add_child(action_row)
 
 func _build_story_viewer(page: VBoxContainer) -> void:
 	var header := PanelContainer.new()
