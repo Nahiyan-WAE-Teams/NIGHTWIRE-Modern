@@ -444,3 +444,77 @@ Typing indicators are not an automatic chat animation and must never be triggere
 9. Sending a player message alone never starts a character typing indicator.
 10. Conversation/screen replacement clears stale typing presentation.
 
+
+
+## Fully episode-authored call system
+
+Calls are not globally available phone interactions. The active episode controls call capability, availability, initiation, timing, participants, outcomes and consequences. The reusable UI only presents the call state it is given.
+
+### Independent call directions and permissions
+
+- `character_to_player`: whether a character may initiate an incoming call to the player.
+- `player_to_character`: whether the player may initiate an outgoing call to a specific character.
+- `character_to_character`: whether characters may call one another as episode events, independently of the player's active screen.
+- Group/conference calling is a separate capability and remains disabled unless explicitly configured.
+- Each direction may be enabled globally for an episode and narrowed by participant, conversation, chapter, story flag or a specific call event.
+- Missing capability or permission defaults to denied. A visible dialer or call button is not proof that a particular recipient is callable.
+- The episode may expose the Apps dialer, a chat-header call action, a contact action, or no call entry point at all. The entry point itself is episode-controlled.
+
+### Episode control of incoming character calls
+
+For every incoming call event, episode data defines:
+- Initiating character and caller identity/number.
+- Trigger condition: scheduled story event, dialogue choice, player action, state/flag condition, or another episode event.
+- Eligibility window and exact trigger timing, including delay or cancellation conditions.
+- Whether the call is mandatory, optional, interruptive, or can be ignored.
+- Ring presentation, ringtone/audio asset, caller portrait and displayed identity.
+- What Accept and Decline do, including branching consequences and follow-up messages.
+- Whether the call connects, its duration, voice assets/transcript, interruptions and ending behavior.
+- Whether another call is blocked, queued, replaced or allowed while this call is active.
+
+The UI must not invent incoming calls or trigger them merely because a chat opened. A call appears only after an authorized episode event.
+
+### Episode control of player-initiated calls
+
+For every callable contact/number, episode data defines:
+- Whether the player can call this recipient at all, and the exact availability conditions.
+- When the call action or dialer contact becomes visible, including story progression and temporary availability windows.
+- Valid number/contact mapping and any restrictions on when the call can be placed.
+- The response outcome and its timing. Supported outcomes include: unavailable/no answer, voicemail, brief scripted answer, connected scripted call, busy, rejected, interrupted, or a custom episode-defined result.
+- Ring duration, answer delay, call duration, voice/audio assets, optional transcript and end-of-call behavior.
+- Whether hang-up, decline, timeout or failed connection changes story state, creates a message, or has no consequence.
+- Whether the same character responds differently on later attempts based on episode/player state.
+
+A callable character is not automatically available. A call may be permitted only at a specific point in the story, only after a particular message, or only while a condition remains true. A denied or unavailable call must not silently fall back to another outcome.
+
+### Character-to-character calls
+
+Characters may call each other without the player being a participant or having the relevant chat open. The episode determines both participants, trigger, timing, visibility to the player, and any resulting story evidence/messages. Such events may be represented in the player's experience through later dialogue, call history or messages, but the UI must not imply the player witnessed a private call unless the episode explicitly reveals it.
+
+### Call state and interruption rules
+
+The shared call presentation must support explicit states such as scheduled, incoming, ringing, connecting, connected, scripted playback, busy, unavailable, voicemail, interrupted, declined, ended and failed. Only states required by the active episode need to be shown.
+
+- State transitions come from episode events or confirmed call-system results, never guessed by a screen timer alone.
+- Timers and delayed callbacks must be cancelled or invalidated when a call is declined, hung up, replaced, interrupted, or the relevant screen/session ends.
+- A missing/invalid audio asset must not be represented as successful playback or a connected spoken exchange.
+- The same reusable call renderer handles different characters and episodes. No character-specific call screens.
+- The existing incoming/active call visual reference and outgoing/voicemail/scripted-answer layouts remain the presentation templates; episode data chooses which states are actually used.
+- Call history, missed-call badges and notifications are shown only if the episode provides/enables them.
+
+### Call UI acceptance cases
+
+1. Calls excluded: no call tab, dialer entry, chat call button, badge or hidden tappable call route.
+2. Incoming-call capability disabled: an incoming event for that character is rejected.
+3. Incoming-call capability enabled but no trigger event: no call appears.
+4. Valid incoming event: correct caller and configured incoming state appear at the configured story moment.
+5. Player-call permission denied for a recipient: that recipient is not callable and direct invocation is rejected.
+6. Player-call permission enabled but availability condition false: call action follows the episode's configured unavailable/hidden behavior; it must not invent a call outcome.
+7. Player-call permission and conditions satisfied: the configured outgoing call begins.
+8. No-answer, voicemail, scripted answer, busy and interrupted outcomes remain distinct.
+9. Character-to-character call event can occur without opening a player conversation.
+10. Decline, hang-up, replacement and screen teardown cancel pending timers/audio and stale transitions.
+11. Missing audio never produces a false connected/playback success state.
+12. Repeated calls can produce different outcomes when episode state says so.
+13. No call is triggered merely by opening a chat, opening the dialer or sending a message unless an explicit episode event says so.
+
