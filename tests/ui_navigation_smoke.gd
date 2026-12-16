@@ -49,6 +49,15 @@ func _find_named_line_edit(node: Node, target_name: String) -> LineEdit:
 			return found
 	return null
 
+func _find_named_button(node: Node, target_name: String) -> Button:
+	if node is Button and node.name == target_name:
+		return node as Button
+	for child in node.get_children():
+		var found := _find_named_button(child, target_name)
+		if is_instance_valid(found):
+			return found
+	return null
+
 func _run() -> void:
 	var packed := load("res://scenes/main.tscn") as PackedScene
 	if packed == null:
@@ -133,6 +142,16 @@ func _run() -> void:
 	if int((app.get("map_user_ratings") as Dictionary).get("city_archive", 0)) != 1:
 		_fail("Selecting a map rating did not update player rating state")
 		return
+	var map_share_button := _find_button(app.get("root_layer"), "SHARE")
+	if not is_instance_valid(map_share_button):
+		_fail("Map place share action is missing")
+		return
+	map_share_button.pressed.emit()
+	await process_frame
+	if not str(app.get("last_map_share_payload")).contains("City Archive"):
+		_fail("Map place share action did not prepare the selected place details")
+		return
+	print("MAP_PLACE_SHARE_PREVIEW_OK")
 	print("EPISODE_MAP_PLACE_SELECTION_AND_ACTIONS_OK")
 
 	app.call("configure_ui_feature_content", {
@@ -229,6 +248,23 @@ func _run() -> void:
 	if not _contains_text(app.get("root_layer"), "Secure search") or not _contains_text(app.get("root_layer"), "SEARCH"):
 		_fail("WebFox search interface did not render")
 		return
+	var webfox_input := _find_named_line_edit(app.get("root_layer"), "WebFoxSearchInput")
+	var webfox_search_button := _find_button(app.get("root_layer"), "SEARCH")
+	if not is_instance_valid(webfox_input) or not is_instance_valid(webfox_search_button):
+		_fail("WebFox search input or action is missing")
+		return
+	webfox_search_button.pressed.emit()
+	await process_frame
+	if str(app.get("webfox_search_status")) != "invalid":
+		_fail("WebFox must reject an empty search query")
+		return
+	webfox_input.text = "NIGHTWIRE"
+	webfox_search_button.pressed.emit()
+	await process_frame
+	if str(app.get("webfox_last_query")) != "NIGHTWIRE" or str(app.get("webfox_search_status")) != "unavailable":
+		_fail("WebFox must record the query without fabricating search results while its service is disconnected")
+		return
+	print("WEBFOX_SEARCH_VALIDATION_OK")
 	print("DAILY_REWARDS_ACHIEVEMENTS_GALLERY_SHOP_WEBFOX_OK")
 
 	# Story entry points must be absent until episode story data is supplied.
@@ -462,6 +498,38 @@ func _run() -> void:
 		_fail("Disabling subtitles must update the settings UI")
 		return
 
+	app.call("_handle_drawer_action", "Notifications: Off")
+	await process_frame
+	var notification_dialog: ConfirmationDialog
+	for child in app.get_children():
+		if child is ConfirmationDialog and (child as ConfirmationDialog).title == "ACHIEVEMENT NOTIFICATIONS":
+			notification_dialog = child as ConfirmationDialog
+			break
+	if not is_instance_valid(notification_dialog) or not str(notification_dialog.dialog_text).contains("Android system notification permission"):
+		_fail("Notification preferences must explain the separate Android system permission")
+		return
+	notification_dialog.get_ok_button().pressed.emit()
+	await process_frame
+	if not bool(app.get("achievement_notifications_enabled")) or not bool(app.get("consent_config").get_value("profile", "achievement_notifications", false)):
+		_fail("Enabling achievement notifications must persist the player preference")
+		return
+	app.call("_handle_drawer_action", "Notifications: On")
+	await process_frame
+	var disable_notification_dialog: ConfirmationDialog
+	for child in app.get_children():
+		if child is ConfirmationDialog and (child as ConfirmationDialog).title == "ACHIEVEMENT NOTIFICATIONS":
+			disable_notification_dialog = child as ConfirmationDialog
+			break
+	if not is_instance_valid(disable_notification_dialog):
+		_fail("Notification preference disable dialog did not open")
+		return
+	disable_notification_dialog.get_ok_button().pressed.emit()
+	await process_frame
+	if bool(app.get("achievement_notifications_enabled")):
+		_fail("Disabling achievement notifications did not update player state")
+		return
+	print("NOTIFICATION_PREFERENCE_DIALOG_OK")
+
 	var hidden_features := ["calls", "character_profiles", "media_folders", "achievements", "stories", "webfox", "map", "gallery", "puzzle"]
 	for feature_id in hidden_features:
 		app.get("feature_state").call("set_feature_state", feature_id, "excluded")
@@ -551,6 +619,27 @@ func _run() -> void:
 		if str(app.get("current_screen")) != "customize":
 			_fail("Customization tab failed: " + tab)
 			return
+	app.set("customize_tab", "AVATAR")
+	app.call("show_screen", "customize")
+	await process_frame
+	var locked_avatar_tile := _find_named_button(app.get("root_layer"), "CosmeticTile_avatar_03")
+	if not is_instance_valid(locked_avatar_tile):
+		_fail("Locked avatar catalogue item is missing")
+		return
+	locked_avatar_tile.pressed.emit()
+	await process_frame
+	var cosmetic_dialog_found := false
+	for child in app.get_children():
+		if child is AcceptDialog and (child as AcceptDialog).title == "LOCKED AVATAR":
+			cosmetic_dialog_found = true
+			if not str((child as AcceptDialog).dialog_text).contains("10 gems") or not str((child as AcceptDialog).dialog_text).contains("No gems have been deducted"):
+				_fail("Locked cosmetic dialog must show its price and avoid claiming a purchase")
+				return
+			child.queue_free()
+	if not cosmetic_dialog_found:
+		_fail("Selecting a locked cosmetic must show its honest unlock dialog")
+		return
+	print("LOCKED_COSMETIC_DIALOG_OK")
 
 	app.call("show_screen", "chat")
 	await process_frame
