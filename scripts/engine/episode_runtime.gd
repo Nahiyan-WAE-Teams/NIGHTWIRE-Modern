@@ -249,7 +249,7 @@ func _route_command_internal(command: Dictionary) -> Dictionary:
 		"reward.claim":
 			return _command_claim_reward(payload)
 		"achievement.claim":
-			return progression_system.claim_achievement(active_episode, player_state, str(payload.get("achievement_id", "")), condition_evaluator, _build_condition_context())
+			return _command_claim_achievement(payload)
 		"reward.reset.request":
 			return _command_reset_daily_rewards()
 		"event.trigger":
@@ -388,6 +388,15 @@ func _command_claim_reward(payload: Dictionary) -> Dictionary:
 		_dispatch_trigger("on_reward_claimed", {"reward_id": reward_id})
 	return result
 
+func _command_claim_achievement(payload: Dictionary) -> Dictionary:
+	var achievement_id := str(payload.get("achievement_id", ""))
+	var result := progression_system.claim_achievement(active_episode, player_state, achievement_id, condition_evaluator, _build_condition_context())
+	if str(result.get("status", "")) == "accepted":
+		runtime_state = player_state.get_episode_progress(active_episode_id)
+		runtime_state["features"] = active_episode.get("features", {}).duplicate(true)
+		_dispatch_trigger("on_achievement_claimed", {"achievement_id": achievement_id})
+	return result
+
 func _command_reset_daily_rewards() -> Dictionary:
 	var reset_result := progression_system.validate_daily_reset(active_episode, condition_evaluator, _build_condition_context())
 	if str(reset_result.get("status", "")) != "accepted":
@@ -483,10 +492,18 @@ func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 				ui_root.call("configure_episode_features", features)
 			return _accept()
 		"complete_reward":
-			player_state.record_episode_event(active_episode_id, "reward:" + str(effect.get("reward_id", "")))
+			var reward_event_id := "reward:" + str(effect.get("reward_id", ""))
+			player_state.record_episode_event(active_episode_id, reward_event_id)
+			var reward_events: Array = runtime_state.get("completed_events", [])
+			if not reward_events.has(reward_event_id):
+				reward_events.append(reward_event_id)
+			runtime_state["completed_events"] = reward_events
 			return _accept()
 		"reset_daily_rewards":
-			return player_state.clear_episode_reward_claims(active_episode_id, effect.get("reward_ids", []))
+			var reset_result := player_state.clear_episode_reward_claims(active_episode_id, effect.get("reward_ids", []))
+			if str(reset_result.get("status", "")) == "accepted":
+				runtime_state["completed_events"] = player_state.get_episode_progress(active_episode_id).get("completed_events", [])
+			return reset_result
 		_:
 			return _reject("unknown_effect", "Unsupported effect: " + effect_type)
 

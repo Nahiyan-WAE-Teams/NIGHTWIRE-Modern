@@ -28,6 +28,9 @@ func claim_reward(episode: Dictionary, player_state: NightwirePlayerState, rewar
 		player_state.grant_item(str(item_id))
 	var progress_payload: Dictionary = payload.get("progress", {})
 	for progress_id in progress_payload.keys():
+		if str(progress_id).is_empty() or float(progress_payload[progress_id]) < 0.0:
+			return _reject("invalid_reward_payload", "Reward progress payload is invalid.")
+	for progress_id in progress_payload.keys():
 		player_state.set_episode_progress_value(episode_id, str(progress_id), float(progress_payload[progress_id]))
 	player_state.record_episode_event(episode_id, "reward:" + reward_id)
 	return {"status": "accepted", "data": {"reward_id": reward_id, "payload": payload.duplicate(true)}}
