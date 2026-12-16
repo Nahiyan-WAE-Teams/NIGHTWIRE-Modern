@@ -159,6 +159,24 @@ func _run() -> void:
 	if str(locked_choice.get("code", "")) != "condition_not_met":
 		_fail("Choice with unmet condition was not rejected")
 		return
+	# A broken outcome reference must reject the choice before recording it.
+	var runtime_conversations: Array = runtime.active_episode.get("conversations", [])
+	var runtime_prompts: Array = runtime_conversations[0].get("choice_prompts", [])
+	var runtime_choices: Array = runtime_prompts[0].get("choices", [])
+	runtime_choices.append({"id": "broken_branch", "text": "Broken branch", "cost_type": "free", "condition": true, "outcome_event_id": "missing_outcome_event"})
+	runtime_prompts[0]["choices"] = runtime_choices
+	runtime_conversations[0]["choice_prompts"] = runtime_prompts
+	runtime.active_episode["conversations"] = runtime_conversations
+	var messages_before_broken_choice: int = (runtime.runtime_state.get("conversation_overrides", {}).get("intro_chat", {}).get("messages", []) as Array).size()
+	var broken_choice := runtime.submit_command({
+		"command_id": "choice-broken-001",
+		"command_type": "choice.submit",
+		"payload": {"conversation_id": "intro_chat", "prompt_id": "intro_prompt", "choice_id": "broken_branch"}
+	})
+	var messages_after_broken_choice: int = (runtime.runtime_state.get("conversation_overrides", {}).get("intro_chat", {}).get("messages", []) as Array).size()
+	if str(broken_choice.get("status", "")) != "rejected" or runtime.player_state.has_episode_choice("episode_smoke", "intro_chat", "intro_prompt", "broken_branch") or messages_after_broken_choice != messages_before_broken_choice:
+		_fail("A choice with a failed outcome must not partially commit its choice or player message")
+		return
 	print("RUNTIME_COMMANDS_AND_CHOICE_BRANCHING_OK")
 
 	var reward_result := runtime.submit_command({"command_id": "reward-001", "command_type": "reward.claim", "payload": {"reward_id": "first_clue_reward"}})
@@ -168,6 +186,17 @@ func _run() -> void:
 	var duplicate_reward := runtime.submit_command({"command_id": "reward-duplicate-001", "command_type": "reward.claim", "payload": {"reward_id": "first_clue_reward"}})
 	if str(duplicate_reward.get("code", "")) != "reward_already_claimed" or runtime.player_state.get_currency("coins") != 7:
 		_fail("Reward claim must be idempotent and never grant currency twice")
+		return
+	# Invalid trailing item data must not leave earlier currency grants applied.
+	var rewards_for_validation: Array = runtime.active_episode.get("rewards", [])
+	rewards_for_validation.append({
+		"id": "malformed_reward", "claimable": true, "condition": true,
+		"payload": {"currencies": {"coins": 99}, "items": ["valid_item", 42], "progress": {}}
+	})
+	runtime.active_episode["rewards"] = rewards_for_validation
+	var malformed_reward := runtime.submit_command({"command_id": "reward-malformed-001", "command_type": "reward.claim", "payload": {"reward_id": "malformed_reward"}})
+	if str(malformed_reward.get("status", "")) != "rejected" or runtime.player_state.get_currency("coins") != 7 or runtime.player_state.owns_item("valid_item") or runtime.player_state.has_episode_event("episode_smoke", "reward:malformed_reward"):
+		_fail("Malformed reward payload partially mutated player state")
 		return
 	var reset_result := runtime.submit_command({"command_id": "reward-reset-001", "command_type": "reward.reset.request", "payload": {}})
 	if str(reset_result.get("status", "")) != "accepted":
