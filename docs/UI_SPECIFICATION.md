@@ -366,3 +366,52 @@ A player-initiated call is episode-authored and can resolve in distinct ways. Th
 - **Brief scripted answer:** the character answers after the configured ring duration, the call connects, and an episode-supplied voice clip plays a short scripted exchange (for example, “Hello? Hello? Can you hear me?”). When that clip finishes, the character ends the call and the UI cuts back to the relevant chat. This simulates a live call without requiring player microphone input. The audio path and optional display transcript are episode data. If the audio asset is missing or invalid, do not claim that the character spoke; remain in the clearly non-connected Calling state.
 
 Incoming character-to-player calls continue to use the incoming/active call UI. All call outcomes require the calls feature to be visible for the active episode. Call audio must stop on hang-up, scene teardown, or replacement by another call. Call transitions are state-driven and must not report a successful connection before the configured answer event.
+
+
+## Universal file attachments and conditional transfer permissions
+
+The shared chat renderer supports episode-configured file attachments. File sharing is not globally enabled: each episode explicitly controls transfer permissions by direction and recipient scope.
+
+### Transfer permission dimensions
+
+- `player_to_character`: whether the player may send a file to an individual character.
+- `character_to_player`: whether a character may send a file to the player.
+- `character_to_character`: whether characters may exchange files independently of the player's active chat.
+- `player_to_group`: whether the player may send a file to a group conversation.
+- `character_to_group`: whether a character may send a file to a group conversation.
+
+Permissions are episode data and may additionally be narrowed per conversation or transfer event. A missing permission is denied by default. The UI must hide the player's attachment/send-file entry point when the active conversation does not permit player-originated transfers. The transfer action itself must validate permission again; hiding a button is not authorization.
+
+### Attachment message model
+
+Attachments are message records rendered by the same shared chat component used for text and system messages. Each attachment record has a stable message ID, sender/recipient context, timestamp, file metadata, and optional caption. The file metadata includes a display filename, MIME type or extension, byte size, and an episode asset reference or managed file reference.
+
+Supported presentation categories:
+- Images: image preview when a valid preview asset exists.
+- Video: thumbnail preview and play affordance when a valid preview asset exists.
+- Audio: audio attachment card with duration metadata when supplied.
+- Documents: document card showing filename, extension/type and file size.
+- Archives and unknown formats: generic file card. Unknown extensions must never break message rendering.
+
+A missing or invalid asset must produce a clear unavailable-file state, not a fake preview or successful download. File display names and metadata are content, not trusted instructions. The client must not execute arbitrary attachments.
+
+### Dynamic behavior
+
+- Characters may send any supported file category to the player when the episode allows it.
+- Characters may exchange files with one another through episode events, even when the player is not a participant in that conversation.
+- The player may send files only when the episode permits the relevant direction and conversation scope.
+- Group transfers are independently permissioned from one-to-one transfers.
+- The same attachment renderer is reused across direct, secret and group chats. No character-specific attachment UI.
+- Episode data supplies attachment records and available player-send choices. The UI does not invent files or claim a transfer succeeded before the transfer service/event confirms it.
+- File selection, transfer progress, failed, unavailable and completed states must be represented explicitly when those interactions are implemented.
+
+### UI acceptance cases
+
+1. Player-send permission denied: no player attachment action is visible, and a direct attempt is rejected by the permission check.
+2. Player-send permission allowed: attachment action appears only in eligible conversations.
+3. Character-to-player allowed: incoming image, video, audio, document and unknown-file fixtures render in the shared chat.
+4. Character-to-character allowed: episode event data can represent a transfer between two non-player participants without requiring an open player chat.
+5. Direct permission does not imply group permission, or vice versa.
+6. Missing permission defaults to denied.
+7. Missing asset renders an unavailable-file card without crashing or claiming a successful open/download.
+
