@@ -1,0 +1,183 @@
+class_name NightwireEpisodeValidator
+extends RefCounted
+## Validates declarative episode data. Unknown executable content is rejected.
+
+const SUPPORTED_SCHEMA_VERSION := 1
+const VALID_FEATURE_STATES := ["excluded", "included_locked", "unlocked", "temporarily_unavailable"]
+const FORBIDDEN_EXECUTABLE_KEYS := ["script", "scripts", "gdscript", "csharp", "source_code", "bytecode", "shell_command"]
+
+func validate_episode(data: Dictionary) -> Dictionary:
+	var errors: Array[String] = []
+	for required_key in ["id", "title", "version", "schema_version", "characters", "conversations", "events"]:
+		if not data.has(required_key):
+			errors.append("Missing required field: " + required_key)
+	if not errors.is_empty():
+		return _failure(errors)
+	if not _valid_id(str(data.get("id", ""))):
+		errors.append("Episode ID is invalid.")
+	if int(data.get("schema_version", 0)) != SUPPORTED_SCHEMA_VERSION:
+		errors.append("Unsupported episode schema version.")
+	if str(data.get("version", "")).is_empty() or str(data.get("title", "")).strip_edges().is_empty():
+		errors.append("Episode title and version are required.")
+	for key in FORBIDDEN_EXECUTABLE_KEYS:
+		if data.has(key):
+			errors.append("Executable episode field is forbidden: " + key)
+	_validate_feature_states(data.get("features", {}), errors)
+	_validate_entities(data.get("characters", []), "character", errors)
+	_validate_conversations(data.get("conversations", []), errors)
+	_validate_events(data.get("events", []), errors)
+	_validate_media_references(data.get("media", []), errors)
+	return {"ok": errors.is_empty(), "errors": errors, "episode_id": str(data.get("id", ""))}
+
+func validate_manifest(data: Dictionary) -> Dictionary:
+	var errors: Array[String] = []
+	if int(data.get("manifest_version", 0)) != 1:
+		errors.append("Unsupported manifest version.")
+	var episodes: Variant = data.get("episodes", null)
+	if not episodes is Array:
+		errors.append("Manifest episodes must be an array.")
+	if not errors.is_empty():
+		return _failure(errors)
+	var seen: Dictionary = {}
+	for entry_value in episodes:
+		if not entry_value is Dictionary:
+			errors.append("Manifest episode entries must be objects.")
+			continue
+		var entry: Dictionary = entry_value
+		var episode_id := str(entry.get("id", ""))
+		if not _valid_id(episode_id):
+			errors.append("Manifest contains an invalid episode ID.")
+		elif seen.has(episode_id):
+			errors.append("Duplicate manifest episode ID: " + episode_id)
+		else:
+			seen[episode_id] = true
+		if not entry.has("version") or not entry.has("released") or not entry.has("schema_version"):
+			errors.append("Manifest entry " + episode_id + " is missing version/released/schema_version.")
+		if entry.has("package") and not _valid_relative_path(str(entry.get("package", ""))):
+			errors.append("Manifest package path is unsafe for " + episode_id + ".")
+	return {"ok": errors.is_empty(), "errors": errors}
+
+func _validate_feature_states(value: Variant, errors: Array[String]) -> void:
+	if value == null:
+		return
+	if not value is Dictionary:
+		errors.append("Feature states must be an object.")
+		return
+	for feature_id in value.keys():
+		if not _valid_id(str(feature_id)) or not str(value[feature_id]) in VALID_FEATURE_STATES:
+			errors.append("Invalid feature state for " + str(feature_id) + ".")
+
+func _validate_entities(value: Variant, label: String, errors: Array[String]) -> void:
+	if not value is Array:
+		errors.append(label.capitalize() + " collection must be an array.")
+		return
+	var seen: Dictionary = {}
+	for item_value in value:
+		if not item_value is Dictionary:
+			errors.append(label.capitalize() + " entries must be objects.")
+			continue
+		var entity_id := str(item_value.get("id", ""))
+		if not _valid_id(entity_id):
+			errors.append(label.capitalize() + " has an invalid stable ID.")
+		elif seen.has(entity_id):
+			errors.append("Duplicate " + label + " ID: " + entity_id)
+		else:
+			seen[entity_id] = true
+
+func _validate_conversations(value: Variant, errors: Array[String]) -> void:
+	if not value is Array:
+		errors.append("Conversations must be an array.")
+		return
+	var seen: Dictionary = {}
+	for conversation_value in value:
+		if not conversation_value is Dictionary:
+			errors.append("Conversation entries must be objects.")
+			continue
+		var conversation: Dictionary = conversation_value
+		var conversation_id := str(conversation.get("id", ""))
+		if not _valid_id(conversation_id):
+			errors.append("Conversation has an invalid stable ID.")
+		elif seen.has(conversation_id):
+			errors.append("Duplicate conversation ID: " + conversation_id)
+		else:
+			seen[conversation_id] = true
+		if not conversation.get("messages", []) is Array:
+			errors.append("Conversation " + conversation_id + " messages must be an array.")
+		if not conversation.get("participants", []) is Array:
+			errors.append("Conversation " + conversation_id + " participants must be an array.")
+		var prompts: Variant = conversation.get("choice_prompts", [])
+		if not prompts is Array:
+			errors.append("Conversation " + conversation_id + " choice_prompts must be an array.")
+			continue
+		var prompt_ids: Dictionary = {}
+		for prompt_value in prompts:
+			if not prompt_value is Dictionary:
+				errors.append("Choice prompt entries must be objects.")
+				continue
+			var prompt: Dictionary = prompt_value
+			var prompt_id := str(prompt.get("id", ""))
+			if not _valid_id(prompt_id) or prompt_ids.has(prompt_id):
+				errors.append("Choice prompt ID is invalid or duplicated in " + conversation_id + ".")
+			else:
+				prompt_ids[prompt_id] = true
+			var choices: Variant = prompt.get("choices", [])
+			if not choices is Array:
+				errors.append("Choice prompt " + prompt_id + " choices must be an array.")
+				continue
+			var choice_ids: Dictionary = {}
+			for choice_value in choices:
+				if not choice_value is Dictionary:
+					errors.append("Choice entries must be objects.")
+					continue
+				var choice_id := str(choice_value.get("id", ""))
+				if not _valid_id(choice_id) or choice_ids.has(choice_id):
+					errors.append("Choice ID is invalid or duplicated in prompt " + prompt_id + ".")
+				else:
+					choice_ids[choice_id] = true
+
+func _validate_events(value: Variant, errors: Array[String]) -> void:
+	if not value is Array:
+		errors.append("Events must be an array.")
+		return
+	var seen: Dictionary = {}
+	for event_value in value:
+		if not event_value is Dictionary:
+			errors.append("Event entries must be objects.")
+			continue
+		var event: Dictionary = event_value
+		var event_id := str(event.get("id", ""))
+		if not _valid_id(event_id):
+			errors.append("Event has an invalid stable ID.")
+		elif seen.has(event_id):
+			errors.append("Duplicate event ID: " + event_id)
+		else:
+			seen[event_id] = true
+		if not event.get("effects", []) is Array:
+			errors.append("Event " + event_id + " effects must be an array.")
+
+func _validate_media_references(value: Variant, errors: Array[String]) -> void:
+	if value == null:
+		return
+	if not value is Array:
+		errors.append("Media references must be an array.")
+		return
+	for media_value in value:
+		if not media_value is Dictionary:
+			errors.append("Media entries must be objects.")
+			continue
+		var path := str(media_value.get("path", ""))
+		if not _valid_relative_path(path):
+			errors.append("Unsafe package-relative media path: " + path)
+
+func _valid_id(value: String) -> bool:
+	if value.is_empty() or value.length() > 64:
+		return false
+	var regex := RegEx.new()
+	regex.compile("^[a-zA-Z0-9][a-zA-Z0-9_.-]*$")
+	return regex.search(value) != null
+
+func _valid_relative_path(value: String) -> bool:
+	return not value.is_empty() and not value.begins_with("/") and not value.contains("..") and not value.contains("://") and not value.contains("\\")
+
+func _failure(errors: Array[String]) -> Dictionary:
+	return {"ok": false, "errors": errors}
