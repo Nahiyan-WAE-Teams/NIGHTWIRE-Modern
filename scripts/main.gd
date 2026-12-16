@@ -99,6 +99,9 @@ var episode_stories: Array[Dictionary] = []
 var messenger_conversations: Array[Dictionary] = []
 var active_story: Dictionary = {}
 var ui_feature_content: Dictionary = {}
+var file_sharing_capabilities: Dictionary = {}
+var episode_file_catalogue: Array[Dictionary] = []
+var file_transfer_events: Array[Dictionary] = []
 
 func _ready() -> void:
 	feature_state = NightwireUIFeatureState.new()
@@ -160,6 +163,19 @@ func configure_messenger_content(banner_data: Dictionary, stories_data: Array, c
 	for conversation_value in conversations_data:
 		if conversation_value is Dictionary:
 			messenger_conversations.append(conversation_value.duplicate(true))
+
+## Episode-authored file catalogue, transfer events and directional permissions.
+## All permissions default to denied. Events must explicitly be eligible and visible.
+func configure_file_sharing(capabilities: Dictionary, catalogue: Array, transfer_events: Array) -> void:
+	file_sharing_capabilities = capabilities.duplicate(true)
+	episode_file_catalogue.clear()
+	file_transfer_events.clear()
+	for file_value in catalogue:
+		if file_value is Dictionary:
+			episode_file_catalogue.append(file_value.duplicate(true))
+	for event_value in transfer_events:
+		if event_value is Dictionary:
+			file_transfer_events.append(event_value.duplicate(true))
 
 ## Feature screen fixtures/data can be swapped without changing screen layouts.
 func configure_ui_feature_content(content: Dictionary) -> void:
@@ -1209,6 +1225,11 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 		if message_index == chat_new_messages_start:
 			stack.add_child(_new_messages_divider())
 		var msg: Dictionary = chat_messages[message_index]
+		if str(msg.get("type", "message")) == "attachment":
+			var attachment_data := _resolve_episode_attachment(msg)
+			if not attachment_data.is_empty():
+				stack.add_child(_build_attachment_message(msg, attachment_data, is_group_chat))
+			continue
 		if str(msg.get("type", "message")) == "system":
 			var system_panel := _panel(INCOMING, 18)
 			system_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -1291,6 +1312,132 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 	page.add_child(input_bar)
 	if stack.get_child_count() > 1:
 		chat_scroll.call_deferred("ensure_control_visible", stack.get_child(stack.get_child_count() - 2))
+
+
+func _resolve_episode_attachment(message: Dictionary) -> Dictionary:
+	var transfer_id := str(message.get("transfer_event_id", ""))
+	var event_data: Dictionary = {}
+	for event_value in file_transfer_events:
+		if str(event_value.get("id", "")) == transfer_id:
+			event_data = event_value
+			break
+	if event_data.is_empty():
+		return {}
+	var direction := str(event_data.get("direction", ""))
+	if direction not in ["player_to_character", "character_to_player", "character_to_character", "player_to_group", "character_to_group"]:
+		return {}
+	if not bool(file_sharing_capabilities.get(direction, false)):
+		return {}
+	if not bool(event_data.get("condition_met", false)) or not bool(event_data.get("visible_to_player", false)):
+		return {}
+	if str(event_data.get("status", "")) not in ["delivered", "completed"]:
+		return {}
+	var file_id := str(event_data.get("file_id", ""))
+	if file_id.is_empty() or str(message.get("file_id", file_id)) != file_id:
+		return {}
+	var file_data: Dictionary = {}
+	for file_value in episode_file_catalogue:
+		if str(file_value.get("id", "")) == file_id:
+			file_data = file_value
+			break
+	if file_data.is_empty():
+		return {}
+	for participant_key in ["sender_id", "recipient_id"]:
+		var event_participant := str(event_data.get(participant_key, ""))
+		var message_participant := str(message.get(participant_key, event_participant))
+		if event_participant.is_empty() or message_participant != event_participant:
+			return {}
+	var resolved := file_data.duplicate(true)
+	resolved["transfer_event"] = event_data.duplicate(true)
+	return resolved
+
+func _build_attachment_message(message: Dictionary, file_data: Dictionary, is_group_chat: bool) -> Control:
+	var incoming := bool(message.get("incoming", false))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 7)
+	if incoming:
+		var avatar := _avatar_art(43)
+		var avatar_path := str(message.get("avatar_asset", ""))
+		if not avatar_path.is_empty() and ResourceLoader.exists(avatar_path):
+			avatar.texture = load(avatar_path) as Texture2D
+		avatar.size_flags_vertical = Control.SIZE_SHRINK_END
+		row.add_child(avatar)
+	else:
+		var spacer := Control.new()
+		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(spacer)
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	column.custom_minimum_size.x = minf(330.0, get_viewport_rect().size.x * 0.72)
+	var card := _panel(INCOMING if incoming else FIELD, 14)
+	var card_box := _padded_box(card, 10, 9, 10, 9)
+	var transfer: Dictionary = file_data.get("transfer_event", {})
+	if incoming and is_group_chat:
+		var sender_name := str(transfer.get("sender_name", message.get("participant_name", "")))
+		if not sender_name.is_empty():
+			card_box.add_child(_label(sender_name, 10, Color("#BFC7D8"), true))
+	var category := str(file_data.get("category", "unknown")).to_lower()
+	var icon_text := "FILE"
+	match category:
+		"image": icon_text = "▧"
+		"video": icon_text = "▶"
+		"audio": icon_text = "♫"
+		"document": icon_text = "▤"
+		"archive": icon_text = "▣"
+	var content_row := HBoxContainer.new()
+	content_row.add_theme_constant_override("separation", 10)
+	var asset_path := str(file_data.get("asset", ""))
+	var asset_valid := not asset_path.is_empty() and ResourceLoader.exists(asset_path)
+	if category == "image" and asset_valid:
+		var preview_texture := load(asset_path) as Texture2D
+		if preview_texture != null:
+			var preview := TextureRect.new()
+			preview.texture = preview_texture
+			preview.custom_minimum_size = Vector2(86, 76)
+			preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			content_row.add_child(preview)
+	else:
+		var type_icon := _label(icon_text, 25, WHITE if incoming else Color("#343846"), true)
+		type_icon.custom_minimum_size = Vector2(48, 48)
+		type_icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		type_icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		content_row.add_child(type_icon)
+	var details := VBoxContainer.new()
+	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var filename := str(file_data.get("filename", "Unnamed file"))
+	var name_label := _label(filename, 12, WHITE if incoming else Color("#252833"), true)
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	details.add_child(name_label)
+	var size_bytes := int(file_data.get("size_bytes", 0))
+	var size_text := _format_attachment_size(size_bytes)
+	var type_text := category.to_upper()
+	if asset_valid:
+		details.add_child(_label(type_text + (("  •  " + size_text) if not size_text.is_empty() else ""), 10, MUTED))
+	else:
+		details.add_child(_label("FILE UNAVAILABLE", 10, Color("#A33A45"), true))
+		details.add_child(_label("This episode file cannot be opened.", 9, MUTED))
+	content_row.add_child(details)
+	card_box.add_child(content_row)
+	column.add_child(card)
+	var timestamp := _label(str(message.get("timestamp", "")), 10, MUTED if incoming else Color("#77727A"))
+	timestamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if not incoming else HORIZONTAL_ALIGNMENT_LEFT
+	column.add_child(timestamp)
+	row.add_child(column)
+	if incoming:
+		var right_space := Control.new()
+		right_space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(right_space)
+	return row
+
+func _format_attachment_size(size_bytes: int) -> String:
+	if size_bytes <= 0:
+		return ""
+	if size_bytes < 1024:
+		return str(size_bytes) + " B"
+	if size_bytes < 1048576:
+		return "%.1f KB" % (float(size_bytes) / 1024.0)
+	return "%.1f MB" % (float(size_bytes) / 1048576.0)
 
 func _open_response_choices() -> void:
 	var episode_choices: Array = active_conversation.get("choices", [])
