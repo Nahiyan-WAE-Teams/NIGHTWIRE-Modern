@@ -171,17 +171,50 @@ func _run() -> void:
 		_fail("Map save/rating commands did not update player state")
 		return
 	var call_result := runtime.submit_command({"command_id": "call-001", "command_type": "call.request", "payload": {"contact_id": "mara_call"}})
-	if str(call_result.get("status", "")) != "pending" or call_events.size() != 1:
-		_fail("Episode-authorized player-to-character call request was not surfaced")
+	if str(call_result.get("status", "")) != "pending" or call_events.size() != 1 or str(runtime.call_system.active_call.get("state", "")) != "outgoing_ringing":
+		_fail("Episode-authorized player-to-character call request did not enter the outgoing state")
 		return
+	var hangup_result := runtime.submit_command({"command_id": "call-hangup-001", "command_type": "call.hangup", "payload": {}})
+	if str(hangup_result.get("status", "")) != "accepted" or str(runtime.call_system.active_call.get("state", "")) != "ended":
+		_fail("Call manager did not end an active outgoing call")
+		return
+	var incoming_result := runtime.call_system.receive_incoming({"direction": "character_to_player", "number": "+100000000", "ring_timeout_seconds": 0.04})
+	if str(incoming_result.get("status", "")) != "pending":
+		_fail("Call manager did not accept a configured incoming call")
+		return
+	await create_timer(0.08).timeout
+	if str(runtime.call_system.active_call.get("state", "")) != "missed":
+		_fail("Incoming call timeout did not transition to missed")
+		return
+	var voicemail_start := runtime.call_system.start_outgoing({"direction": "player_to_character", "enabled": true, "available": true, "response_mode": "voicemail", "ring_duration_seconds": 0.04, "voicemail_duration_seconds": 0.04})
+	if str(voicemail_start.get("status", "")) != "pending":
+		_fail("Call manager did not start the episode-configured voicemail response")
+		return
+	await create_timer(0.12).timeout
+	if str(runtime.call_system.active_call.get("state", "")) != "ended":
+		_fail("Voicemail call lifecycle did not finish after its configured duration")
+		return
+	print("EPISODE_CALL_STATE_MACHINE_OK")
+
 	var transfer_result := runtime.submit_command({"command_id": "transfer-001", "command_type": "file.transfer.request", "payload": {"event_id": "send_field_note", "conversation_id": "intro_chat"}})
 	if str(transfer_result.get("status", "")) != "pending":
 		_fail("Episode-authorized player file transfer did not enter pending state")
 		return
 	var cancel_result := runtime.submit_command({"command_id": "transfer-cancel-001", "command_type": "file.transfer.cancel", "payload": {"transfer_id": "transfer-001"}})
-	if str(cancel_result.get("status", "")) != "accepted":
+	if str(cancel_result.get("status", "")) != "accepted" or str(runtime.player_state.get_file_transfer("transfer-001").get("status", "")) != "cancelled":
 		_fail("Player could not cancel their pending file transfer")
 		return
+	var second_transfer := runtime.file_transfer_system.request_transfer(episode, runtime.player_state, "send_field_note", "intro_chat", "transfer-002", evaluator, {"player_state": runtime.player_state.snapshot(), "episode_state": runtime.runtime_state, "conversation_ids": ["intro_chat"]})
+	if str(second_transfer.get("status", "")) != "pending":
+		_fail("File transfer service did not create a second pending operation")
+		return
+	var transfer_updates: Array[Dictionary] = []
+	runtime.file_transfer_updated.connect(func(transfer_id: String, status: String, details: Dictionary): transfer_updates.append({"id": transfer_id, "status": status, "details": details}))
+	var delivery_effect := runtime.call("_apply_effect_internal", {"type": "update_file_transfer", "transfer_id": "transfer-002", "status": "delivered", "details": {"delivery_event_id": "delivery_test"}})
+	if str(delivery_effect.get("status", "")) != "accepted" or str(runtime.player_state.get_file_transfer("transfer-002").get("status", "")) != "delivered" or transfer_updates.size() != 1:
+		_fail("Episode transfer outcome did not update player state and notify the UI")
+		return
+	print("FILE_TRANSFER_PERMISSION_CANCELLATION_AND_DELIVERY_OK")
 	print("REWARDS_MAP_CALL_AND_FILE_PERMISSIONS_OK")
 
 	if not runtime.schedule_event("delayed_tip", 0.05):
