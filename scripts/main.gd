@@ -105,6 +105,8 @@ var file_transfer_events: Array[Dictionary] = []
 var typing_capabilities: Dictionary = {}
 var active_typing_participants: Dictionary = {}
 var typing_event_tokens: Dictionary = {}
+var call_capabilities: Dictionary = {}
+var episode_call_contacts: Array[Dictionary] = []
 
 func _ready() -> void:
 	feature_state = NightwireUIFeatureState.new()
@@ -142,6 +144,7 @@ func configure_player_profile(profile_data: Dictionary) -> void:
 	player_profile_data = profile_data.duplicate(true)
 
 func configure_conversation(conversation_data: Dictionary) -> void:
+	_clear_all_episode_typing_events()
 	active_conversation = conversation_data.duplicate(true)
 	chat_messages.clear()
 	for message_value in active_conversation.get("messages", []):
@@ -208,10 +211,66 @@ func stop_episode_typing_event(participant_id: String) -> void:
 		show_screen("chat")
 
 func _clear_all_episode_typing_events() -> void:
-	for participant_id in active_typing_participants.keys():
-		typing_event_tokens[str(participant_id)] = int(typing_event_tokens.get(participant_id, 0)) + 1
+	for participant_id in typing_event_tokens.keys():
+		typing_event_tokens[participant_id] = int(typing_event_tokens.get(participant_id, 0)) + 1
 	active_typing_participants.clear()
 	typing_preview_active = false
+
+## Episode-authored call permissions and contact directory. Missing permissions deny calls.
+func configure_call_system(capabilities: Dictionary, contacts: Array) -> void:
+	call_capabilities = capabilities.duplicate(true)
+	episode_call_contacts.clear()
+	for contact_value in contacts:
+		if contact_value is Dictionary:
+			episode_call_contacts.append(contact_value.duplicate(true))
+
+func _find_episode_call_contact(number: String = "", conversation_id: String = "") -> Dictionary:
+	if not bool(call_capabilities.get("player_to_character", false)):
+		return {}
+	for contact in episode_call_contacts:
+		if not bool(contact.get("enabled", false)) or not bool(contact.get("condition_met", false)):
+			continue
+		if not bool(contact.get("available", false)):
+			continue
+		if not number.is_empty() and str(contact.get("number", "")) != number:
+			continue
+		if not conversation_id.is_empty() and str(contact.get("conversation_id", "")) != conversation_id:
+			continue
+		return contact.duplicate(true)
+	return {}
+
+func _start_configured_player_call(contact: Dictionary) -> void:
+	if contact.is_empty():
+		_toast("This contact is not available for calls.")
+		return
+	present_player_call(
+		str(contact.get("number", "")),
+		str(contact.get("response_mode", "unavailable")),
+		int(contact.get("ring_duration_seconds", 18)),
+		str(contact.get("avatar_asset", "")),
+		str(contact.get("voicemail_asset", "")),
+		str(contact.get("announcement", "")),
+		str(contact.get("transcript", "")),
+		str(contact.get("scripted_audio_asset", ""))
+	)
+
+## A character-to-character call can be recorded independently of the open conversation.
+## It is only surfaced to the player when the episode explicitly marks it visible.
+func present_character_to_character_call(event_data: Dictionary) -> void:
+	if not bool(call_capabilities.get("character_to_character", false)):
+		return
+	if not bool(event_data.get("condition_met", false)) or not bool(event_data.get("visible_to_player", false)):
+		return
+	var summary := str(event_data.get("summary", "A character-to-character call took place."))
+	NightwireUIOverlays.show_push_notification(notification_layer, "NIGHTWIRE  •  CALL ACTIVITY", summary, func():
+		var target_conversation_id := str(event_data.get("conversation_id", ""))
+		for conversation in messenger_conversations:
+			if str(conversation.get("id", "")) == target_conversation_id:
+				configure_conversation(conversation)
+				show_screen("chat")
+				return
+		_toast("Call activity recorded.")
+	)
 
 ## Episode-authored file catalogue, transfer events and directional permissions.
 ## All permissions default to denied. Events must explicitly be eligible and visible.
@@ -1235,6 +1294,10 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 	var is_group_chat := bool(active_conversation.get("group", false))
 	if not is_group_chat and is_ui_feature_visible("character_profiles"):
 		chat_header_row.add_child(_button("◉", NAVY, func(): show_screen("character_profile")))
+	if not is_group_chat:
+		var configured_call_contact := _find_episode_call_contact("", str(active_conversation.get("id", "")))
+		if not configured_call_contact.is_empty() and is_ui_feature_visible("calls"):
+			chat_header_row.add_child(_button("☎", NAVY, func(): _start_configured_player_call(configured_call_contact)))
 	elif is_group_chat:
 		chat_header_row.add_child(_button("👥", NAVY, func():
 			_show_info_dialog("GROUP", str(active_conversation.get("participant_summary", "Group conversation")))
@@ -1541,7 +1604,7 @@ func _send_message() -> void:
 
 ## Episode event entry point. Call screens bypass the normal app chrome.
 func present_incoming_call(number: String, duration_seconds: int = 40, avatar_asset_path: String = "") -> void:
-	if not is_ui_feature_visible("calls"):
+	if not is_ui_feature_visible("calls") or not bool(call_capabilities.get("character_to_player", false)):
 		return
 	_stop_call_audio()
 	active_call_number = number
@@ -1552,7 +1615,7 @@ func present_incoming_call(number: String, duration_seconds: int = 40, avatar_as
 
 ## Player-initiated calls are episode-configured. "unavailable" never auto-times out.
 func present_player_call(number: String, response_mode: String = "unavailable", ring_duration_seconds: int = 18, avatar_asset_path: String = "", voicemail_asset_path: String = "", announcement: String = "", scripted_transcript: String = "", scripted_audio_asset_path: String = "") -> void:
-	if not is_ui_feature_visible("calls"):
+	if not is_ui_feature_visible("calls") or not bool(call_capabilities.get("player_to_character", false)):
 		return
 	_stop_call_audio()
 	outgoing_call_token += 1
@@ -1881,8 +1944,11 @@ func _build_dialer_screen(page: VBoxContainer) -> void:
 		if call_number.text.strip_edges().length() < 3:
 			_toast("Enter a valid number first.")
 		else:
-			call_status = "CALL PREVIEW"
-			_toast("Call interface preview for " + call_number.text + ". Episode call media will be connected later.")
+			var configured_contact := _find_episode_call_contact(call_number.text.strip_edges())
+			if configured_contact.is_empty():
+				_toast("This number is not an available episode contact.")
+			else:
+				_start_configured_player_call(configured_contact)
 	)
 	call_btn.custom_minimum_size = Vector2(76, 76)
 	dialer_actions.add_child(call_btn)
