@@ -88,6 +88,9 @@ var active_character_profile: Dictionary = {
 	"media_preview": []
 }
 var active_media_folder: Dictionary = {"title": "Shared media", "items": []}
+var active_attachment: Dictionary = {}
+var attachment_audio_player: AudioStreamPlayer
+var attachment_video_player: VideoStreamPlayer
 var episode_banner_data: Dictionary = {}
 var episode_stories: Array[Dictionary] = []
 var messenger_conversations: Array[Dictionary] = []
@@ -481,6 +484,8 @@ func _clear_root() -> void:
 func show_screen(screen_name: String) -> void:
 	if current_screen in ["scripted_call", "voicemail"] and screen_name != current_screen:
 		_stop_call_audio()
+	if current_screen == "attachment_viewer" and screen_name != "attachment_viewer":
+		_stop_attachment_media()
 	var screen_feature: String = str({"puzzle":"puzzle", "webfox":"webfox", "map":"map", "achievements":"achievements", "story":"stories", "gallery":"gallery"}.get(screen_name, ""))
 	if not str(screen_feature).is_empty() and not is_ui_feature_visible(str(screen_feature)):
 		screen_name = "home"
@@ -490,6 +495,8 @@ func show_screen(screen_name: String) -> void:
 		screen_name = "chat"
 	if screen_name == "media_folder" and not is_ui_feature_visible("media_folders"):
 		screen_name = "character_profile" if is_ui_feature_visible("character_profiles") else "chat"
+	if screen_name == "attachment_viewer" and active_attachment.is_empty():
+		screen_name = "chat"
 	# Clear references to controls that are about to be freed with the previous screen.
 	message_input = null
 	chat_scroll = null
@@ -520,6 +527,9 @@ func show_screen(screen_name: String) -> void:
 		return
 	if screen_name == "media_folder":
 		_build_media_folder_screen(page)
+		return
+	if screen_name == "attachment_viewer":
+		_build_attachment_viewer(page)
 		return
 	if screen_name in ["puzzle", "webfox", "map", "achievements", "story", "gallery"]:
 		_build_dedicated_feature_screen(page, screen_name)
@@ -1662,6 +1672,10 @@ func _build_attachment_message(message: Dictionary, file_data: Dictionary, is_gr
 			details.add_child(_label("TRANSFER FAILED", 9, Color("#A33A45"), true))
 		details.add_child(_label("This episode file cannot be opened.", 9, MUTED))
 	content_row.add_child(details)
+	if asset_valid and transfer_status in ["delivered", "completed"]:
+		var open_button := _button("OPEN FILE", NAVY, func(): _open_episode_attachment(file_data))
+		open_button.custom_minimum_size.y = 36
+		card_box.add_child(open_button)
 	card_box.add_child(content_row)
 	column.add_child(card)
 	var timestamp := _label(str(message.get("timestamp", "")), 10, MUTED if incoming else Color("#77727A"))
@@ -1673,6 +1687,103 @@ func _build_attachment_message(message: Dictionary, file_data: Dictionary, is_gr
 		right_space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(right_space)
 	return row
+
+
+func _stop_attachment_media() -> void:
+	if is_instance_valid(attachment_audio_player):
+		attachment_audio_player.stop()
+	if is_instance_valid(attachment_video_player):
+		attachment_video_player.stop()
+	attachment_audio_player = null
+	attachment_video_player = null
+
+func _open_episode_attachment(file_data: Dictionary) -> void:
+	var transfer: Dictionary = file_data.get("transfer_event", {})
+	if str(transfer.get("status", "")) not in ["delivered", "completed"]:
+		_toast("This file is not ready to open.")
+		return
+	var asset_path := str(file_data.get("asset", ""))
+	if asset_path.is_empty() or not ResourceLoader.exists(asset_path):
+		_toast("This episode file is unavailable.")
+		return
+	active_attachment = file_data.duplicate(true)
+	show_screen("attachment_viewer")
+
+func _build_attachment_viewer(page: VBoxContainer) -> void:
+	var header := PanelContainer.new()
+	header.add_theme_stylebox_override("panel", _flat(NAVY, 0))
+	var header_box := _padded_box(header, 14, 10, 14, 10)
+	var header_row := HBoxContainer.new()
+	header_box.add_child(header_row)
+	header_row.add_child(_button("‹", NAVY, func():
+		active_attachment.clear()
+		show_screen("chat")
+	))
+	var title := _label(str(active_attachment.get("filename", "Attachment")), 15, WHITE, true)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	header_row.add_child(title)
+	page.add_child(header)
+	var body := VBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 12)
+	var center := CenterContainer.new()
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var asset_path := str(active_attachment.get("asset", ""))
+	var category := str(active_attachment.get("category", "unknown")).to_lower()
+	var asset_resource: Resource = load(asset_path) if not asset_path.is_empty() and ResourceLoader.exists(asset_path) else null
+	if asset_resource == null:
+		center.add_child(_label("FILE UNAVAILABLE", 14, MUTED, true))
+	elif category == "image" and asset_resource is Texture2D:
+		var preview := TextureRect.new()
+		preview.texture = asset_resource as Texture2D
+		preview.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+		preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		preview.custom_minimum_size = Vector2(260, 300)
+		preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		center.add_child(preview)
+	elif category == "audio" and asset_resource is AudioStream:
+		var audio_box := VBoxContainer.new()
+		audio_box.add_theme_constant_override("separation", 12)
+		audio_box.add_child(_label("♫", 58, PURPLE, true))
+		audio_box.add_child(_label("AUDIO ATTACHMENT", 13, WHITE, true))
+		var play_button := _button("▶  PLAY AUDIO", PURPLE, func():
+			if not is_instance_valid(attachment_audio_player):
+				attachment_audio_player = AudioStreamPlayer.new()
+				add_child(attachment_audio_player)
+			if attachment_audio_player.playing:
+				attachment_audio_player.stop()
+			else:
+				attachment_audio_player.stream = asset_resource as AudioStream
+				attachment_audio_player.play()
+		)
+		audio_box.add_child(play_button)
+		center.add_child(audio_box)
+	elif category == "video" and asset_resource is VideoStream:
+		attachment_video_player = VideoStreamPlayer.new()
+		attachment_video_player.stream = asset_resource as VideoStream
+		attachment_video_player.custom_minimum_size = Vector2(300, 220)
+		attachment_video_player.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		attachment_video_player.expand = true
+		center.add_child(attachment_video_player)
+		attachment_video_player.play()
+	else:
+		var info := VBoxContainer.new()
+		info.add_theme_constant_override("separation", 10)
+		var glyph := "▤" if category == "document" else ("▣" if category == "archive" else "FILE")
+		info.add_child(_label(glyph, 58, PURPLE, true))
+		info.add_child(_label(category.to_upper() + " ATTACHMENT", 13, WHITE, true))
+		info.add_child(_label("This file is available to the episode, but NIGHTWIRE will not execute or install it.", 11, MUTED))
+		center.add_child(info)
+	body.add_child(center)
+	var metadata := _panel(Color("#1A2133"), 12)
+	var metadata_box := _padded_box(metadata, 14, 12, 14, 12)
+	metadata_box.add_child(_label(str(active_attachment.get("filename", "Unnamed file")), 13, WHITE, true))
+	var size_text := _format_attachment_size(int(active_attachment.get("size_bytes", 0)))
+	metadata_box.add_child(_label(category.to_upper() + (("  •  " + size_text) if not size_text.is_empty() else ""), 10, MUTED))
+	body.add_child(metadata)
+	page.add_child(body)
 
 func _format_attachment_size(size_bytes: int) -> String:
 	if size_bytes <= 0:
