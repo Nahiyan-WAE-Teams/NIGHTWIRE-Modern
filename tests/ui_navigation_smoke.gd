@@ -293,6 +293,49 @@ func _run() -> void:
 	if bool(app.get("typing_preview_active")):
 		_fail("Sending a player message must not automatically trigger character typing")
 		return
+
+	# Attachment rendering is driven by an episode file catalogue + an eligible transfer event.
+	app.call("configure_file_sharing", {
+		"character_to_player": true
+	}, [
+		{"id": "file_evidence_01", "filename": "evidence_photo.jpg", "category": "image", "size_bytes": 2516582, "asset": "res://missing_evidence_photo.jpg"}
+	], [
+		{"id": "transfer_evidence_01", "file_id": "file_evidence_01", "direction": "character_to_player", "sender_id": "eric", "recipient_id": "player", "sender_name": "Eric", "condition_met": true, "visible_to_player": true, "status": "delivered"}
+	])
+	app.call("configure_conversation", {
+		"name": "Eric",
+		"messages": [
+			{"type": "attachment", "transfer_event_id": "transfer_evidence_01", "file_id": "file_evidence_01", "sender_id": "eric", "recipient_id": "player", "incoming": true, "timestamp": "1:24 AM"}
+		]
+	})
+	app.call("show_screen", "chat")
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "evidence_photo.jpg") or not _contains_text(app.get("root_layer"), "FILE UNAVAILABLE"):
+		_fail("Authorized episode attachment did not render its metadata and missing-asset fallback")
+		return
+	app.call("configure_file_sharing", {}, [
+		{"id": "file_evidence_01", "filename": "evidence_photo.jpg", "category": "image", "size_bytes": 2516582, "asset": "res://missing_evidence_photo.jpg"}
+	], [
+		{"id": "transfer_evidence_01", "file_id": "file_evidence_01", "direction": "character_to_player", "sender_id": "eric", "recipient_id": "player", "condition_met": true, "visible_to_player": true, "status": "delivered"}
+	])
+	app.call("show_screen", "chat")
+	await process_frame
+	if _contains_text(app.get("root_layer"), "evidence_photo.jpg"):
+		_fail("Attachment must remain hidden when its direction permission is denied")
+		return
+	app.call("configure_file_sharing", {
+		"character_to_player": true
+	}, [
+		{"id": "file_evidence_01", "filename": "evidence_photo.jpg", "category": "image", "size_bytes": 2516582, "asset": "res://missing_evidence_photo.jpg"}
+	], [
+		{"id": "transfer_evidence_01", "file_id": "file_evidence_01", "direction": "character_to_player", "sender_id": "eric", "recipient_id": "player", "condition_met": false, "visible_to_player": true, "status": "delivered"}
+	])
+	app.call("show_screen", "chat")
+	await process_frame
+	if _contains_text(app.get("root_layer"), "evidence_photo.jpg"):
+		_fail("Attachment must remain hidden when its episode condition is not met")
+		return
+	print("EPISODE_ATTACHMENT_RENDERING_AND_PERMISSION_OK")
 	app.call("configure_conversation", {
 		"name": "Test Character",
 		"messages": [],
