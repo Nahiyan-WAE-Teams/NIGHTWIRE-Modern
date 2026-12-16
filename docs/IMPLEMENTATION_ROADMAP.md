@@ -25,6 +25,7 @@ Complete the visual and interaction specification for every required screen:
 11. Shared navigation, currency HUD, notifications, dialogs, loading, empty, error and offline states.
 12. Universal file attachment cards and episode-conditional transfer controls across direct, secret and group chats.
 13. Episode-controlled typing indicators with separate capability and active-event state, including delayed, interrupted and participant-specific group behavior.
+14. Fully episode-authored call behavior in both directions, including per-character permissions, story triggers, availability windows, response outcomes, interruptions and character-to-character calls.
 
 For each screen, define:
 - Layout, dimensions, typography, colors, spacing and responsive behavior.
@@ -40,7 +41,7 @@ Do not mark a screen complete merely because it renders. Its specified interacti
 
 Implement the screens in Godot using reusable visual components and temporary assets. Validate layout at the reference resolution and additional Android aspect ratios. Test navigation, overlays, scrolling, input, touch targets, transitions and screen state behavior.
 
-Keep UI components separate from story content. Avoid introducing episode-specific logic into screen scripts. Typing indicators must be driven by explicit episode configuration and events, not automatic UI timers or assumptions.
+Keep UI components separate from story content. Avoid introducing episode-specific logic into screen scripts. Typing indicators must be driven by explicit episode configuration and events, not automatic UI timers or assumptions. Call entry points, call initiation, recipient availability, triggers, timing and outcomes must likewise be episode-authored; the UI must never invent a call.
 
 ## Phase 3: UI-to-engine requirements mapping
 
@@ -61,7 +62,7 @@ Examples:
 - Avatar/frame/background grids: catalog definitions, ownership, unlock conditions and asset references.
 - Shop: remotely configured offers, currency presentation, purchase state and restore behavior.
 - Apps: app availability, unlock conditions, progress and navigation destinations.
-- Call screen: dialer UI plus call definitions and media/event integration.
+- Call system: separate incoming/outgoing/character-to-character capabilities; per-recipient permission and availability; episode-authored triggers and timing; distinct outcomes; audio/transcript assets; interruption/cancellation; call history/notifications only when configured.
 
 This matrix becomes the source for engine module boundaries and episode schemas.
 
