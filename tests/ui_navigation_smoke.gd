@@ -22,6 +22,15 @@ func _contains_text(node: Node, needle: String) -> bool:
 			return true
 	return false
 
+func _find_button(node: Node, needle: String) -> Button:
+	if node is Button and (node as Button).text.contains(needle):
+		return node as Button
+	for child in node.get_children():
+		var found := _find_button(child, needle)
+		if is_instance_valid(found):
+			return found
+	return null
+
 func _run() -> void:
 	var packed := load("res://scenes/main.tscn") as PackedScene
 	if packed == null:
@@ -457,6 +466,16 @@ func _run() -> void:
 	await process_frame
 	if not _contains_text(app.get("choice_layer"), "I don't know") or not _contains_text(app.get("choice_layer"), "Say nothing") or not _contains_text(app.get("choice_layer"), "10"):
 		_fail("Episode-configured free and premium choices did not render with their labels and price")
+		return
+	var premium_gems_before := int(app.get("gems"))
+	var premium_button := _find_button(app.get("choice_layer"), "Say nothing")
+	if not is_instance_valid(premium_button):
+		_fail("Premium choice button was not found")
+		return
+	premium_button.pressed.emit()
+	await process_frame
+	if app.get("choice_layer").get_child_count() == 0 or int(app.get("gems")) != premium_gems_before:
+		_fail("Unconnected premium purchase must preserve the choice sheet and never deduct diamonds")
 		return
 	NightwireUIOverlays.close(app.get("choice_layer"))
 	await create_timer(0.35).timeout
