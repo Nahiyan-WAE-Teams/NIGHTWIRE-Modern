@@ -470,6 +470,34 @@ func _run() -> void:
 		_fail("Character media viewer did not return to its media folder")
 		return
 
+	var back_route_cases := [
+		{"screen": "chat", "expected": "home"},
+		{"screen": "call", "expected": "apps"},
+		{"screen": "shop", "expected": "home"},
+		{"screen": "customize", "expected": "profile"},
+		{"screen": "profile", "expected": "home"},
+		{"screen": "apps", "expected": "home"},
+		{"screen": "settings", "expected": "home"},
+		{"screen": "puzzle", "expected": "home"},
+		{"screen": "achievements", "expected": "home"},
+		{"screen": "story", "expected": "home"},
+		{"screen": "webfox", "expected": "apps"},
+		{"screen": "map", "expected": "apps"},
+		{"screen": "gallery", "expected": "apps"},
+		{"screen": "character_profile", "expected": "chat"},
+		{"screen": "media_folder", "expected": "character_profile"},
+		{"screen": "consent", "expected": "title"}
+	]
+	for route_value in back_route_cases:
+		app.call("show_screen", str(route_value["screen"]))
+		await process_frame
+		app.call("_handle_back")
+		await process_frame
+		if str(app.get("current_screen")) != str(route_value["expected"]):
+			_fail("Android back route failed for %s" % str(route_value["screen"]))
+			return
+	print("ANDROID_BACK_ROUTE_MATRIX_OK")
+
 	for tab in ["AVATAR", "FRAME", "BACKGROUND", "BIO"]:
 		app.set("customize_tab", tab)
 		app.call("show_screen", "customize")
