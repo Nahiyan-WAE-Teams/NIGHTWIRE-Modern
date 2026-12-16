@@ -10,6 +10,7 @@ signal notification_requested(notification_data: Dictionary)
 signal call_requested(contact_data: Dictionary)
 signal call_state_changed(state: String, call_data: Dictionary)
 signal file_transfer_updated(transfer_id: String, status: String, details: Dictionary)
+signal file_transfer_created(transfer_data: Dictionary)
 
 var player_state: NightwirePlayerState = NightwirePlayerState.new()
 var validator: NightwireEpisodeValidator = NightwireEpisodeValidator.new()
@@ -30,6 +31,7 @@ var ui_root: Node
 var runtime_state: Dictionary = {}
 var _processed_commands: Dictionary = {}
 var _command_sequence := 0
+var _dispatching_events: Dictionary = {}
 
 func _ready() -> void:
 	scheduler = NightwireEventScheduler.new()
@@ -62,6 +64,7 @@ func activate_episode(episode_data: Dictionary) -> Dictionary:
 	runtime_state["active_call"] = {}
 	runtime_state["active_operations"] = {}
 	_processed_commands.clear()
+	_dispatching_events.clear()
 	_start_new_session()
 	_configure_ui_from_episode()
 	_restore_scheduled_events()
@@ -88,6 +91,7 @@ func deactivate_episode() -> void:
 	active_conversation_id = ""
 	runtime_state.clear()
 	_processed_commands.clear()
+	_dispatching_events.clear()
 	if is_instance_valid(ui_root) and ui_root.has_method("configure_episode_features"):
 		ui_root.call("configure_episode_features", {})
 	if not old_id.is_empty():
@@ -183,11 +187,15 @@ func dispatch_event(event_id: String, event_payload: Dictionary = {}) -> Diction
 		return _reject("event_not_found", "Event is not part of the active episode.")
 	if player_state.has_episode_event(active_episode_id, event_id) and not bool(event_data.get("repeatable", false)):
 		return _reject("event_already_completed", "This event has already completed.")
+	if _dispatching_events.has(event_id):
+		return _reject("recursive_event_dispatch", "Recursive event dispatch was blocked.")
 	var context := _build_condition_context()
 	context["event_payload"] = event_payload.duplicate(true)
 	if not condition_evaluator.evaluate(event_data.get("condition", true), context):
 		return _reject("condition_not_met", "Event conditions are not satisfied.")
+	_dispatching_events[event_id] = true
 	var result := effect_executor.apply_all(event_data.get("effects", []), self)
+	_dispatching_events.erase(event_id)
 	if str(result.get("status", "")) == "accepted" and bool(event_data.get("complete_on_dispatch", true)):
 		player_state.record_episode_event(active_episode_id, event_id)
 		var completed_events: Array = runtime_state.get("completed_events", [])
@@ -527,9 +535,17 @@ func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 			call_requested.emit(call_data)
 			return _accept()
 		"end_call":
-			if is_instance_valid(call_system):
+			if is_instance_valid(call_system) and call_system.is_call_active():
 				call_system.hangup()
 			return _accept()
+		"create_file_transfer":
+			var transfer_request: Dictionary = effect.get("transfer", {}).duplicate(true)
+			var transfer_result := file_transfer_system.create_episode_transfer(active_episode, player_state, transfer_request, condition_evaluator, _build_condition_context())
+			if str(transfer_result.get("status", "")) == "pending":
+				var created_transfer: Dictionary = transfer_result.get("data", {})
+				file_transfer_created.emit(created_transfer.duplicate(true))
+				_dispatch_trigger("on_file_transfer_created", created_transfer)
+			return transfer_result
 		"update_file_transfer":
 			var transfer_id := str(effect.get("transfer_id", ""))
 			var transfer_status := str(effect.get("status", ""))
@@ -537,6 +553,7 @@ func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 			var transfer_result := file_transfer_system.update_transfer_status(player_state, transfer_id, transfer_status, transfer_details)
 			if str(transfer_result.get("status", "")) == "accepted":
 				file_transfer_updated.emit(transfer_id, transfer_status, transfer_details.duplicate(true))
+				_dispatch_trigger("on_file_transfer_" + transfer_status, {"transfer_id": transfer_id, "status": transfer_status})
 			return transfer_result
 		"unlock_feature":
 			var features: Dictionary = runtime_state.get("features", {})
@@ -680,6 +697,23 @@ func _on_scheduled_event_due(event_id: String, payload: Dictionary) -> void:
 
 func _on_call_state_changed(state: String, call_data: Dictionary) -> void:
 	call_state_changed.emit(state, call_data.duplicate(true))
+	match state:
+		"connected":
+			_dispatch_trigger("on_call_accepted", call_data)
+		"declined":
+			_dispatch_trigger("on_call_declined", call_data)
+		"ended":
+			_dispatch_trigger("on_call_ended", call_data)
+		"missed":
+			_dispatch_trigger("on_call_missed", call_data)
+		"interrupted":
+			_dispatch_trigger("on_call_interrupted", call_data)
+		"voicemail":
+			_dispatch_trigger("on_voicemail", call_data)
+		"scripted_answer":
+			_dispatch_trigger("on_scripted_call_answer", call_data)
+		"character_to_character_activity":
+			_dispatch_trigger("on_character_call_activity", call_data)
 
 func _start_new_session() -> void:
 	_command_sequence += 1
