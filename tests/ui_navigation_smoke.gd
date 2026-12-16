@@ -1135,11 +1135,9 @@ func _run() -> void:
 	await process_frame
 	print("RESPONSIVE_PORTRAIT_LAYOUT_SMOKE_OK")
 
-	app.queue_free()
-	# queue_free is deferred until the end of a frame; let the tree release
-	# the instance and its loaded scene/script resources before process exit.
-	await process_frame
-	await process_frame
+	# The test owns this instance and can free it immediately. This releases
+	# the PackedScene and attached GDScript references before SceneTree shutdown.
+	app.free()
 	app = null
 	packed = null
 	await process_frame
