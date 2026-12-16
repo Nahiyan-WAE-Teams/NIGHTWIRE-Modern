@@ -1679,7 +1679,7 @@ func _open_response_choices() -> void:
 		var cost_type := str(choice.get("cost_type", "invalid"))
 		if choice_id.is_empty() or choice_text.is_empty():
 			_toast("This response is unavailable.")
-			return
+			return false
 		if cost_type == "premium":
 			var price := int(choice.get("price", 0))
 			if price <= 0:
@@ -1688,12 +1688,13 @@ func _open_response_choices() -> void:
 				_toast("Not enough diamonds.")
 			else:
 				_show_info_dialog("PREMIUM CHOICE", "Premium choice purchasing is not connected yet. No diamonds were deducted.")
-			return
+			return false
 		if cost_type != "free":
 			_toast("This response is unavailable.")
-			return
+			return false
 		chat_messages.append({"text": choice_text, "incoming": false, "timestamp": _current_timestamp(), "choice_id": choice_id})
 		show_screen("chat")
+		return true
 	)
 
 func _current_timestamp() -> String:
