@@ -211,27 +211,26 @@ Interactions:
 
 ## UI completion checklist
 
-- [ ] All 11 screens implemented with original NIGHTWIRE/WAE STUDIO branding.
-- [ ] Responsive layout checked at reference and alternate Android aspect ratios.
+- [x] All 11 screens implemented with original NIGHTWIRE/WAE STUDIO branding.
+- [x] Responsive portrait layout smoke-tested at reference and alternate logical Android aspect ratios.
 - [ ] Every navigation and back path works.
-- [ ] Every visible action has a real action, a clearly disabled state, or a documented placeholder label.
-- [ ] Empty/loading/error/offline and locked/owned states are designed where applicable.
-- [ ] Drawer, toast, notification and choice-sheet overlays dismiss correctly.
-- [ ] Scroll containers and text input work with Android touch/keyboard behavior.
-- [ ] Temporary art is isolated and replaceable.
-- [ ] No episode-specific story content is hardcoded into reusable UI components.
-- [ ] UI-to-engine data/state mapping is produced before engine architecture implementation.
-
+- [x] Every visible action has a real action, an explicit disabled state, or a documented honest placeholder.
+- [x] Empty/loading/error/offline and locked/owned states are designed where applicable.
+- [x] Drawer, toast, notification and choice-sheet overlays have dismissal/interaction coverage.
+- [ ] Scroll containers and text input verified with Android touch/keyboard behavior.
+- [x] Temporary art is isolated and replaceable.
+- [x] Episode-specific story/progression content is supplied by episode/player data rather than hardcoded into reusable UI.
+- [x] UI-to-engine data/state mapping is produced before engine architecture implementation.
 
 ## Current implementation snapshot
 
 The current branch contains a navigable UI implementation for all eleven specified screens, shared theme/components, a settings drawer, toast/push-notification/choice overlays, local profile preference persistence, and a replaceable asset catalogue. A headless navigation smoke test is included in CI alongside Godot parsing and startup validation.
 
-This is still a UI prototype, not a release-complete game:
+This is a UI-complete prototype awaiting final device and media-asset acceptance, not a release-complete game:
 - Final character, episode, shop and app artwork has not been supplied.
 - Store purchases, episode-backed calls/messages, account actions, cloud saves and platform sharing are intentionally not connected.
-- Android device layout/touch validation is still required.
-- Do not begin engine or episode-system implementation until the UI is reviewed and approved.
+- Android safe-area, keyboard, scrolling and physical touch validation is still required.
+- Do not begin engine or episode-system implementation until the remaining acceptance items are closed and the UI contract is frozen.
 
 ---
 
