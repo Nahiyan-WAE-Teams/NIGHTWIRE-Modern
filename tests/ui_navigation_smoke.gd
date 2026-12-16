@@ -467,6 +467,65 @@ func _run() -> void:
 		_fail("Authorized episode attachment did not render its metadata and missing-asset fallback")
 		return
 
+	# Missing assets never open, and all supported/unknown categories retain safe metadata cards.
+	var missing_attachment: Dictionary = app.call("_resolve_episode_attachment", {
+		"type": "attachment",
+		"transfer_event_id": "transfer_evidence_01",
+		"file_id": "file_evidence_01",
+		"sender_id": "eric",
+		"recipient_id": "player",
+		"incoming": true
+	})
+	app.call("_open_episode_attachment", missing_attachment)
+	if str(app.get("current_screen")) != "chat":
+		_fail("An attachment with a missing asset must not open the viewer")
+		return
+	var attachment_categories := ["video", "audio", "document", "archive", "unknown"]
+	var category_catalogue: Array = []
+	var category_events: Array = []
+	var category_messages: Array = []
+	for category_index in range(attachment_categories.size()):
+		var category_id := "category_file_%d" % category_index
+		var transfer_id := "category_transfer_%d" % category_index
+		category_catalogue.append({
+			"id": category_id,
+			"filename": "sample_%s.bin" % attachment_categories[category_index],
+			"category": attachment_categories[category_index],
+			"size_bytes": 2048,
+			"asset": "res://missing_category_asset_%d" % category_index
+		})
+		category_events.append({
+			"id": transfer_id,
+			"file_id": category_id,
+			"direction": "character_to_player",
+			"conversation_id": "conversation_eric",
+			"sender_id": "eric",
+			"recipient_id": "player",
+			"condition_met": true,
+			"visible_to_player": true,
+			"status": "delivered"
+		})
+		category_messages.append({
+			"type": "attachment",
+			"transfer_event_id": transfer_id,
+			"file_id": category_id,
+			"sender_id": "eric",
+			"recipient_id": "player",
+			"incoming": true
+		})
+	app.call("configure_file_sharing", {"character_to_player": true}, category_catalogue, category_events)
+	app.call("configure_conversation", {"id": "conversation_eric", "name": "Eric", "group": false, "messages": category_messages})
+	app.call("show_screen", "chat")
+	await process_frame
+	for category_index in range(attachment_categories.size()):
+		if not _contains_text(app.get("root_layer"), "sample_%s.bin" % attachment_categories[category_index]):
+			_fail("Attachment category metadata missing for %s" % attachment_ categories[category_index])
+			return
+	if not _contains_text(app.get("root_layer"), "FILE UNAVAILABLE"):
+		_fail("Invalid attachment assets must show a safe unavailable state")
+		return
+	print("ATTACHMENT_CATEGORY_METADATA_AND_SAFE_OPEN_OK")
+
 	app.call("configure_file_sharing", {"character_to_player": true}, [
 		{"id": "file_evidence_01", "filename": "evidence_photo.jpg", "category": "image", "size_bytes": 2516582, "asset": "res://missing_evidence_photo.jpg"}
 	], [
