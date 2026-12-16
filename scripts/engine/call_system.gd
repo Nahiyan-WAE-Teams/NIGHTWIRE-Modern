@@ -27,7 +27,6 @@ func start_outgoing(contact: Dictionary) -> Dictionary:
 	active_call = contact.duplicate(true)
 	active_call["call_id"] = str(contact.get("call_id", "call-" + str(Time.get_ticks_usec()) + "-" + str(_sequence)))
 	active_call["direction"] = "player_to_character"
-	active_call["state"] = "outgoing_ringing"
 	active_call["response_mode"] = response_mode
 	active_call["started_at_unix"] = Time.get_unix_time_from_system()
 	_emit_state("outgoing_ringing")
@@ -45,7 +44,6 @@ func receive_incoming(call_data: Dictionary) -> Dictionary:
 	active_call = call_data.duplicate(true)
 	active_call["call_id"] = str(call_data.get("call_id", "incoming-" + str(Time.get_ticks_usec()) + "-" + str(_sequence)))
 	active_call["direction"] = "character_to_player"
-	active_call["state"] = "incoming_ringing"
 	active_call["started_at_unix"] = Time.get_unix_time_from_system()
 	_emit_state("incoming_ringing")
 	var timeout_seconds := maxf(0.0, float(call_data.get("ring_timeout_seconds", 0.0)))
@@ -57,7 +55,6 @@ func accept_incoming() -> Dictionary:
 	if str(active_call.get("state", "")) != "incoming_ringing":
 		return _reject("call_not_ringing", "There is no incoming call to accept.")
 	_timer.stop()
-	active_call["state"] = "connected"
 	active_call["connected_at_unix"] = Time.get_unix_time_from_system()
 	_emit_state("connected")
 	var duration := maxf(0.0, float(active_call.get("duration_seconds", 0.0)))
@@ -69,7 +66,6 @@ func decline_incoming() -> Dictionary:
 	if str(active_call.get("state", "")) != "incoming_ringing":
 		return _reject("call_not_ringing", "There is no incoming call to decline.")
 	_timer.stop()
-	active_call["state"] = "declined"
 	_emit_state("declined")
 	return {"status": "accepted", "data": snapshot()}
 
@@ -77,7 +73,6 @@ func hangup() -> Dictionary:
 	if not is_call_active():
 		return _reject("no_active_call", "There is no active call to end.")
 	_timer.stop()
-	active_call["state"] = "ended"
 	_emit_state("ended")
 	return {"status": "accepted", "data": snapshot()}
 
@@ -85,7 +80,6 @@ func interrupt(reason: String = "interrupted") -> Dictionary:
 	if active_call.is_empty() or not is_call_active():
 		return _reject("no_active_call", "There is no active call to interrupt.")
 	_timer.stop()
-	active_call["state"] = "interrupted"
 	active_call["interrupt_reason"] = reason
 	_emit_state("interrupted")
 	return {"status": "accepted", "data": snapshot()}
@@ -112,23 +106,25 @@ func _on_timer_timeout() -> void:
 	if state == "outgoing_ringing":
 		var mode := str(active_call.get("response_mode", "unavailable"))
 		if mode == "voicemail":
-			active_call["state"] = "voicemail"
 			_emit_state("voicemail")
+			var voicemail_duration := maxf(0.0, float(active_call.get("voicemail_duration_seconds", 0.0)))
+			if voicemail_duration > 0.0:
+				_timer.start(voicemail_duration)
 		elif mode == "scripted_answer":
-			active_call["state"] = "scripted_answer"
 			_emit_state("scripted_answer")
+			var answer_duration := maxf(0.0, float(active_call.get("duration_seconds", 0.0)))
+			if answer_duration > 0.0:
+				_timer.start(answer_duration)
 		else:
-			active_call["state"] = "no_answer"
 			_emit_state("no_answer")
 	elif state == "incoming_ringing":
-		active_call["state"] = "missed"
 		_emit_state("missed")
 	elif state == "connected":
-		active_call["state"] = "ended"
 		active_call["end_reason"] = "duration_elapsed"
 		_emit_state("ended")
 
 func _emit_state(state: String) -> void:
+	active_call["previous_state"] = str(active_call.get("state", "idle"))
 	active_call["state"] = state
 	state_changed.emit(state, snapshot())
 

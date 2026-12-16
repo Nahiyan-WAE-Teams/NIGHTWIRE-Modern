@@ -8,6 +8,7 @@ signal command_resolved(command_id: String, result: Dictionary)
 signal event_dispatched(event_id: String, result: Dictionary)
 signal notification_requested(notification_data: Dictionary)
 signal call_requested(contact_data: Dictionary)
+signal call_state_changed(state: String, call_data: Dictionary)
 
 var player_state: NightwirePlayerState = NightwirePlayerState.new()
 var validator: NightwireEpisodeValidator = NightwireEpisodeValidator.new()
@@ -17,6 +18,8 @@ var save_service: NightwireSaveService = NightwireSaveService.new()
 var command_router: NightwireCommandRouter = NightwireCommandRouter.new()
 var effect_executor: NightwireEffectExecutor = NightwireEffectExecutor.new()
 var scheduler: NightwireEventScheduler
+var call_system: NightwireCallSystem
+var file_transfer_system: NightwireFileTransferSystem = NightwireFileTransferSystem.new()
 var active_episode: Dictionary = {}
 var active_episode_id := ""
 var active_conversation_id := ""
@@ -31,6 +34,10 @@ func _ready() -> void:
 	scheduler.name = "EpisodeEventScheduler"
 	add_child(scheduler)
 	scheduler.event_due.connect(_on_scheduled_event_due)
+	call_system = NightwireCallSystem.new()
+	call_system.name = "EpisodeCallSystem"
+	add_child(call_system)
+	call_system.state_changed.connect(_on_call_state_changed)
 	if session_id.is_empty():
 		_start_new_session()
 
@@ -217,6 +224,14 @@ func _route_command_internal(command: Dictionary) -> Dictionary:
 			return _command_cancel_file_transfer(payload)
 		"call.request":
 			return _command_request_call(payload)
+		"call.accept":
+			return call_system.accept_incoming() if is_instance_valid(call_system) else _reject("call_system_unavailable", "Call system is unavailable.")
+		"call.decline":
+			return call_system.decline_incoming() if is_instance_valid(call_system) else _reject("call_system_unavailable", "Call system is unavailable.")
+		"call.hangup":
+			return call_system.hangup() if is_instance_valid(call_system) else _reject("call_system_unavailable", "Call system is unavailable.")
+		"call.interrupt":
+			return call_system.interrupt(str(payload.get("reason", "episode_interruption"))) if is_instance_valid(call_system) else _reject("call_system_unavailable", "Call system is unavailable.")
 		"cosmetic.select":
 			return _command_select_cosmetic(payload)
 		"reward.claim":
@@ -311,43 +326,15 @@ func _command_rate_place(payload: Dictionary) -> Dictionary:
 	return {"status": "accepted", "data": {"place_id": place_id, "rating": rating}}
 
 func _command_request_file_transfer(command: Dictionary, payload: Dictionary) -> Dictionary:
-	var file_sharing: Dictionary = active_episode.get("file_sharing", {})
-	var event_id := str(payload.get("event_id", ""))
-	var event := _find_transfer_event(event_id)
-	if event.is_empty():
-		return _reject("transfer_event_not_found", "Transfer event is not configured by this episode.")
-	var direction := str(event.get("direction", ""))
-	if not bool(file_sharing.get(direction, false)):
-		return _reject("transfer_permission_denied", "This transfer direction is not permitted.")
-	if str(event.get("conversation_id", "")) != str(payload.get("conversation_id", active_conversation_id)):
-		return _reject("conversation_mismatch", "Transfer event belongs to a different conversation.")
-	if str(event.get("trigger", "")) != "player_select" or not bool(event.get("visible_to_player", false)):
-		return _reject("transfer_not_player_selectable", "This transfer is not selectable by the player.")
-	if not condition_evaluator.evaluate(event.get("condition", true), _build_condition_context()):
-		return _reject("condition_not_met", "Transfer conditions are not satisfied.")
-	var file_id := str(event.get("file_id", ""))
-	if _find_file(file_id).is_empty():
-		return _reject("file_not_found", "Transfer file is not in the episode catalogue.")
-	var transfers: Dictionary = player_state.get_value("file_transfers", {})
-	var transfer_id := str(command.get("command_id", ""))
-	transfers[transfer_id] = {"event_id": event_id, "file_id": file_id, "direction": direction, "status": "pending", "sender_id": "player"}
-	player_state._data["file_transfers"] = transfers
-	player_state.revision += 1
-	return {"status": "pending", "operation_id": transfer_id, "data": transfers[transfer_id].duplicate(true)}
+	var conversation_id := str(payload.get("conversation_id", active_conversation_id))
+	var operation_id := str(command.get("command_id", ""))
+	var result := file_transfer_system.request_transfer(active_episode, player_state, str(payload.get("event_id", "")), conversation_id, operation_id, condition_evaluator, _build_condition_context())
+	if str(result.get("status", "")) == "pending":
+		_dispatch_trigger("on_file_transfer_requested", {"event_id": str(payload.get("event_id", "")), "operation_id": operation_id, "conversation_id": conversation_id})
+	return result
 
 func _command_cancel_file_transfer(payload: Dictionary) -> Dictionary:
-	var transfer_id := str(payload.get("transfer_id", ""))
-	var transfers: Dictionary = player_state.get_value("file_transfers", {})
-	if not transfers.has(transfer_id):
-		return _reject("transfer_not_found", "Transfer operation was not found.")
-	var transfer: Dictionary = transfers[transfer_id]
-	if str(transfer.get("sender_id", "")) != "player" or str(transfer.get("status", "")) != "pending":
-		return _reject("transfer_not_cancellable", "Only a pending player-initiated transfer can be cancelled.")
-	transfer["status"] = "cancelled"
-	transfers[transfer_id] = transfer
-	player_state._data["file_transfers"] = transfers
-	player_state.revision += 1
-	return {"status": "accepted", "data": {"transfer_id": transfer_id, "status": "cancelled"}}
+	return file_transfer_system.cancel_transfer(player_state, str(payload.get("transfer_id", "")))
 
 func _command_request_call(payload: Dictionary) -> Dictionary:
 	var capabilities: Dictionary = active_episode.get("call_capabilities", {})
@@ -364,8 +351,12 @@ func _command_request_call(payload: Dictionary) -> Dictionary:
 			return _reject("call_unavailable", "This contact is not available for calls.")
 		if not condition_evaluator.evaluate(contact.get("condition", true), _build_condition_context()):
 			return _reject("condition_not_met", "Call conditions are not satisfied.")
+		var call_result := call_system.start_outgoing(contact) if is_instance_valid(call_system) else _reject("call_system_unavailable", "Call system is unavailable.")
+		if str(call_result.get("status", "")) != "pending":
+			return call_result
 		call_requested.emit(contact.duplicate(true))
-		return {"status": "pending", "operation_id": str(payload.get("operation_id", contact_id)), "data": contact.duplicate(true)}
+		_dispatch_trigger("on_call_requested", contact)
+		return call_result
 	return _reject("call_contact_not_found", "Call contact is not configured.")
 
 func _command_select_cosmetic(payload: Dictionary) -> Dictionary:
@@ -444,14 +435,19 @@ func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 			return _accept()
 		"present_call":
 			var call_data: Dictionary = effect.get("call", {}).duplicate(true)
+			var direction := str(call_data.get("direction", "character_to_player"))
+			if direction == "character_to_player" and is_instance_valid(call_system):
+				call_system.receive_incoming(call_data)
+			elif direction == "character_to_character" and is_instance_valid(call_system):
+				call_system.record_character_to_character(call_data)
 			call_requested.emit(call_data)
-			if is_instance_valid(ui_root) and ui_root.has_method("present_incoming_call") and str(call_data.get("direction", "")) == "character_to_player":
-				ui_root.call("present_incoming_call", str(call_data.get("number", "")), int(call_data.get("duration_seconds", 40)), str(call_data.get("avatar_asset", "")), str(call_data.get("character_id", "")))
 			return _accept()
 		"end_call":
-			if is_instance_valid(ui_root) and ui_root.has_method("_finish_episode_call"):
-				ui_root.call("_finish_episode_call")
+			if is_instance_valid(call_system):
+				call_system.hangup()
 			return _accept()
+		"update_file_transfer":
+			return file_transfer_system.update_transfer_status(player_state, str(effect.get("transfer_id", "")), str(effect.get("status", "")), effect.get("details", {}))
 		"unlock_feature":
 			var features: Dictionary = runtime_state.get("features", {})
 			features[str(effect.get("feature_id", ""))] = "unlocked"
@@ -559,6 +555,9 @@ func _feature_is_available(feature_id: String) -> bool:
 
 func _on_scheduled_event_due(event_id: String, payload: Dictionary) -> void:
 	dispatch_event(event_id, payload)
+
+func _on_call_state_changed(state: String, call_data: Dictionary) -> void:
+	call_state_changed.emit(state, call_data.duplicate(true))
 
 func _start_new_session() -> void:
 	_command_sequence += 1
