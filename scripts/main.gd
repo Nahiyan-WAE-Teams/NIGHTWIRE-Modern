@@ -1544,10 +1544,19 @@ func _resolve_episode_attachment(message: Dictionary) -> Dictionary:
 			break
 	if event_data.is_empty():
 		return {}
+	var event_conversation_id := str(event_data.get("conversation_id", ""))
+	var active_conversation_id := str(active_conversation.get("id", ""))
+	if event_conversation_id.is_empty() or active_conversation_id.is_empty() or event_conversation_id != active_conversation_id:
+		return {}
 	var direction := str(event_data.get("direction", ""))
 	if direction not in ["player_to_character", "character_to_player", "character_to_character", "player_to_group", "character_to_group"]:
 		return {}
 	if not bool(file_sharing_capabilities.get(direction, false)):
+		return {}
+	var is_group_chat := bool(active_conversation.get("group", false))
+	if direction in ["player_to_group", "character_to_group"] and not is_group_chat:
+		return {}
+	if direction in ["player_to_character", "character_to_player"] and is_group_chat:
 		return {}
 	if not bool(event_data.get("condition_met", false)) or not bool(event_data.get("visible_to_player", false)):
 		return {}
