@@ -59,6 +59,7 @@ var selected_avatar := 0
 var selected_frame := 0
 var selected_background := 0
 var achievement_notifications_enabled := false
+var subtitles_enabled := false
 var profile_bio := {
 	"status": "",
 	"relationship": "",
@@ -118,6 +119,7 @@ func _ready() -> void:
 		selected_frame = int(consent_config.get_value("profile", "frame", 0))
 		selected_background = int(consent_config.get_value("profile", "background", 0))
 		achievement_notifications_enabled = bool(consent_config.get_value("profile", "achievement_notifications", false))
+		subtitles_enabled = bool(consent_config.get_value("profile", "subtitles_enabled", false))
 	get_window().content_scale_size = Vector2i(480, 1066)
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	_build_layers()
@@ -316,6 +318,7 @@ func _save_profile_preferences() -> void:
 	consent_config.set_value("profile", "frame", selected_frame)
 	consent_config.set_value("profile", "background", selected_background)
 	consent_config.set_value("profile", "achievement_notifications", achievement_notifications_enabled)
+	consent_config.set_value("profile", "subtitles_enabled", subtitles_enabled)
 	var save_error := consent_config.save("user://nightwire_settings.cfg")
 	if save_error != OK:
 		push_warning("NIGHTWIRE: Could not save profile preferences. Error: %s" % save_error)
@@ -1293,7 +1296,7 @@ func _build_settings(body: VBoxContainer) -> void:
 		var value: String = str(entry)
 		_card_row(body, value, "›", func(): _handle_drawer_action(value), true)
 	body.add_child(_section("PREFERENCES", Color("#B8A0E8")))
-	for entry in ["Language: English", "Subtitles: Off"]:
+	for entry in ["Language: English", "Subtitles: " + ("On" if subtitles_enabled else "Off")]:
 		var value: String = str(entry)
 		_card_row(body, value, "›", func(): _handle_drawer_action(value), true)
 	body.add_child(_section("SUPPORT & PRIVACY", Color("#B8A0E8")))
@@ -2059,7 +2062,7 @@ func _build_scripted_call_screen(page: VBoxContainer) -> void:
 	status.anchor_top = 0.205
 	status.anchor_bottom = 0.25
 	canvas.add_child(status)
-	if not scripted_call_transcript.is_empty():
+	if subtitles_enabled and not scripted_call_transcript.is_empty():
 		var transcript := _label(scripted_call_transcript, 12, Color("#D9DCE5"))
 		transcript.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		transcript.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2811,7 +2814,7 @@ func _handle_drawer_action(message: String) -> void:
 			_show_destructive_confirmation(action)
 		"Language: English":
 			_show_language_selector()
-		"Subtitles: Off":
+		"Subtitles: Off", "Subtitles: On":
 			_show_subtitle_toggle()
 		"OPEN HELP CENTER":
 			_show_info_dialog("HELP CENTER", "Help and support destinations will be configured before release.")
@@ -2948,13 +2951,16 @@ func _show_language_selector() -> void:
 func _show_subtitle_toggle() -> void:
 	var dialog := ConfirmationDialog.new()
 	dialog.title = "SUBTITLES"
-	dialog.dialog_text = "Subtitles are currently off in this UI prototype."
-	dialog.ok_button_text = "ENABLE"
+	dialog.dialog_text = "Subtitles are currently " + ("on." if subtitles_enabled else "off.")
+	dialog.ok_button_text = "DISABLE" if subtitles_enabled else "ENABLE"
 	dialog.cancel_button_text = "CLOSE"
 	add_child(dialog)
 	dialog.confirmed.connect(func():
+		subtitles_enabled = not subtitles_enabled
+		_save_profile_preferences()
 		dialog.queue_free()
-		_toast("Subtitle preference UI will be connected to episode playback.")
+		show_screen("settings")
+		_toast("Subtitle preference saved. Episode playback will respect this setting.")
 	)
 	dialog.canceled.connect(func(): dialog.queue_free())
 	dialog.popup_centered(Vector2i(320, 170))
