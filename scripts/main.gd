@@ -138,6 +138,7 @@ func _ready() -> void:
 	episode_runtime.notification_requested.connect(_on_runtime_notification_requested)
 	episode_runtime.call_state_changed.connect(_on_runtime_call_state_changed)
 	episode_runtime.file_transfer_updated.connect(_on_runtime_file_transfer_updated)
+	episode_runtime.file_transfer_created.connect(_on_runtime_file_transfer_created)
 	var saved_player_state := episode_runtime.load_player()
 	if str(saved_player_state.get("status", "")) == "accepted":
 		var saved_data: Dictionary = episode_runtime.player_state.snapshot()
@@ -201,6 +202,42 @@ func _on_runtime_notification_requested(data: Dictionary) -> void:
 		str(data.get("body", data.get("text", ""))),
 		func(): pass
 	)
+
+func _on_runtime_file_transfer_created(transfer_data: Dictionary) -> void:
+	if not bool(transfer_data.get("visible_to_player", false)):
+		return
+	var event_id := str(transfer_data.get("event_id", ""))
+	var operation_id := str(transfer_data.get("operation_id", ""))
+	var file_id := str(transfer_data.get("file_id", ""))
+	var conversation_id := str(transfer_data.get("conversation_id", ""))
+	for index in range(file_transfer_events.size()):
+		var event_data: Dictionary = file_transfer_events[index]
+		if str(event_data.get("id", "")) == event_id:
+			event_data["status"] = "pending"
+			event_data["operation_id"] = operation_id
+			file_transfer_events[index] = event_data
+	var file_title := file_id
+	for file_value in episode_file_catalogue:
+		if str(file_value.get("id", "")) == file_id:
+			file_title = str(file_value.get("name", file_value.get("title", file_id)))
+			break
+	if str(active_conversation.get("id", "")) == conversation_id:
+		chat_messages.append({
+			"type": "attachment",
+			"transfer_event_id": event_id,
+			"transfer_operation_id": operation_id,
+			"file_id": file_id,
+			"sender_id": str(transfer_data.get("sender_id", "")),
+			"recipient_id": str(transfer_data.get("recipient_id", "")),
+			"incoming": true,
+			"transfer_status": "pending",
+			"timestamp": _current_timestamp()
+		})
+		show_screen("chat")
+	else:
+		NightwireUIOverlays.show_push_notification(notification_layer, "FILE RECEIVED", file_title, func():
+			_toast("Open the relevant conversation to view the attachment.")
+		)
 
 func _on_runtime_file_transfer_updated(transfer_id: String, status: String, details: Dictionary) -> void:
 	for index in range(file_transfer_events.size()):
