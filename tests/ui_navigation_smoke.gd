@@ -1,12 +1,19 @@
 extends SceneTree
 ## Headless navigation smoke test. Every failure exits immediately instead of hanging CI.
 
+var watchdog: Timer
+
 func _initialize() -> void:
-	call_deferred("_run")
-	create_timer(90.0).timeout.connect(func():
+	watchdog = Timer.new()
+	watchdog.one_shot = true
+	watchdog.wait_time = 90.0
+	root.add_child(watchdog)
+	watchdog.timeout.connect(func():
 		push_error("UI smoke test watchdog expired")
 		quit(2)
 	)
+	watchdog.start()
+	call_deferred("_run")
 
 func _fail(message: String) -> void:
 	push_error(message)
@@ -1135,8 +1142,13 @@ func _run() -> void:
 	await process_frame
 	print("RESPONSIVE_PORTRAIT_LAYOUT_SMOKE_OK")
 
-	# The test owns this instance and can free it immediately. This releases
-	# the PackedScene and attached GDScript references before SceneTree shutdown.
+	# Stop test-owned timers and tweens before releasing the scene. SceneTreeTimer
+	# instances cannot be cancelled, so the watchdog is a normal owned Timer node.
+	watchdog.stop()
+	watchdog.queue_free()
+	for tween in get_processed_tweens():
+		tween.kill()
+	# The test owns this instance and can free it immediately.
 	app.free()
 	app = null
 	packed = null
