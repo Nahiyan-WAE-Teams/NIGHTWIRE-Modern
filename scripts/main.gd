@@ -110,11 +110,12 @@ var episode_call_contacts: Array[Dictionary] = []
 func _ready() -> void:
 	feature_state = NightwireUIFeatureState.new()
 	feature_state.configure_episode({})
-	# Restore the player's analytics decision across launches.
+	# Restore player preferences and identity across launches.
 	var consent_error := consent_config.load("user://nightwire_settings.cfg")
 	if consent_error == OK:
 		consent_decided = consent_config.get_value("privacy", "analytics_decided", false)
 		profile_bio = consent_config.get_value("profile", "bio", profile_bio)
+		player_profile_data["name"] = str(consent_config.get_value("profile", "display_name", player_profile_data.get("name", "Player")))
 		selected_avatar = int(consent_config.get_value("profile", "avatar", 0))
 		selected_frame = int(consent_config.get_value("profile", "frame", 0))
 		selected_background = int(consent_config.get_value("profile", "background", 0))
@@ -142,6 +143,11 @@ func is_ui_feature_visible(feature_id: String, show_locked_tile: bool = false) -
 ## Episode data can replace every character field and media item without changing the renderer.
 func configure_player_profile(profile_data: Dictionary) -> void:
 	player_profile_data = profile_data.duplicate(true)
+	# Episode data supplies the profile structure; the player's chosen display name wins.
+	if consent_config.has_section_key("profile", "display_name"):
+		player_profile_data["name"] = str(consent_config.get_value("profile", "display_name", "Player"))
+	elif str(player_profile_data.get("name", "")).strip_edges().is_empty():
+		player_profile_data["name"] = "Player"
 
 func configure_conversation(conversation_data: Dictionary) -> void:
 	_clear_all_episode_typing_events()
@@ -313,6 +319,7 @@ func _add_episode_banner(parent: VBoxContainer) -> void:
 	parent.add_child(banner)
 
 func _save_profile_preferences() -> void:
+	consent_config.set_value("profile", "display_name", str(player_profile_data.get("name", "Player")))
 	consent_config.set_value("profile", "bio", profile_bio)
 	consent_config.set_value("profile", "avatar", selected_avatar)
 	consent_config.set_value("profile", "frame", selected_frame)
@@ -1124,6 +1131,27 @@ func _build_customize(body: VBoxContainer) -> void:
 	body.add_child(tabs)
 
 	if customize_tab == "BIO":
+		body.add_child(_section("DISPLAY NAME", Color("#20232C")))
+		var name_row := HBoxContainer.new()
+		name_row.add_theme_constant_override("separation", 8)
+		player_name_input = LineEdit.new()
+		player_name_input.name = "PlayerDisplayNameInput"
+		player_name_input.placeholder_text = "Enter your display name"
+		player_name_input.text = str(player_profile_data.get("name", "Player"))
+		player_name_input.max_length = 24
+		player_name_input.custom_minimum_size.y = 46
+		player_name_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_row.add_child(player_name_input)
+		var save_name_button := _button("SAVE", ACCENT, func():
+			_save_player_display_name(player_name_input.text)
+		)
+		save_name_button.custom_minimum_size = Vector2(82, 46)
+		name_row.add_child(save_name_button)
+		body.add_child(name_row)
+		player_name_input.text_changed.connect(func(value: String):
+			var preview_value := value.strip_edges()
+			preview_name.text = (preview_value if not preview_value.is_empty() else "YOUR PROFILE") + "  •  " + str(player_profile_data.get("identifier", ""))
+		)
 		var editable_fields: Array = player_profile_data.get("fields", [])
 		for field_value in editable_fields:
 			var field_data: Dictionary = field_value if field_value is Dictionary else {}
@@ -1190,6 +1218,18 @@ func _build_customize(body: VBoxContainer) -> void:
 			tile.add_child(tile_caption)
 			grid.add_child(tile)
 		body.add_child(grid)
+
+func _save_player_display_name(raw_name: String) -> void:
+	var clean_name := raw_name.strip_edges()
+	if clean_name.is_empty():
+		_toast("Your display name cannot be empty.")
+		return
+	if clean_name.length() > 24:
+		clean_name = clean_name.substr(0, 24)
+	player_profile_data["name"] = clean_name
+	_save_profile_preferences()
+	show_screen("customize")
+	_toast("Display name saved.")
 
 func _add_bio_editor_row(parent: VBoxContainer, key: String, placeholder: String) -> void:
 	var current_value := str(profile_bio.get(key, ""))
