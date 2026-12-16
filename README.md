@@ -20,6 +20,7 @@ This repository is the clean rebuild. It does not inherit code from `NIGHTWIRE-e
 
 ## Build roadmap
 - Episode progress, map state, reward claims, and delayed events persist independently per episode.
+- Calls and file transfers use episode-authored permissions, lifecycle states, and event triggers.
 - The GDScript episode runtime foundation is under automated validation; Android APK/AAB export remains deferred until full engine integration.
 
 1. Complete visual pass for all screens and responsive layouts.
