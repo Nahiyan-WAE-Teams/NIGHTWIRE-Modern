@@ -59,6 +59,7 @@ func activate_episode(episode_data: Dictionary) -> Dictionary:
 	_start_new_session()
 	_configure_ui_from_episode()
 	episode_activated.emit(active_episode_id, str(active_episode.get("version", "")))
+	_dispatch_trigger("on_episode_start", {"episode_id": active_episode_id})
 	return {"status": "accepted", "episode_id": active_episode_id, "session_id": session_id}
 
 func activate_installed_episode(episode_id: String) -> Dictionary:

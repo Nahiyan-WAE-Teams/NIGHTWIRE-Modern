@@ -4,7 +4,7 @@ extends RefCounted
 
 const SAVE_SCHEMA_VERSION := 1
 const MAX_DISPLAY_NAME_LENGTH := 24
-const ALLOWED_PREFERENCES := ["language", "subtitles", "analytics_consent", "notifications"]
+const ALLOWED_PREFERENCES := ["language", "subtitles", "analytics_consent", "analytics_consent_decided", "analytics_allowed", "notifications"]
 var _data: Dictionary = {}
 var revision: int = 0
 
@@ -47,7 +47,7 @@ func set_profile_value(key: String, value: Variant) -> Dictionary:
 func set_preference(key: String, value: Variant) -> Dictionary:
 	if not key in ALLOWED_PREFERENCES:
 		return _reject("unknown_preference", "Unknown player preference.")
-	if key in ["subtitles", "analytics_consent", "notifications"] and not value is bool:
+	if key in ["subtitles", "analytics_consent", "analytics_consent_decided", "analytics_allowed", "notifications"] and not value is bool:
 		return _reject("invalid_preference_value", "This preference requires a boolean value.")
 	if key == "language" and (not value is String or str(value).strip_edges().is_empty()):
 		return _reject("invalid_language", "A language code is required.")
@@ -169,7 +169,7 @@ func _default_state() -> Dictionary:
 		"profile": {"identifier": "", "avatar_id": "", "frame_id": "", "background_id": "", "bio": {}},
 		"currencies": {"coins": 0, "gems": 0},
 		"inventory": {"owned_item_ids": [], "selected": {}},
-		"preferences": {"language": "en", "subtitles": false, "analytics_consent": false, "notifications": false},
+		"preferences": {"language": "en", "subtitles": false, "analytics_consent": false, "analytics_consent_decided": false, "analytics_allowed": false, "notifications": false},
 		"flags": {}, "variables": {}, "progress": {}, "saved_places": [], "ratings": {},
 		"completed_choices": [], "completed_events": [], "conversation_state": {}, "file_transfers": {}, "call_history": []
 	}
