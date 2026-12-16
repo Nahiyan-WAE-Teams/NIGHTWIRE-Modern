@@ -294,6 +294,53 @@ func _run() -> void:
 		_fail("Sending a player message must not automatically trigger character typing")
 		return
 
+	app.call("configure_conversation", {"id": "typing_test_chat", "name": "Eric", "messages": []})
+	app.call("configure_typing_capabilities", {})
+	app.call("present_episode_typing_event", {
+		"participant_id": "eric",
+		"participant_name": "Eric",
+		"conversation_id": "typing_test_chat",
+		"active": true,
+		"delay_seconds": 0.0,
+		"duration_seconds": 0.0
+	})
+	await create_timer(0.05).timeout
+	if not (app.get("active_typing_participants") as Dictionary).is_empty():
+		_fail("Typing event must be rejected when the episode has not granted participant permission")
+		return
+	app.call("configure_typing_capabilities", {"eric": true, "dan": true})
+	app.call("present_episode_typing_event", {
+		"participant_id": "eric",
+		"participant_name": "Eric",
+		"conversation_id": "typing_test_chat",
+		"active": true,
+		"delay_seconds": 0.0,
+		"duration_seconds": 0.0
+	})
+	app.call("present_episode_typing_event", {
+		"participant_id": "dan",
+		"participant_name": "Dan",
+		"conversation_id": "typing_test_chat",
+		"active": true,
+		"delay_seconds": 0.0,
+		"duration_seconds": 0.0
+	})
+	await create_timer(0.05).timeout
+	if (app.get("active_typing_participants") as Dictionary).size() != 2:
+		_fail("Episode-authorized group typing events must support multiple independent participants")
+		return
+	app.call("show_screen", "chat")
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "Several people are typing"):
+		_fail("Group typing indicator did not render participant-aware state")
+		return
+	app.call("stop_episode_typing_event", "eric")
+	if (app.get("active_typing_participants") as Dictionary).size() != 1:
+		_fail("Stopping one participant typing event must preserve the other active participant")
+		return
+	app.call("stop_episode_typing_event", "dan")
+	print("EPISODE_TYPING_EVENTS_OK")
+
 	# Attachment rendering is driven by an episode file catalogue + an eligible transfer event.
 	app.call("configure_file_sharing", {
 		"character_to_player": true
