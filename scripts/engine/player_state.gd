@@ -97,6 +97,63 @@ func grant_item(item_id: String) -> Dictionary:
 	revision += 1
 	return _accept({"item_id": item_id, "owned": true})
 
+func set_saved_place(place_id: String, saved: bool) -> Dictionary:
+	if place_id.is_empty():
+		return _reject("invalid_place_id", "Place ID is required.")
+	var places: Array = _data.get("saved_places", [])
+	if saved and not places.has(place_id):
+		places.append(place_id)
+	elif not saved:
+		places.erase(place_id)
+	_data["saved_places"] = places
+	revision += 1
+	return _accept({"place_id": place_id, "saved": places.has(place_id)})
+
+func set_place_rating(place_id: String, rating: int) -> Dictionary:
+	if place_id.is_empty() or rating < 1 or rating > 5:
+		return _reject("invalid_place_rating", "Place ID and a rating from 1 to 5 are required.")
+	var ratings: Dictionary = _data.get("ratings", {})
+	ratings[place_id] = rating
+	_data["ratings"] = ratings
+	revision += 1
+	return _accept({"place_id": place_id, "rating": rating})
+
+func set_file_transfer(transfer_id: String, transfer_data: Dictionary) -> Dictionary:
+	if transfer_id.is_empty():
+		return _reject("invalid_transfer_id", "Transfer ID is required.")
+	var transfers: Dictionary = _data.get("file_transfers", {})
+	transfers[transfer_id] = transfer_data.duplicate(true)
+	_data["file_transfers"] = transfers
+	revision += 1
+	return _accept({"transfer_id": transfer_id})
+
+func get_file_transfer(transfer_id: String) -> Dictionary:
+	return (_data.get("file_transfers", {}) as Dictionary).get(transfer_id, {}).duplicate(true)
+
+func update_file_transfer(transfer_id: String, status: String, details: Dictionary = {}) -> Dictionary:
+	var transfers: Dictionary = _data.get("file_transfers", {})
+	if not transfers.has(transfer_id):
+		return _reject("transfer_not_found", "Transfer operation was not found.")
+	var transfer: Dictionary = transfers[transfer_id]
+	transfer["status"] = status
+	for key in details.keys():
+		transfer[key] = details[key]
+	transfers[transfer_id] = transfer
+	_data["file_transfers"] = transfers
+	revision += 1
+	return _accept({"transfer_id": transfer_id, "status": status})
+
+func select_cosmetic(slot: String, item_id: String) -> Dictionary:
+	if slot.is_empty() or not owns_item(item_id):
+		return _reject("cosmetic_not_owned", "Only owned cosmetics can be selected.")
+	var inventory: Dictionary = _data.get("inventory", {})
+	var selected: Dictionary = inventory.get("selected", {})
+	selected[slot] = item_id
+	inventory["selected"] = selected
+	_data["inventory"] = inventory
+	revision += 1
+	return _accept({"slot": slot, "item_id": item_id})
+
 func set_flag(flag_id: String, value: bool) -> Dictionary:
 	if flag_id.is_empty():
 		return _reject("invalid_flag_id", "Flag ID is required.")
