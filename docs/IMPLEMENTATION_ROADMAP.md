@@ -23,6 +23,7 @@ Complete the visual and interaction specification for every required screen:
 9. Shop.
 10. Chat.
 11. Shared navigation, currency HUD, notifications, dialogs, loading, empty, error and offline states.
+12. Universal file attachment cards and episode-conditional transfer controls across direct, secret and group chats.
 
 For each screen, define:
 - Layout, dimensions, typography, colors, spacing and responsive behavior.
@@ -53,7 +54,7 @@ Only after the UI is sufficiently complete, create a component/system matrix. Fo
 
 Examples:
 - Messenger list: conversation records, unread state, participants and latest-message preview.
-- Chat: message timeline, message types, timestamps, typing events, choices and branching outcomes.
+- Chat: message timeline, message types, timestamps, typing events, choices, branching outcomes, attachment metadata and conditional file-transfer permissions.
 - Profile: player profile data, achievements, notifications and relationship presentation.
 - Avatar/frame/background grids: catalog definitions, ownership, unlock conditions and asset references.
 - Shop: remotely configured offers, currency presentation, purchase state and restore behavior.
