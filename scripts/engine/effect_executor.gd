@@ -21,7 +21,11 @@ func apply_all(effects: Array, runtime: Node) -> Dictionary:
 		if not runtime.has_method("_apply_effect_internal"):
 			return {"status": "rejected", "code": "runtime_unavailable", "message": "Effect runtime is unavailable.", "applied": applied}
 		var result: Dictionary = runtime.call("_apply_effect_internal", effect)
-		if str(result.get("status", "")) != "accepted":
+		var result_status := str(result.get("status", ""))
+		# Pending is a successful asynchronous outcome (for example, a newly
+		# created file transfer). The event itself can complete once the
+		# operation is safely recorded; the operation keeps its own pending state.
+		if not result_status in ["accepted", "pending"]:
 			return {"status": "rejected", "code": str(result.get("code", "effect_failed")), "message": str(result.get("message", "Episode effect failed.")), "applied": applied}
 		applied.append(result)
 	return {"status": "accepted", "applied": applied}
