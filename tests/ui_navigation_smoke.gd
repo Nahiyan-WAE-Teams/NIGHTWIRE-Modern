@@ -409,10 +409,12 @@ func _run() -> void:
 	}, [
 		{"id": "file_evidence_01", "filename": "evidence_photo.jpg", "category": "image", "size_bytes": 2516582, "asset": "res://missing_evidence_photo.jpg"}
 	], [
-		{"id": "transfer_evidence_01", "file_id": "file_evidence_01", "direction": "character_to_player", "sender_id": "eric", "recipient_id": "player", "sender_name": "Eric", "condition_met": true, "visible_to_player": true, "status": "delivered"}
+		{"id": "transfer_evidence_01", "file_id": "file_evidence_01", "direction": "character_to_player", "conversation_id": "conversation_eric", "sender_id": "eric", "recipient_id": "player", "sender_name": "Eric", "condition_met": true, "visible_to_player": true, "status": "delivered"}
 	])
 	app.call("configure_conversation", {
+		"id": "conversation_eric",
 		"name": "Eric",
+		"group": false,
 		"messages": [
 			{"type": "attachment", "transfer_event_id": "transfer_evidence_01", "file_id": "file_evidence_01", "sender_id": "eric", "recipient_id": "player", "incoming": true, "timestamp": "1:24 AM"}
 		]
@@ -422,6 +424,35 @@ func _run() -> void:
 	if not _contains_text(app.get("root_layer"), "evidence_photo.jpg") or not _contains_text(app.get("root_layer"), "FILE UNAVAILABLE"):
 		_fail("Authorized episode attachment did not render its metadata and missing-asset fallback")
 		return
+
+	app.call("configure_file_sharing", {"character_to_player": true}, [
+		{"id": "file_evidence_01", "filename": "evidence_photo.jpg", "category": "image", "size_bytes": 2516582, "asset": "res://missing_evidence_photo.jpg"}
+	], [
+		{"id": "transfer_evidence_01", "file_id": "file_evidence_01", "direction": "character_to_player", "conversation_id": "different_conversation", "sender_id": "eric", "recipient_id": "player", "condition_met": true, "visible_to_player": true, "status": "delivered"}
+	])
+	app.call("show_screen", "chat")
+	await process_frame
+	if _contains_text(app.get("root_layer"), "evidence_photo.jpg"):
+		_fail("Attachment must not render outside its episode-assigned conversation")
+		return
+	app.call("configure_file_sharing", {"character_to_player": true}, [
+		{"id": "file_evidence_01", "filename": "evidence_photo.jpg", "category": "image", "size_bytes": 2516582, "asset": "res://missing_evidence_photo.jpg"}
+	], [
+		{"id": "transfer_evidence_01", "file_id": "file_evidence_01", "direction": "character_to_player", "conversation_id": "conversation_eric", "sender_id": "eric", "recipient_id": "player", "condition_met": true, "visible_to_player": true, "status": "delivered"}
+	])
+	app.call("configure_conversation", {
+		"id": "conversation_eric", "name": "Eric", "group": true,
+		"messages": [{"type": "attachment", "transfer_event_id": "transfer_evidence_01", "file_id": "file_evidence_01", "sender_id": "eric", "recipient_id": "player", "incoming": true}]
+	})
+	app.call("show_screen", "chat")
+	await process_frame
+	if _contains_text(app.get("root_layer"), "evidence_photo.jpg"):
+		_fail("Direct-character transfer must not render inside a group conversation")
+		return
+	app.call("configure_conversation", {
+		"id": "conversation_eric", "name": "Eric", "group": false,
+		"messages": [{"type": "attachment", "transfer_event_id": "transfer_evidence_01", "file_id": "file_evidence_01", "sender_id": "eric", "recipient_id": "player", "incoming": true}]
+	})
 	app.call("configure_file_sharing", {}, [
 		{"id": "file_evidence_01", "filename": "evidence_photo.jpg", "category": "image", "size_bytes": 2516582, "asset": "res://missing_evidence_photo.jpg"}
 	], [
