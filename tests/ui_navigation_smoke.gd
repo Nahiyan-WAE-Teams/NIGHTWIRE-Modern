@@ -221,8 +221,15 @@ func _run() -> void:
 	if not _contains_text(app.get("root_layer"), "The signal is coming from the old station.") or not _contains_text(app.get("root_layer"), "Eric") or not _contains_text(app.get("root_layer"), "SECRET CHAT") or not _contains_text(app.get("root_layer"), "Investigation Group"):
 		_fail("Configured episode banner, stories, or Messenger conversation list did not render")
 		return
-	app.call("show_screen", "story")
+	var story_entry_button := _find_button(app.get("root_layer"), "◉\\nEric")
+	if not is_instance_valid(story_entry_button):
+		_fail("Configured story entry point was not rendered")
+		return
+	story_entry_button.pressed.emit()
 	await process_frame
+	if str(app.get("current_screen")) != "story":
+		_fail("Selecting a story did not open its viewer")
+		return
 	if not _contains_text(app.get("root_layer"), "STORY MEDIA UNAVAILABLE"):
 		_fail("Missing story media must show a clear fallback")
 		return
@@ -593,6 +600,15 @@ func _run() -> void:
 	app.call("_open_episode_attachment", missing_attachment)
 	if str(app.get("current_screen")) != "chat":
 		_fail("An attachment with a missing asset must not open the viewer")
+		return
+	app.call("configure_file_sharing", {}, [
+		{"id": "file_evidence_01", "filename": "evidence_photo.jpg", "category": "image", "size_bytes": 2516582, "asset": "res://missing_evidence_photo.jpg"}
+	], [
+		{"id": "transfer_evidence_01", "file_id": "file_evidence_01", "direction": "character_to_player", "conversation_id": "conversation_eric", "sender_id": "eric", "recipient_id": "player", "condition_met": true, "visible_to_player": true, "status": "delivered"}
+	])
+	app.call("_open_episode_attachment", missing_attachment)
+	if not _contains_text(app.get("toast_layer"), "no longer available"):
+		_fail("Opening a previously rendered attachment must revalidate revoked episode permission")
 		return
 	var attachment_categories := ["video", "audio", "document", "archive", "unknown"]
 	var category_catalogue: Array = []
