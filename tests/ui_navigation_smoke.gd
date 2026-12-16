@@ -1136,6 +1136,12 @@ func _run() -> void:
 	print("RESPONSIVE_PORTRAIT_LAYOUT_SMOKE_OK")
 
 	app.queue_free()
+	# queue_free is deferred until the end of a frame; let the tree release
+	# the instance and its loaded scene/script resources before process exit.
+	await process_frame
+	await process_frame
+	app = null
+	packed = null
 	await process_frame
 	print("NIGHTWIRE_UI_SMOKE_TEST: PASS")
 	quit(0)
