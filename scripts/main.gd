@@ -2656,6 +2656,11 @@ func _build_story_viewer(page: VBoxContainer) -> void:
 	actions.add_theme_constant_override("separation", 26)
 	var like_button := _button("♥  LIKED" if bool(active_story.get("liked", false)) else "♡  LIKE", NAVY, func():
 		active_story["liked"] = not bool(active_story.get("liked", false))
+		var active_story_id := str(active_story.get("id", ""))
+		for story_index in range(episode_stories.size()):
+			if str(episode_stories[story_index].get("id", "")) == active_story_id:
+				episode_stories[story_index]["liked"] = bool(active_story.get("liked", false))
+				break
 		show_screen("story")
 	)
 	actions.add_child(like_button)
