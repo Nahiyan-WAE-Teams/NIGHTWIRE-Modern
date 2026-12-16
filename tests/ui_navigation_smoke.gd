@@ -127,6 +127,9 @@ func _run() -> void:
 	print("EPISODE_MAP_PLACE_SELECTION_AND_ACTIONS_OK")
 
 	app.call("configure_ui_feature_content", {
+		"progression_summary": "LEVEL 4  •  RANK 1",
+		"puzzle_subtitle": "Rewards configured by this episode.",
+		"apps_progress": {"section_title": "RECOMMENDED ACTIONS", "segments": 6, "filled_segments": 2, "button_label": "FILL SIGNAL BAR", "dialog_title": "SIGNAL PROGRESS", "description": "Two of six signal fragments have been collected."},
 		"map_locations": [
 			{"id": "old_station", "name": "Old Station", "description": "A disused railway station.", "hours": "Open until 10 PM", "rating": 4.7, "review_count": 128, "rating_distribution": [{"stars": 5, "percent": 75}, {"stars": 4, "percent": 18}], "reviews": [{"name": "Alex", "rating": 5, "text": "A quiet place."}], "photos": ["res://missing_station_photo.png"]},
 			{"id": "city_archive", "name": "City Archive", "description": "Records from the old district.", "hours": "Open until 6 PM", "rating": 4.2, "review_count": 42}
