@@ -437,6 +437,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 func _handle_back() -> void:
+	if current_screen == "attachment_viewer":
+		active_attachment.clear()
+		show_screen("chat")
+		return
 	if choice_layer.get_child_count() > 0:
 		NightwireUIOverlays.close(choice_layer)
 		return
@@ -1510,6 +1514,26 @@ func _open_episode_file_picker() -> void:
 		_request_episode_file_transfer(str(event_by_label.get(selected_label, "")))
 	)
 
+func _cancel_episode_file_transfer(transfer_event_id: String) -> void:
+	for index in range(file_transfer_events.size()):
+		var event_data: Dictionary = file_transfer_events[index]
+		if str(event_data.get("id", "")) != transfer_event_id:
+			continue
+		if str(event_data.get("status", "")) != "pending":
+			_toast("This transfer can no longer be cancelled.")
+			return
+		if str(event_data.get("direction", "")) not in ["player_to_character", "player_to_group"]:
+			_toast("Only your pending transfers can be cancelled here.")
+			return
+		if str(event_data.get("conversation_id", "")) != str(active_conversation.get("id", "")):
+			_toast("This transfer belongs to another conversation.")
+			return
+		event_data["status"] = "cancelled"
+		file_transfer_events[index] = event_data
+		show_screen("chat")
+		return
+	_toast("This transfer is unavailable.")
+
 func _request_episode_file_transfer(transfer_event_id: String) -> void:
 	var available_events := _available_player_file_events()
 	for index in range(file_transfer_events.size()):
@@ -1573,7 +1597,7 @@ func _resolve_episode_attachment(message: Dictionary) -> Dictionary:
 		return {}
 	if not bool(event_data.get("condition_met", false)) or not bool(event_data.get("visible_to_player", false)):
 		return {}
-	if str(event_data.get("status", "")) not in ["delivered", "completed", "pending", "failed", "unavailable"]:
+	if str(event_data.get("status", "")) not in ["delivered", "completed", "pending", "failed", "unavailable", "cancelled"]:
 		return {}
 	var file_id := str(event_data.get("file_id", ""))
 	if file_id.is_empty() or str(message.get("file_id", file_id)) != file_id:
@@ -1664,18 +1688,26 @@ func _build_attachment_message(message: Dictionary, file_data: Dictionary, is_gr
 			details.add_child(_label("TRANSFER FAILED", 9, Color("#A33A45"), true))
 		elif transfer_status == "unavailable":
 			details.add_child(_label("FILE UNAVAILABLE", 9, Color("#A33A45"), true))
+		elif transfer_status == "cancelled":
+			details.add_child(_label("TRANSFER CANCELLED", 9, MUTED, true))
 	else:
 		details.add_child(_label("FILE UNAVAILABLE", 10, Color("#A33A45"), true))
 		if transfer_status == "pending":
 			details.add_child(_label("TRANSFER REQUESTED", 9, Color("#B38A36"), true))
 		elif transfer_status == "failed":
 			details.add_child(_label("TRANSFER FAILED", 9, Color("#A33A45"), true))
+		elif transfer_status == "cancelled":
+			details.add_child(_label("TRANSFER CANCELLED", 9, MUTED, true))
 		details.add_child(_label("This episode file cannot be opened.", 9, MUTED))
 	content_row.add_child(details)
 	if asset_valid and transfer_status in ["delivered", "completed"]:
 		var open_button := _button("OPEN FILE", NAVY, func(): _open_episode_attachment(file_data))
 		open_button.custom_minimum_size.y = 36
 		card_box.add_child(open_button)
+	elif transfer_status == "pending" and not incoming:
+		var cancel_button := _button("CANCEL TRANSFER", NAVY, func(): _cancel_episode_file_transfer(str(transfer.get("id", ""))))
+		cancel_button.custom_minimum_size.y = 36
+		card_box.add_child(cancel_button)
 	card_box.add_child(content_row)
 	column.add_child(card)
 	var timestamp := _label(str(message.get("timestamp", "")), 10, MUTED if incoming else Color("#77727A"))
@@ -1692,8 +1724,10 @@ func _build_attachment_message(message: Dictionary, file_data: Dictionary, is_gr
 func _stop_attachment_media() -> void:
 	if is_instance_valid(attachment_audio_player):
 		attachment_audio_player.stop()
+		attachment_audio_player.queue_free()
 	if is_instance_valid(attachment_video_player):
 		attachment_video_player.stop()
+		attachment_video_player.queue_free()
 	attachment_audio_player = null
 	attachment_video_player = null
 
