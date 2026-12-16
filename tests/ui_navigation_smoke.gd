@@ -82,6 +82,9 @@ func _run() -> void:
 
 	app.call("configure_ui_feature_content", {
 		"map_attribution": "Episode map data",
+		"progression_summary": "LEVEL 4  •  RANK 1",
+		"puzzle_subtitle": "Rewards configured by this episode.",
+		"apps_progress": {"section_title": "RECOMMENDED ACTIONS", "segments": 6, "filled_segments": 2, "button_label": "FILL SIGNAL BAR", "dialog_title": "SIGNAL PROGRESS", "description": "Two of six signal fragments have been collected."},
 		"map_locations": [
 			{"id": "old_station", "name": "Old Station", "description": "A disused railway station.", "hours": "Open until 10 PM", "rating": 4.7, "review_count": 128, "rating_distribution": [{"stars": 5, "percent": 75}, {"stars": 4, "percent": 18}], "reviews": [{"name": "Alex", "rating": 5, "text": "A quiet place."}], "photos": ["res://missing_station_photo.png"]},
 			{"id": "city_archive", "name": "City Archive", "description": "Records from the old district.", "hours": "Open until 6 PM", "rating": 4.2, "review_count": 42}
@@ -351,6 +354,15 @@ func _run() -> void:
 		var root_layer := app.get("root_layer") as Control
 		if root_layer.get_child_count() < 2:
 			_fail("Screen did not create its root UI: " + screen)
+			return
+		if screen == "apps" and not _contains_text(root_layer, "FILL SIGNAL BAR"):
+			_fail("Apps progress card must use episode-configured progress data")
+			return
+		if screen == "puzzle" and not _contains_text(root_layer, "Rewards configured by this episode."):
+			_fail("Daily reward subtitle must come from episode data")
+			return
+		if screen == "achievements" and not _contains_text(root_layer, "LEVEL 4  •  RANK 1"):
+			_fail("Progression summary must come from episode/player data")
 			return
 		print("UI_SCREEN_OK: ", screen)
 
