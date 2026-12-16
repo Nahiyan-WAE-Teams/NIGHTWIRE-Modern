@@ -37,6 +37,12 @@ jobs:
           godot --headless --path . --script res://tests/ui_navigation_smoke.gd --quit-after 6000 2>&1 | tee /tmp/nightwire-ui-smoke.log
           grep -q 'NIGHTWIRE_UI_SMOKE_TEST: PASS' /tmp/nightwire-ui-smoke.log
 
+      - name: Exercise episode runtime, state, conditions and transactions
+        run: |
+          godot --headless --path . --script res://tests/engine_runtime_smoke.gd --quit-after 6000 2>&1 | tee /tmp/nightwire-engine-smoke.log
+          grep -q 'NIGHTWIRE_ENGINE_SMOKE_TEST: PASS' /tmp/nightwire-engine-smoke.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' /tmp/nightwire-engine-smoke.log; then exit 1; fi
+
       - name: Confirm main scene is configured
         run: grep -q 'run/main_scene="res://scenes/main.tscn"' project.godot
 

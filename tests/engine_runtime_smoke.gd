@@ -1,0 +1,211 @@
+extends SceneTree
+## Headless tests for the first reusable episode runtime foundation.
+
+var watchdog: Timer
+
+func _initialize() -> void:
+	watchdog = Timer.new()
+	watchdog.one_shot = true
+	watchdog.wait_time = 30.0
+	root.add_child(watchdog)
+	watchdog.timeout.connect(func():
+		push_error("ENGINE smoke test watchdog expired")
+		quit(2)
+	)
+	watchdog.start()
+	call_deferred("_run")
+
+func _fail(message: String) -> void:
+	push_error(message)
+	quit(1)
+
+func _run() -> void:
+	var store := NightwireEpisodePackageStore.new()
+	var loaded := store.load_episode_file("res://tests/fixtures/episodes/episode_smoke/episode.json")
+	if str(loaded.get("status", "")) != "accepted":
+		_fail("Valid fixture episode did not load: " + str(loaded.get("errors", loaded.get("message", ""))))
+		return
+	var episode: Dictionary = loaded.get("episode", {})
+	var validator := NightwireEpisodeValidator.new()
+	var invalid_episode := episode.duplicate(true)
+	invalid_episode["schema_version"] = 99
+	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
+		_fail("Unsupported episode schema version must be rejected")
+		return
+	invalid_episode = episode.duplicate(true)
+	invalid_episode["scripts"] = ["res://bad.gd"]
+	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
+		_fail("Executable episode content must be rejected")
+		return
+	var manifest_result := validator.validate_manifest({
+		"manifest_version": 1,
+		"episodes": [{"id": "episode_smoke", "version": "1.0.0", "released": true, "schema_version": 1, "package": "episodes/episode_smoke"}]
+	})
+	if not bool(manifest_result.get("ok", false)):
+		_fail("Valid release manifest was rejected")
+		return
+	print("EPISODE_PACKAGE_VALIDATION_OK")
+
+	var state := NightwirePlayerState.new()
+	if str(state.set_display_name("  Nahiyan  ").get("status", "")) != "accepted" or str(state.get_value("display_name", "")) != "Nahiyan":
+		_fail("Player display-name normalization failed")
+		return
+	if str(state.set_display_name("   ").get("status", "")) != "rejected":
+		_fail("Empty player display names must be rejected")
+		return
+	state.add_currency("gems", 4)
+	if str(state.try_spend_currency("gems", 5).get("code", "")) != "insufficient_balance":
+		_fail("Currency service did not reject an insufficient balance")
+		return
+	if not state.grant_item("avatar_01").get("data", {}).get("owned", false) or not state.owns_item("avatar_01"):
+		_fail("Player inventory ownership did not persist in state")
+		return
+	if not state.record_choice("episode_smoke", "intro_chat", "intro_prompt", "say_hello") or state.record_choice("episode_smoke", "intro_chat", "intro_prompt", "say_hello"):
+		_fail("Stable choice IDs must be recorded exactly once")
+		return
+	print("PLAYER_STATE_AND_IDEMPOTENCY_OK")
+
+	var evaluator := NightwireConditionEvaluator.new()
+	var condition_context := {
+		"player_state": state.snapshot(),
+		"episode_state": {"variables": {"chapter": 2}, "features": {"map": "unlocked"}},
+		"conversation_ids": ["intro_chat"]
+	}
+	var compound_condition := {
+		"all": [
+			{"op": "currency_at_least", "currency_id": "gems", "amount": 4},
+			{"op": "item_owned", "item_id": "avatar_01"},
+			{"op": "variable_equals", "id": "chapter", "value": 2},
+			{"op": "feature_state_is", "feature_id": "map", "state": "unlocked"},
+			{"op": "conversation_available", "conversation_id": "intro_chat"}
+		]
+	}
+	if not evaluator.evaluate(compound_condition, condition_context) or evaluator.evaluate({"op": "unknown_operator"}, condition_context):
+		_fail("Condition evaluator accepted/rejected the wrong expression")
+		return
+	print("CONDITION_EVALUATOR_OK")
+
+	var runtime := NightwireEpisodeRuntime.new()
+	root.add_child(runtime)
+	var activation := runtime.activate_episode(episode)
+	if str(activation.get("status", "")) != "accepted" or str(runtime.active_episode_id) != "episode_smoke":
+		_fail("Runtime did not activate a validated episode")
+		return
+	var open_result := runtime.open_conversation("intro_chat")
+	if str(open_result.get("status", "")) != "accepted":
+		_fail("Runtime did not open an episode conversation")
+		return
+	var notification_count := 0
+	var call_count := 0
+	runtime.notification_requested.connect(func(_data: Dictionary): notification_count += 1)
+	runtime.call_requested.connect(func(_data: Dictionary): call_count += 1)
+
+	var name_command := {"command_id": "name-001", "command_type": "profile.name.set", "payload": {"display_name": "Mara's Investigator"}}
+	if str(runtime.submit_command(name_command).get("status", "")) != "accepted":
+		_fail("Runtime did not accept player display-name command")
+		return
+	var duplicate_name := name_command.duplicate(true)
+	duplicate_name["payload"]["display_name"] = "Changed by duplicate"
+	if not bool(runtime.submit_command(duplicate_name).get("duplicate", false)) or str(runtime.player_state.get_value("display_name", "")) != "Mara's Investigator":
+		_fail("Duplicate command ID was not idempotent")
+		return
+	var preference_result := runtime.submit_command({"command_id": "pref-001", "command_type": "preference.set", "payload": {"key": "subtitles", "value": true}})
+	if str(preference_result.get("status", "")) != "accepted":
+		_fail("Player preference command failed")
+		return
+
+	var message_command := {"command_id": "message-001", "command_type": "message.send", "payload": {"conversation_id": "intro_chat", "text": "I am here."}}
+	if str(runtime.submit_command(message_command).get("status", "")) != "accepted":
+		_fail("Message command did not enqueue a player message")
+		return
+	var message_overrides: Dictionary = runtime.runtime_state.get("conversation_overrides", {})
+	var message_state: Dictionary = message_overrides.get("intro_chat", {})
+	if (message_state.get("messages", []) as Array).size() != 1:
+		_fail("Message command wrote an unexpected number of messages")
+		return
+	runtime.submit_command(message_command)
+	if (runtime.runtime_state.get("conversation_overrides", {}).get("intro_chat", {}).get("messages", []) as Array).size() != 1:
+		_fail("Duplicate message command created a duplicate message")
+		return
+
+	var choice_result := runtime.submit_command({
+		"command_id": "choice-001",
+		"command_type": "choice.submit",
+		"payload": {"conversation_id": "intro_chat", "prompt_id": "intro_prompt", "choice_id": "say_hello"}
+	})
+	if str(choice_result.get("status", "")) != "accepted":
+		_fail("Free episode choice was not accepted")
+		return
+	if not runtime.player_state.get_flag("met_mara") or runtime.player_state.get_currency("coins") != 2 or notification_count != 1:
+		_fail("Choice outcome event did not apply its declarative effects")
+		return
+	var duplicate_choice := runtime.submit_command({
+		"command_id": "choice-002",
+		"command_type": "choice.submit",
+		"payload": {"conversation_id": "intro_chat", "prompt_id": "intro_prompt", "choice_id": "say_hello"}
+	})
+	if str(duplicate_choice.get("code", "")) != "duplicate_choice":
+		_fail("Previously selected choice was not rejected")
+		return
+	var locked_choice := runtime.submit_command({
+		"command_id": "choice-003",
+		"command_type": "choice.submit",
+		"payload": {"conversation_id": "intro_chat", "prompt_id": "intro_prompt", "choice_id": "locked_answer"}
+	})
+	if str(locked_choice.get("code", "")) != "condition_not_met":
+		_fail("Choice with unmet condition was not rejected")
+		return
+	print("RUNTIME_COMMANDS_AND_CHOICE_BRANCHING_OK")
+
+	var reward_result := runtime.submit_command({"command_id": "reward-001", "command_type": "reward.claim", "payload": {"reward_id": "first_clue_reward"}})
+	if str(reward_result.get("status", "")) != "accepted" or runtime.player_state.get_currency("coins") != 7:
+		_fail("Eligible reward did not apply its configured currency payload")
+		return
+	var map_save := runtime.submit_command({"command_id": "map-save-001", "command_type": "map.place.save", "payload": {"place_id": "old_station", "saved": true}})
+	var map_rate := runtime.submit_command({"command_id": "map-rate-001", "command_type": "map.place.rate", "payload": {"place_id": "old_station", "rating": 5}})
+	if str(map_save.get("status", "")) != "accepted" or str(map_rate.get("status", "")) != "accepted":
+		_fail("Map save/rating commands did not update player state")
+		return
+	var call_result := runtime.submit_command({"command_id": "call-001", "command_type": "call.request", "payload": {"contact_id": "mara_call"}})
+	if str(call_result.get("status", "")) != "pending" or call_count != 1:
+		_fail("Episode-authorized player-to-character call request was not surfaced")
+		return
+	var transfer_result := runtime.submit_command({"command_id": "transfer-001", "command_type": "file.transfer.request", "payload": {"event_id": "send_field_note", "conversation_id": "intro_chat"}})
+	if str(transfer_result.get("status", "")) != "pending":
+		_fail("Episode-authorized player file transfer did not enter pending state")
+		return
+	var cancel_result := runtime.submit_command({"command_id": "transfer-cancel-001", "command_type": "file.transfer.cancel", "payload": {"transfer_id": "transfer-001"}})
+	if str(cancel_result.get("status", "")) != "accepted":
+		_fail("Player could not cancel their pending file transfer")
+		return
+	print("REWARDS_MAP_CALL_AND_FILE_PERMISSIONS_OK")
+
+	if not runtime.schedule_event("delayed_tip", 0.05):
+		_fail("Runtime did not schedule a valid episode event")
+		return
+	await create_timer(0.12).timeout
+	if not bool(runtime.runtime_state.get("variables", {}).get("tip_received", false)):
+		_fail("Scheduled episode event did not dispatch its effect")
+		return
+	print("EPISODE_EVENT_SCHEDULER_OK")
+
+	var save_service := NightwireSaveService.new()
+	var save_path := "user://engine_smoke/player_state.json"
+	var save_result := save_service.save_player_state(runtime.player_state, save_path)
+	if str(save_result.get("status", "")) != "accepted":
+		_fail("Player state save failed")
+		return
+	var restored_state := NightwirePlayerState.new()
+	var load_result := save_service.load_player_state(restored_state, save_path)
+	if str(load_result.get("status", "")) != "accepted" or str(restored_state.get_value("display_name", "")) != "Mara's Investigator" or restored_state.get_currency("coins") != 7:
+		_fail("Saved player state did not restore the expected identity/economy")
+		return
+	print("PLAYER_SAVE_LOAD_OK")
+
+	runtime.deactivate_episode()
+	runtime.free()
+	watchdog.stop()
+	watchdog.queue_free()
+	await process_frame
+	print("NIGHTWIRE_ENGINE_SMOKE_TEST: PASS")
+	quit(0)
