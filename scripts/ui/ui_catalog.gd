@@ -56,15 +56,6 @@ const APPS := [
 	{"id":"gallery","feature_id":"gallery","name":"Gallery","icon":"▣","is_new":true},
 	{"id":"shop","name":"Gems","icon":"◆","always_available":true,"is_new":false}
 ]
-const SHOP_OFFERS := [
-	{"id":"gems_10","gems":"10","coins":"+ 20 coins","price":"৳120","extra":""},
-	{"id":"gems_22","gems":"22","coins":"+ 40 coins","price":"৳250","extra":""},
-	{"id":"gems_60","gems":"60","coins":"+ 100 coins","price":"৳650","extra":"20% EXTRA"},
-	{"id":"gems_125","gems":"125","coins":"+ 200 coins","price":"৳1,300","extra":"25% EXTRA"},
-	{"id":"gems_260","gems":"260","coins":"+ 400 coins","price":"৳2,500","extra":""},
-	{"id":"gems_675","gems":"675","coins":"+ 1,000 coins","price":"৳6,400","extra":"35% EXTRA"},
-	{"id":"gems_1500","gems":"1,500","coins":"+ 2,000 coins","price":"৳13,000","extra":"50% EXTRA"}
-]
 
 static func get_items(category: String) -> Array:
 	match category:
@@ -72,5 +63,4 @@ static func get_items(category: String) -> Array:
 		"FRAME": return FRAMES.duplicate(true)
 		"BACKGROUND": return BACKGROUNDS.duplicate(true)
 		"APPS": return APPS.duplicate(true)
-		"SHOP": return SHOP_OFFERS.duplicate(true)
 		_: return []
