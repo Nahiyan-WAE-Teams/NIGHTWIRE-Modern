@@ -79,6 +79,62 @@ static func show_choice_sheet(layer: CanvasLayer, choices: Array, choose_action:
 	tween.tween_property(shade, "color:a", 0.55, 0.3)
 	tween.tween_property(sheet, "offset_top", -360.0, 0.3)
 
+
+static func show_episode_choice_sheet(layer: CanvasLayer, choices: Array, choose_action: Callable) -> void:
+	for child in layer.get_children():
+		child.queue_free()
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 0.0)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(shade)
+	var dismiss := Button.new()
+	dismiss.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dismiss.flat = true
+	dismiss.pressed.connect(func(): close(layer))
+	shade.add_child(dismiss)
+	var sheet := PanelContainer.new()
+	sheet.anchor_left = 0.04
+	sheet.anchor_right = 0.96
+	sheet.anchor_top = 1.0
+	sheet.anchor_bottom = 1.0
+	sheet.add_theme_stylebox_override("panel", NightwireUITheme.panel_style(Color("#111827"), 20))
+	layer.add_child(sheet)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_top", 18)
+	margin.add_theme_constant_override("margin_bottom", 18)
+	sheet.add_child(margin)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 10)
+	margin.add_child(body)
+	body.add_child(NightwireUITheme.make_label("CHOOSE YOUR RESPONSE", 12, Color("#B8A0E8"), true))
+	for option_value in choices:
+		if not option_value is Dictionary:
+			continue
+		var option_data: Dictionary = option_value.duplicate(true)
+		var label_text := str(option_data.get("text", ""))
+		var cost_type := str(option_data.get("cost_type", "invalid"))
+		if label_text.is_empty() or cost_type not in ["free", "premium"]:
+			continue
+		if cost_type == "premium":
+			var price := int(option_data.get("price", 0))
+			if price <= 0:
+				continue
+			label_text += "     💎 " + str(price)
+		else:
+			label_text += "     FREE"
+		var option_button := NightwireUITheme.make_button(label_text, Color("#252D40"), func():
+			choose_action.call(option_data)
+			close(layer)
+		)
+		option_button.custom_minimum_size.y = 52
+		body.add_child(option_button)
+	var tween := layer.create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(shade, "color:a", 0.55, 0.3)
+	tween.tween_property(sheet, "offset_top", -360.0, 0.3)
+
 static func close(layer: CanvasLayer) -> void:
 	if layer.get_child_count() == 0:
 		return
