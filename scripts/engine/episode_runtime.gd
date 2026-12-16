@@ -79,6 +79,8 @@ func deactivate_episode() -> void:
 	var old_id := active_episode_id
 	if is_instance_valid(scheduler):
 		scheduler.cancel_all()
+	if is_instance_valid(call_system) and call_system.is_call_active():
+		call_system.interrupt("episode_deactivated")
 	active_episode = {}
 	active_episode_id = ""
 	active_conversation_id = ""
@@ -304,26 +306,14 @@ func _command_save_place(payload: Dictionary) -> Dictionary:
 	var place_id := str(payload.get("place_id", ""))
 	if not _has_map_place(place_id):
 		return _reject("place_not_found", "Map place is not part of this episode.")
-	var saved: Array = player_state.get_value("saved_places", [])
-	if bool(payload.get("saved", true)):
-		if not saved.has(place_id):
-			saved.append(place_id)
-	else:
-		saved.erase(place_id)
-	player_state._data["saved_places"] = saved
-	player_state.revision += 1
-	return {"status": "accepted", "data": {"place_id": place_id, "saved": saved.has(place_id)}}
+	return player_state.set_saved_place(place_id, bool(payload.get("saved", true)))
 
 func _command_rate_place(payload: Dictionary) -> Dictionary:
 	var place_id := str(payload.get("place_id", ""))
 	var rating := int(payload.get("rating", 0))
 	if not _has_map_place(place_id) or rating < 1 or rating > 5:
 		return _reject("invalid_place_rating", "Place and rating (1 to 5) are required.")
-	var ratings: Dictionary = player_state.get_value("ratings", {})
-	ratings[place_id] = rating
-	player_state._data["ratings"] = ratings
-	player_state.revision += 1
-	return {"status": "accepted", "data": {"place_id": place_id, "rating": rating}}
+	return player_state.set_place_rating(place_id, rating)
 
 func _command_request_file_transfer(command: Dictionary, payload: Dictionary) -> Dictionary:
 	var conversation_id := str(payload.get("conversation_id", active_conversation_id))
@@ -364,13 +354,7 @@ func _command_select_cosmetic(payload: Dictionary) -> Dictionary:
 	if item_id.is_empty() or not player_state.owns_item(item_id):
 		return _reject("cosmetic_not_owned", "Only owned cosmetics can be selected.")
 	var slot := str(payload.get("slot", "avatar"))
-	var inventory: Dictionary = player_state.get_value("inventory", {})
-	var selected: Dictionary = inventory.get("selected", {})
-	selected[slot] = item_id
-	inventory["selected"] = selected
-	player_state._data["inventory"] = inventory
-	player_state.revision += 1
-	return {"status": "accepted", "data": {"slot": slot, "item_id": item_id}}
+	return player_state.select_cosmetic(slot, item_id)
 
 func _command_claim_reward(payload: Dictionary) -> Dictionary:
 	var reward_id := str(payload.get("reward_id", ""))
@@ -436,10 +420,18 @@ func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 		"present_call":
 			var call_data: Dictionary = effect.get("call", {}).duplicate(true)
 			var direction := str(call_data.get("direction", "character_to_player"))
-			if direction == "character_to_player" and is_instance_valid(call_system):
-				call_system.receive_incoming(call_data)
-			elif direction == "character_to_character" and is_instance_valid(call_system):
-				call_system.record_character_to_character(call_data)
+			if direction == "character_to_player":
+				if not bool(active_episode.get("call_capabilities", {}).get("character_to_player", false)):
+					return _reject("call_permission_denied", "Character-initiated calls are not enabled.")
+				if is_instance_valid(call_system):
+					call_system.receive_incoming(call_data)
+			elif direction == "character_to_character":
+				if not bool(active_episode.get("call_capabilities", {}).get("character_to_character", false)):
+					return _reject("call_permission_denied", "Character-to-character calls are not enabled.")
+				if is_instance_valid(call_system):
+					call_system.record_character_to_character(call_data)
+			else:
+				return _reject("invalid_call_direction", "Episode call direction is invalid.")
 			call_requested.emit(call_data)
 			return _accept()
 		"end_call":
