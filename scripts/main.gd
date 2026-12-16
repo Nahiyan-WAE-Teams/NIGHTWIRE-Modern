@@ -75,6 +75,7 @@ var player_profile_data: Dictionary = {
 	"progress": []
 }
 var profile_scroll: ScrollContainer
+var player_name_input: LineEdit
 var consent_decided := false
 var consent_config := ConfigFile.new()
 var feature_state: NightwireUIFeatureState
