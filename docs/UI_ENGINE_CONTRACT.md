@@ -1,0 +1,122 @@
+# NIGHTWIRE UI-to-Engine Contract
+
+Status: Draft contract for UI acceptance. This defines the boundary between reusable presentation and the future episode runtime. It does not authorize engine implementation before the UI acceptance gate is complete.
+
+## Core ownership rules
+
+- The UI catalogue defines reusable screens and components, never episode story content.
+- The active episode supplies feature visibility, characters, conversations, messages, story media, map places, rewards, achievements, shop offers, call contacts, file catalogue, transfer events, typing capabilities/events, choice options, conditions and consequences.
+- Player state supplies identity, profile customization, inventory, currency, preferences, progress, saved places, ratings, unread state and persisted choices.
+- Runtime state supplies current screen, active conversation, selected story/place, pending UI operation, call state, typing participants, message composition and transient overlays.
+- UI controls request commands. Only the engine/service may commit story, economy, transfer, save, purchase or account changes. A UI preview is never a committed transaction.
+- Unknown IDs, denied permissions, unmet conditions, missing assets and unsupported operations fail closed. No UI path may bypass engine validation.
+
+## Shared data contracts
+
+### Feature visibility
+- FeatureState: feature_id; state = excluded, included_locked, unlocked or temporarily_unavailable; optional show_locked_tile presentation override.
+- excluded: no tab, badge, app tile, route, placeholder or hidden hit target.
+- included_locked: hidden unless the episode explicitly requests a locked tile.
+- unlocked: entry point is rendered.
+- temporarily_unavailable: retain an entry point only where the screen design calls for a disabled/error state.
+- Navigation requests are revalidated against current feature state; hidden routes redirect safely.
+
+### Player state
+- Identity: stable player ID, display name, phone/handle, avatar/frame/background IDs.
+- Profile: configurable fields, biography, awards and achievement progress.
+- Economy: currency balances keyed by currency ID; values are never UI constants.
+- Inventory: catalog item IDs, ownership, selection and unlock state.
+- Preferences: language, subtitles, analytics consent and notifications.
+- Progress: episode/chapter/scene progress, story flags and completed rewards.
+- Map: saved place IDs and player ratings.
+- Durable fields are loaded/saved by persistence services, not stored only in a screen instance.
+
+### Conversation and message
+- Conversation: stable ID, type (direct/secret/group), participant IDs, display metadata, availability and message history.
+- Message: stable ID, conversation ID, sender ID, message type, payload, timestamp, delivery/read state and optional event/asset references.
+- Supported payloads include text, system/presence, image, video, audio, document, archive, unknown file, choice prompt and episode-defined evidence.
+- Group/secret/direct conversations use the same renderer. Conversation type and episode data alter presentation, not separate character-specific implementations.
+
+### Choice
+- Stable choice ID, display text, order, cost type, currency ID, price, availability conditions and episode outcome/event reference.
+- Free choices are submitted once and recorded by stable ID.
+- Premium choices require a valid positive price, sufficient balance and an authoritative purchase transaction. Until billing exists, show an unavailable/pending explanation and preserve balance and story state.
+- Revalidate choice ID, condition, price and balance at commit time. Reject duplicate submissions.
+
+### Calls
+- Capability permissions: character_to_player, player_to_character and character_to_character.
+- Contact: stable contact ID, character ID, conversation ID, direction, phone number, enabled/condition/availability, response mode, ring/answer timing, portrait/ringtone/audio/transcript references, end behavior and consequences.
+- Event: stable event ID, caller/callee, visibility, trigger condition, timing, interruption policy and call-history effect.
+- Runtime states may include scheduled, incoming, ringing, connecting, connected, scripted playback, unavailable, voicemail, busy, interrupted, declined, ended and failed. Only episode-used states need visible UI.
+- Opening a chat or dialer never creates a call. Permission alone never creates an event. All timers/audio are cancelled on decline, hang-up, replacement, interruption and teardown.
+- Missing media must never be represented as successful connected playback.
+
+### Typing
+- Capability per participant/conversation, default denied.
+- Event: stable event ID, participant ID/name, conversation ID, start condition, optional delay/duration and stop/interruption condition.
+- A player message does not implicitly create typing. Group participants run independently. Stopping one participant does not stop another.
+
+### File sharing
+- Capability dimensions: player_to_character, character_to_player, character_to_character, player_to_group and character_to_group.
+- File catalogue entry: stable file ID, filename, category, MIME/extension, byte size and episode asset reference.
+- Transfer event: stable event ID, file ID, direction, conversation ID, sender ID, recipient ID, trigger, condition, player visibility, delivery timing and status.
+- Status values: available, pending, delivered/completed, failed, unavailable and cancelled.
+- Validate capability, event condition, conversation identity, direct/group scope, file ID, sender and recipient for both rendering and command submission.
+- Character-to-character transfers may occur outside the player's open chat. Visibility determines whether the player sees the event.
+- Never execute attachments. Missing or invalid assets show an unavailable state. File opening/playback/download UI remains a separate explicit acceptance item before the UI contract is frozen.
+
+### Map, rewards, achievements, shop and media
+- Map: episode location IDs, map asset/coordinates, attribution, photos, opening-hours text, rating summaries and reviews; player saved/rating state is separate.
+- Rewards: reward IDs, eligibility/reset state, reward payload and claim transaction result. The UI never awards XP/currency optimistically.
+- Achievements: IDs, completion state, progress and reward references.
+- Shop: configured offer IDs, localized price/region, currency bundle and provider purchase state. Restore and purchase results come only from billing.
+- Gallery/story/media: episode asset IDs and metadata; player like/favorite state is persisted separately. Invalid assets render explicit fallbacks.
+
+## Screen-to-engine mapping
+
+| UI surface | Reads | Commands/events | Commit owner |
+|---|---|---|---|
+| Splash/title/consent | startup readiness, consent preference, version state | initialize, save consent, open configured privacy URL | startup/preferences service |
+| Messenger | conversation summaries, stories, episode banner, unread state, currencies | open conversation/story, add-contact request, dismiss notification, navigate | conversation/story service |
+| Settings drawer | player identity, settings, save slots, account operation availability | save/load, reset episode, restart story, delete account, language/subtitle/notification changes, help/privacy links | persistence/account/preferences services |
+| Profile | player profile, awards, media availability, achievement progress | edit profile, open customization/media/achievement, share | player profile/platform services |
+| Profile customization | cosmetic catalogue, ownership, selected IDs, currency | select owned item, request unlock/purchase, commit or discard selection | inventory/economy service |
+| Apps | episode app catalogue, feature states, reward progress | open app, request reward explanation/claim, open dialer/map/gallery/WebFox | feature runtime/service |
+| Dialer/call UI | call capability, eligible contacts, current call event/state, media references | place call, accept, decline, hang up, interrupt | call runtime |
+| Shop | configured offers, currency balances, regional prices, provider state | purchase, restore, expand offers | billing/economy service |
+| Chat | conversation/messages, participant presence, typing events, choices, file events, call contacts | send message, select choice, select file transfer, open attachment, open profile, place call | conversation/choice/file/call services |
+| Puzzle/daily rewards | reward cards, eligibility, reset schedule, player progress | claim reward, request reset/options | progression/economy service |
+| WebFox | episode browser capability, configured start/search data | submit search | browser/search service |
+| Map/place sheet | episode map and location data, saved places, player ratings | select place, zoom, save/unsave, rate, share | map/player/platform services |
+| Achievements | achievement definitions, progress, completion, reward references | open detail, claim if explicitly supported | progression service |
+| Story viewer | story asset, caption, comments, like state | like/unlike, view comments, close | story/player service |
+| Character profile/media folder | character identity, profile fields, media catalogue and access state | open media item/folder, favorite/unfavorite | episode media/player service |
+| Shared overlays | transient operation status and current modal stack | dismiss, confirm, cancel, retry where supported | owning operation/service |
+
+## Command envelope and lifecycle
+
+Every state-changing UI command should carry a unique command ID, active episode/session ID, stable entity ID(s), expected state/version when concurrency matters, and only the payload selected by the user.
+
+Every result resolves to one of:
+- accepted with authoritative resulting state,
+- rejected with a reason,
+- pending with a stable operation ID,
+- failed/cancelled without committing partial state.
+
+The UI may show pending feedback, but must not mutate authoritative currency, story flags, inventory ownership, transfer completion, reward completion or save/account state before confirmation.
+
+## UI acceptance gate before engine work
+
+- [ ] All visible controls have a real action, explicit disabled state or honest not-connected state.
+- [ ] Feature exclusion removes every route and entry point, including badges and hidden controls.
+- [ ] Direct, group and secret chat use the same renderer with correct participant context.
+- [ ] Attachments cover image/video/audio/document/archive/unknown, valid and invalid assets, and all transfer states; open/view/play behavior is explicitly defined.
+- [ ] Calls cover configured contacts, response modes, interruption/replacement, missing media and cleanup.
+- [ ] Typing covers denied capability, delayed/active/stopped/interrupted and multi-participant group states.
+- [ ] Choice selection covers free, premium-unavailable, insufficient balance, duplicate submission and condition changes.
+- [ ] Settings, profile, story, media, map, rewards, achievements, gallery, WebFox and shop actions are tested.
+- [ ] Android safe area, keyboard, scrolling, aspect ratios and touch targets are checked.
+- [ ] Preview fixtures are isolated from production defaults.
+- [ ] UI-to-engine contract is reviewed and frozen.
+
+Only after every applicable item is accepted may the reusable engine phase begin.
