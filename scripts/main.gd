@@ -33,6 +33,8 @@ var spinner_tween: Tween
 var shop_more_expanded := false
 var map_zoom_level := 1.0
 var map_saved_places: Array[String] = []
+var selected_map_location_id := ""
+var map_user_ratings: Dictionary = {}
 var call_number: LineEdit
 var call_status := "READY"
 var active_call_number := ""
@@ -2243,9 +2245,19 @@ func _build_episode_map(body: VBoxContainer) -> void:
 	var location_picker := OptionButton.new()
 	location_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	location_picker.add_item("Choose a place")
-	for location_value in locations:
+	var selected_index := 0
+	for location_index in range(locations.size()):
+		var location_value = locations[location_index]
 		var location: Dictionary = location_value if location_value is Dictionary else {"name": str(location_value)}
+		var location_id := str(location.get("id", location.get("name", "")))
 		location_picker.add_item(str(location.get("name", "Location")))
+		if location_id == selected_map_location_id:
+			selected_index = location_index + 1
+	if selected_index == 0 and not locations.is_empty():
+		var first_location: Dictionary = locations[0] if locations[0] is Dictionary else {"name": str(locations[0])}
+		selected_map_location_id = str(first_location.get("id", first_location.get("name", "")))
+		selected_index = 1
+	location_picker.select(selected_index)
 	selector_row.add_child(location_picker)
 	selector_row.add_child(_button("×", NAVY, func(): show_screen("apps")))
 	body.add_child(selector_panel)
@@ -2301,14 +2313,15 @@ func _build_episode_map(body: VBoxContainer) -> void:
 	if locations.is_empty():
 		place_sheet.add_child(_label("No places are configured for this episode.", 12, MUTED))
 	else:
-		var first_value = locations[0]
-		var first_location: Dictionary = first_value if first_value is Dictionary else {"name": str(first_value)}
-		_populate_map_place_sheet(place_sheet, first_location)
+		var selected_value = locations[selected_index - 1]
+		var selected_location: Dictionary = selected_value if selected_value is Dictionary else {"name": str(selected_value)}
+		_populate_map_place_sheet(place_sheet, selected_location)
 	location_picker.disabled = locations.is_empty()
 	location_picker.item_selected.connect(func(index: int):
 		if index > 0 and index - 1 < locations.size():
 			var selected_value = locations[index - 1]
 			var selected_location: Dictionary = selected_value if selected_value is Dictionary else {"name": str(selected_value)}
+			selected_map_location_id = str(selected_location.get("id", selected_location.get("name", "")))
 			for child in place_sheet.get_children():
 				child.queue_free()
 			_populate_map_place_sheet(place_sheet, selected_location)
@@ -2320,6 +2333,8 @@ func _populate_map_place_sheet(sheet: VBoxContainer, location: Dictionary) -> vo
 	var description := _label(str(location.get("description", "")), 12, MUTED)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sheet.add_child(description)
+	var place_id := str(location.get("id", location.get("name", "")))
+	var user_rating := int(map_user_ratings.get(place_id, location.get("user_rating", 0)))
 	var photos: Array = location.get("photos", [])
 	if not photos.is_empty():
 		var photo_row := HBoxContainer.new()
@@ -2370,13 +2385,14 @@ func _populate_map_place_sheet(sheet: VBoxContainer, location: Dictionary) -> vo
 	sheet.add_child(_label("RATE THIS PLACE", 10, MUTED, true))
 	var stars_row := HBoxContainer.new()
 	for star in range(1, 6):
-		stars_row.add_child(_button("★" if star <= int(location.get("user_rating", 0)) else "☆", CREAM, func():
-			location["user_rating"] = star
+		var star_value := star
+		stars_row.add_child(_button("★" if star_value <= user_rating else "☆", CREAM, func():
+			map_user_ratings[place_id] = star_value
+			selected_map_location_id = place_id
 			_toast("Your rating is selected for this preview.")
 			show_screen("map")
 		))
 	sheet.add_child(stars_row)
-	var place_id := str(location.get("id", location.get("name", "")))
 	var is_saved := map_saved_places.has(place_id)
 	var action_row := HBoxContainer.new()
 	action_row.add_child(_button("♥  " + ("SAVED" if is_saved else "SAVE"), NAVY, func():
@@ -2384,6 +2400,7 @@ func _populate_map_place_sheet(sheet: VBoxContainer, location: Dictionary) -> vo
 			map_saved_places.erase(place_id)
 		else:
 			map_saved_places.append(place_id)
+		selected_map_location_id = place_id
 		show_screen("map")
 	))
 	action_row.add_child(_button("↗  SHARE", NAVY, func():
