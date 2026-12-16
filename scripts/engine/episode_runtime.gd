@@ -350,6 +350,17 @@ func _command_submit_choice(command: Dictionary, payload: Dictionary) -> Diction
 		return _reject("purchase_unavailable", "Premium choice billing is not connected; no currency was deducted.")
 	if cost_type != "free":
 		return _reject("invalid_cost_type", "Choice cost type is unsupported.")
+	# Resolve the configured branch before committing the player's choice. A
+	# missing, already-completed or otherwise rejected outcome must not leave a
+	# recorded choice/message with no corresponding story consequence.
+	var outcome_event := str(choice.get("outcome_event_id", ""))
+	if not outcome_event.is_empty():
+		var outcome_result := dispatch_event(outcome_event)
+		if str(outcome_result.get("status", "")) != "accepted":
+			return _reject(
+				str(outcome_result.get("code", "choice_outcome_failed")),
+				str(outcome_result.get("message", "The choice outcome could not be applied."))
+			)
 	if not player_state.record_episode_choice(active_episode_id, conversation_id, prompt_id, choice_id):
 		return _reject("duplicate_choice", "This choice was already submitted.")
 	var completed_choices: Array = runtime_state.get("completed_choices", [])
@@ -364,9 +375,6 @@ func _command_submit_choice(command: Dictionary, payload: Dictionary) -> Diction
 	state["messages"] = messages
 	overrides[conversation_id] = state
 	runtime_state["conversation_overrides"] = overrides
-	var outcome_event := str(choice.get("outcome_event_id", ""))
-	if not outcome_event.is_empty():
-		dispatch_event(outcome_event)
 	_dispatch_trigger("on_choice_selected", {"conversation_id": conversation_id, "prompt_id": prompt_id, "choice_id": choice_id})
 	return {"status": "accepted", "data": {"choice_id": choice_id, "prompt_id": prompt_id}}
 
