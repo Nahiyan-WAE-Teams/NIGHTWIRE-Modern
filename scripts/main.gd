@@ -232,6 +232,8 @@ func _find_episode_call_contact(number: String = "", conversation_id: String = "
 			continue
 		if not bool(contact.get("available", false)):
 			continue
+		if str(contact.get("direction", "player_to_character")) != "player_to_character":
+			continue
 		if not number.is_empty() and str(contact.get("number", "")) != number:
 			continue
 		if not conversation_id.is_empty() and str(contact.get("conversation_id", "")) != conversation_id:
@@ -1748,8 +1750,18 @@ func present_incoming_call(number: String, duration_seconds: int = 40, avatar_as
 
 ## Player-initiated calls are episode-configured. "unavailable" never auto-times out.
 func present_player_call(number: String, response_mode: String = "unavailable", ring_duration_seconds: int = 18, avatar_asset_path: String = "", voicemail_asset_path: String = "", announcement: String = "", scripted_transcript: String = "", scripted_audio_asset_path: String = "") -> void:
-	if not is_ui_feature_visible("calls") or not bool(call_capabilities.get("player_to_character", false)):
+	if not is_ui_feature_visible("calls"):
 		return
+	var configured_contact := _find_episode_call_contact(number)
+	if configured_contact.is_empty():
+		return
+	response_mode = str(configured_contact.get("response_mode", "unavailable"))
+	ring_duration_seconds = int(configured_contact.get("ring_duration_seconds", ring_duration_seconds))
+	avatar_asset_path = str(configured_contact.get("avatar_asset", avatar_asset_path))
+	voicemail_asset_path = str(configured_contact.get("voicemail_asset", voicemail_asset_path))
+	announcement = str(configured_contact.get("announcement", announcement))
+	scripted_transcript = str(configured_contact.get("transcript", scripted_transcript))
+	scripted_audio_asset_path = str(configured_contact.get("scripted_audio_asset", scripted_audio_asset_path))
 	_stop_call_audio()
 	outgoing_call_token += 1
 	var this_call_token := outgoing_call_token
