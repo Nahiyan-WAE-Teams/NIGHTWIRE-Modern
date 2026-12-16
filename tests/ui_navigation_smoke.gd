@@ -390,6 +390,34 @@ func _run() -> void:
 		_fail("Attachment must remain hidden when its episode condition is not met")
 		return
 	print("EPISODE_ATTACHMENT_RENDERING_AND_PERMISSION_OK")
+
+	app.call("configure_conversation", {"id": "outgoing_file_chat", "name": "Eric", "group": false, "messages": []})
+	app.call("configure_file_sharing", {
+		"player_to_character": true
+	}, [
+		{"id": "file_report_01", "filename": "field_report.pdf", "category": "document", "size_bytes": 4096, "asset": "res://missing_field_report.pdf"}
+	], [
+		{"id": "player_transfer_01", "file_id": "file_report_01", "direction": "player_to_character", "conversation_id": "outgoing_file_chat", "trigger": "player_select", "status": "available", "sender_id": "player", "recipient_id": "eric", "condition_met": true, "visible_to_player": true}
+	])
+	var available_player_files: Array = app.call("_available_player_file_events")
+	if available_player_files.size() != 1:
+		_fail("Episode-authorized player file event was not offered for the matching conversation")
+		return
+	app.call("_request_episode_file_transfer", "player_transfer_01")
+	await process_frame
+	var outgoing_messages: Array = app.get("chat_messages")
+	if outgoing_messages.is_empty() or str(outgoing_messages.back().get("type", "")) != "attachment" or not _contains_text(app.get("root_layer"), "TRANSFER REQUESTED"):
+		_fail("Player file selection did not create a truthful pending attachment state")
+		return
+	app.call("configure_file_sharing", {}, [
+		{"id": "file_report_01", "filename": "field_report.pdf", "category": "document", "size_bytes": 4096, "asset": "res://missing_field_report.pdf"}
+	], [
+		{"id": "player_transfer_02", "file_id": "file_report_01", "direction": "player_to_character", "conversation_id": "outgoing_file_chat", "trigger": "player_select", "status": "available", "sender_id": "player", "recipient_id": "eric", "condition_met": true, "visible_to_player": true}
+	])
+	if not (app.call("_available_player_file_events") as Array).is_empty():
+		_fail("Player file picker must disappear when episode permission is denied")
+		return
+	print("PLAYER_FILE_PICKER_AND_PENDING_STATE_OK")
 	app.call("configure_conversation", {
 		"name": "Test Character",
 		"messages": [],
