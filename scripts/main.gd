@@ -136,6 +136,7 @@ func _ready() -> void:
 	episode_runtime.attach_ui(self)
 	episode_runtime.notification_requested.connect(_on_runtime_notification_requested)
 	episode_runtime.call_state_changed.connect(_on_runtime_call_state_changed)
+	episode_runtime.file_transfer_updated.connect(_on_runtime_file_transfer_updated)
 	var saved_player_state := episode_runtime.load_player()
 	if str(saved_player_state.get("status", "")) == "accepted":
 		var saved_data: Dictionary = episode_runtime.player_state.snapshot()
@@ -192,6 +193,22 @@ func _on_runtime_notification_requested(data: Dictionary) -> void:
 		str(data.get("body", data.get("text", ""))),
 		func(): pass
 	)
+
+func _on_runtime_file_transfer_updated(transfer_id: String, status: String, details: Dictionary) -> void:
+	for index in range(file_transfer_events.size()):
+		var event_data: Dictionary = file_transfer_events[index]
+		if str(event_data.get("operation_id", "")) == transfer_id:
+			event_data["status"] = status
+			for key in details.keys():
+				event_data[key] = details[key]
+			file_transfer_events[index] = event_data
+	for index in range(chat_messages.size()):
+		var message: Dictionary = chat_messages[index]
+		if str(message.get("transfer_operation_id", "")) == transfer_id:
+			message["transfer_status"] = status
+			chat_messages[index] = message
+	if current_screen == "chat":
+		show_screen("chat")
 
 func _on_runtime_call_state_changed(state: String, call_data: Dictionary) -> void:
 	match state:

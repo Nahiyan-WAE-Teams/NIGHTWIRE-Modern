@@ -9,6 +9,7 @@ signal event_dispatched(event_id: String, result: Dictionary)
 signal notification_requested(notification_data: Dictionary)
 signal call_requested(contact_data: Dictionary)
 signal call_state_changed(state: String, call_data: Dictionary)
+signal file_transfer_updated(transfer_id: String, status: String, details: Dictionary)
 
 var player_state: NightwirePlayerState = NightwirePlayerState.new()
 var validator: NightwireEpisodeValidator = NightwireEpisodeValidator.new()
@@ -99,6 +100,7 @@ func open_conversation(conversation_id: String) -> Dictionary:
 		return _reject("feature_unavailable", "Messenger is not available in this episode.")
 	active_conversation_id = conversation_id
 	var view_model := conversation.duplicate(true)
+	view_model["group"] = str(view_model.get("type", "direct")) == "group" or bool(view_model.get("group", false))
 	var overrides: Dictionary = runtime_state.get("conversation_overrides", {})
 	var conversation_override: Dictionary = overrides.get(conversation_id, {})
 	var base_messages: Array = view_model.get("messages", [])
@@ -445,7 +447,13 @@ func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 				call_system.hangup()
 			return _accept()
 		"update_file_transfer":
-			return file_transfer_system.update_transfer_status(player_state, str(effect.get("transfer_id", "")), str(effect.get("status", "")), effect.get("details", {}))
+			var transfer_id := str(effect.get("transfer_id", ""))
+			var transfer_status := str(effect.get("status", ""))
+			var transfer_details: Dictionary = effect.get("details", {})
+			var transfer_result := file_transfer_system.update_transfer_status(player_state, transfer_id, transfer_status, transfer_details)
+			if str(transfer_result.get("status", "")) == "accepted":
+				file_transfer_updated.emit(transfer_id, transfer_status, transfer_details.duplicate(true))
+			return transfer_result
 		"unlock_feature":
 			var features: Dictionary = runtime_state.get("features", {})
 			features[str(effect.get("feature_id", ""))] = "unlocked"
