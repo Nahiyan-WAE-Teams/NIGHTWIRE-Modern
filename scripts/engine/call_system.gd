@@ -119,7 +119,7 @@ func _on_timer_timeout() -> void:
 			_emit_state("no_answer")
 	elif state == "incoming_ringing":
 		_emit_state("missed")
-	elif state == "connected":
+	elif state == "connected" or state in ["voicemail", "scripted_answer"]:
 		active_call["end_reason"] = "duration_elapsed"
 		_emit_state("ended")
 

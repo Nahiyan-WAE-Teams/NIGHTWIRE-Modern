@@ -324,7 +324,11 @@ func _command_request_file_transfer(command: Dictionary, payload: Dictionary) ->
 	return result
 
 func _command_cancel_file_transfer(payload: Dictionary) -> Dictionary:
-	return file_transfer_system.cancel_transfer(player_state, str(payload.get("transfer_id", "")))
+	var transfer_id := str(payload.get("transfer_id", ""))
+	var result := file_transfer_system.cancel_transfer(player_state, transfer_id)
+	if str(result.get("status", "")) == "accepted":
+		_dispatch_trigger("on_file_transfer_cancelled", {"transfer_id": transfer_id})
+	return result
 
 func _command_request_call(payload: Dictionary) -> Dictionary:
 	var capabilities: Dictionary = active_episode.get("call_capabilities", {})
@@ -370,6 +374,7 @@ func _command_claim_reward(payload: Dictionary) -> Dictionary:
 		for currency_id in payload_data.get("currencies", {}).keys():
 			player_state.add_currency(str(currency_id), int(payload_data["currencies"][currency_id]))
 		player_state.record_event("reward:" + reward_id)
+		_dispatch_trigger("on_reward_claimed", {"reward_id": reward_id})
 		return {"status": "accepted", "data": {"reward_id": reward_id, "payload": payload_data.duplicate(true)}}
 	return _reject("reward_not_found", "Reward is not part of this episode.")
 
@@ -419,6 +424,7 @@ func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 			return _accept()
 		"present_call":
 			var call_data: Dictionary = effect.get("call", {}).duplicate(true)
+			call_data["condition_met"] = true
 			var direction := str(call_data.get("direction", "character_to_player"))
 			if direction == "character_to_player":
 				if not bool(active_episode.get("call_capabilities", {}).get("character_to_player", false)):
