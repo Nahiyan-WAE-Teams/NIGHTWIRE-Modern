@@ -14,6 +14,7 @@ window/size/viewport_height=1066
 window/size/window_width_override=480
 window/size/window_height_override=1066
 window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
 window/handheld/orientation=1
 
 [rendering]
