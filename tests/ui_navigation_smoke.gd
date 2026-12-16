@@ -385,6 +385,37 @@ func _run() -> void:
 			return
 		print("UI_SCREEN_OK: ", screen)
 
+	app.call("_handle_drawer_action", "Subtitles: Off")
+	await process_frame
+	var subtitles_dialog: ConfirmationDialog
+	for child in app.get_children():
+		if child is ConfirmationDialog and (child as ConfirmationDialog).title == "SUBTITLES":
+			subtitles_dialog = child as ConfirmationDialog
+			break
+	if not is_instance_valid(subtitles_dialog):
+		_fail("Subtitle preference dialog did not open")
+		return
+	subtitles_dialog.get_ok_button().pressed.emit()
+	await process_frame
+	if not bool(app.get("subtitles_enabled")) or not _contains_text(app.get("root_layer"), "Subtitles: On") or not bool(app.get("consent_config").get_value("profile", "subtitles_enabled", false)):
+		_fail("Enabling subtitles must update the settings UI and persist the preference")
+		return
+	app.call("_handle_drawer_action", "Subtitles: On")
+	await process_frame
+	var disable_dialog: ConfirmationDialog
+	for child in app.get_children():
+		if child is ConfirmationDialog and (child as ConfirmationDialog).title == "SUBTITLES":
+			disable_dialog = child as ConfirmationDialog
+			break
+	if not is_instance_valid(disable_dialog):
+		_fail("Subtitle disable dialog did not open")
+		return
+	disable_dialog.get_ok_button().pressed.emit()
+	await process_frame
+	if bool(app.get("subtitles_enabled")) or not _contains_text(app.get("root_layer"), "Subtitles: Off"):
+		_fail("Disabling subtitles must update the settings UI")
+		return
+
 	var hidden_features := ["calls", "character_profiles", "media_folders", "achievements", "stories", "webfox", "map", "gallery", "puzzle"]
 	for feature_id in hidden_features:
 		app.get("feature_state").call("set_feature_state", feature_id, "excluded")
