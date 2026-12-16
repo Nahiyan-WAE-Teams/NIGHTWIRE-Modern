@@ -125,7 +125,9 @@ static func show_episode_choice_sheet(layer: CanvasLayer, choices: Array, choose
 		else:
 			label_text += "     FREE"
 		var option_button := NightwireUITheme.make_button(label_text, Color("#252D40"), func():
-			choose_action.call(option_data)
+			var accepted: Variant = choose_action.call(option_data)
+			if accepted is bool and not accepted:
+				return
 			close(layer)
 		)
 		option_button.custom_minimum_size.y = 52
