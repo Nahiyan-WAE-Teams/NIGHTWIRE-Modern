@@ -141,15 +141,17 @@ func _run() -> void:
 		return
 	reset_button.pressed.emit()
 	await process_frame
-	if not _contains_text(app.get("root_layer"), "Next reset in 12 hours."):
-		_fail("Reward reset confirmation did not show episode reset eligibility")
-		return
+	var reset_dialog_found := false
 	for child in app.get_children():
 		if child is ConfirmationDialog and (child as ConfirmationDialog).title == "RESET DAILY REWARDS":
-			if not (child as ConfirmationDialog).get_ok_button().disabled:
-				_fail("Ineligible reward reset must disable confirmation")
+			reset_dialog_found = true
+			if not str((child as ConfirmationDialog).dialog_text).contains("Next reset in 12 hours.") or not (child as ConfirmationDialog).get_ok_button().disabled:
+				_fail("Reward reset dialog must show episode eligibility and disable an ineligible reset")
 				return
 			child.queue_free()
+	if not reset_dialog_found:
+		_fail("Reward reset confirmation dialog was not created")
+		return
 	app.call("show_screen", "achievements")
 	await process_frame
 	if not _contains_text(app.get("root_layer"), "First Clue") or not _contains_text(app.get("root_layer"), "Night Owl"):
