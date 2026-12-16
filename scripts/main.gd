@@ -1642,6 +1642,10 @@ func _build_attachment_message(message: Dictionary, file_data: Dictionary, is_gr
 			details.add_child(_label("FILE UNAVAILABLE", 9, Color("#A33A45"), true))
 	else:
 		details.add_child(_label("FILE UNAVAILABLE", 10, Color("#A33A45"), true))
+		if transfer_status == "pending":
+			details.add_child(_label("TRANSFER REQUESTED", 9, Color("#B38A36"), true))
+		elif transfer_status == "failed":
+			details.add_child(_label("TRANSFER FAILED", 9, Color("#A33A45"), true))
 		details.add_child(_label("This episode file cannot be opened.", 9, MUTED))
 	content_row.add_child(details)
 	card_box.add_child(content_row)
