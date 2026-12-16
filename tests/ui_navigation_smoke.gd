@@ -221,7 +221,7 @@ func _run() -> void:
 	if not _contains_text(app.get("root_layer"), "The signal is coming from the old station.") or not _contains_text(app.get("root_layer"), "Eric") or not _contains_text(app.get("root_layer"), "SECRET CHAT") or not _contains_text(app.get("root_layer"), "Investigation Group"):
 		_fail("Configured episode banner, stories, or Messenger conversation list did not render")
 		return
-	var story_entry_button := _find_button(app.get("root_layer"), "◉\\nEric")
+	var story_entry_button := _find_button(app.get("root_layer"), "◉")
 	if not is_instance_valid(story_entry_button):
 		_fail("Configured story entry point was not rendered")
 		return
@@ -607,6 +607,7 @@ func _run() -> void:
 		{"id": "transfer_evidence_01", "file_id": "file_evidence_01", "direction": "character_to_player", "conversation_id": "conversation_eric", "sender_id": "eric", "recipient_id": "player", "condition_met": true, "visible_to_player": true, "status": "delivered"}
 	])
 	app.call("_open_episode_attachment", missing_attachment)
+	await process_frame
 	if not _contains_text(app.get("toast_layer"), "no longer available"):
 		_fail("Opening a previously rendered attachment must revalidate revoked episode permission")
 		return
