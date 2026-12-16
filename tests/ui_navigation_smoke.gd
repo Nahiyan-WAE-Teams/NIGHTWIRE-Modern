@@ -260,6 +260,9 @@ func _run() -> void:
 		_fail("Post-call messages or new-message divider state missing")
 		return
 	print("EPISODE_CALL_FLOW_OK")
+	app.call("configure_call_system", {"player_to_character": true}, [
+		{"id": "player_call_eric", "direction": "player_to_character", "number": "+1 327 017", "conversation_id": "conversation_eric", "enabled": true, "condition_met": true, "available": true, "response_mode": "unavailable", "ring_duration_seconds": 1}
+	])
 	app.call("present_player_call", "+1 327 017", "unavailable", 1, "", "", "")
 	await process_frame
 	if str(app.get("current_screen")) != "outgoing_call":
@@ -271,6 +274,9 @@ func _run() -> void:
 		return
 	app.call("_hang_up_outgoing_call")
 	await process_frame
+	app.call("configure_call_system", {"player_to_character": true}, [
+		{"id": "player_call_eric", "direction": "player_to_character", "number": "+1 327 017", "enabled": true, "condition_met": true, "available": true, "response_mode": "voicemail", "ring_duration_seconds": 1, "announcement": "This person is not available at the moment. Please leave a voicemail."}
+	])
 	app.call("present_player_call", "+1 327 017", "voicemail", 1, "", "", "This person is not available at the moment. Please leave a voicemail.")
 	await create_timer(1.2).timeout
 	if str(app.get("current_screen")) != "voicemail":
@@ -278,6 +284,9 @@ func _run() -> void:
 		return
 	app.call("_hang_up_outgoing_call")
 	await process_frame
+	app.call("configure_call_system", {"player_to_character": true}, [
+		{"id": "player_call_eric", "direction": "player_to_character", "number": "+1 327 017", "enabled": true, "condition_met": true, "available": true, "response_mode": "scripted_answer", "ring_duration_seconds": 1, "scripted_audio_asset": "res://missing_scripted_answer.ogg"}
+	])
 	app.call("present_player_call", "+1 327 017", "scripted_answer", 1, "", "res://missing_scripted_answer.ogg", "")
 	await process_frame
 	if str(app.get("current_screen")) != "outgoing_call":
@@ -285,6 +294,9 @@ func _run() -> void:
 		return
 	app.call("_hang_up_outgoing_call")
 	await process_frame
+	app.call("configure_call_system", {"player_to_character": true}, [
+		{"id": "player_call_eric", "direction": "player_to_character", "number": "+1 327 017", "enabled": true, "condition_met": true, "available": true, "response_mode": "unavailable"}
+	])
 	var previous_audio := AudioStreamPlayer.new()
 	app.add_child(previous_audio)
 	app.set("voicemail_player", previous_audio)
