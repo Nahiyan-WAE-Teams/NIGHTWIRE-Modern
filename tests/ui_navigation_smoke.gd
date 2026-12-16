@@ -40,6 +40,15 @@ func _find_option_button(node: Node) -> OptionButton:
 			return found
 	return null
 
+func _find_named_line_edit(node: Node, target_name: String) -> LineEdit:
+	if node is LineEdit and node.name == target_name:
+		return node as LineEdit
+	for child in node.get_children():
+		var found := _find_named_line_edit(child, target_name)
+		if is_instance_valid(found):
+			return found
+	return null
+
 func _run() -> void:
 	var packed := load("res://scenes/main.tscn") as PackedScene
 	if packed == null:
@@ -335,6 +344,43 @@ func _run() -> void:
 		_fail("Player profile data did not populate its reusable UI")
 		return
 	print("PLAYER_PROFILE_DATA_OK")
+
+	# Player identity is editable independently from episode-authored profile fields.
+	app.set("customize_tab", "BIO")
+	app.call("show_screen", "customize")
+	await process_frame
+	var display_name_input := _find_named_line_edit(app.get("root_layer"), "PlayerDisplayNameInput")
+	if not is_instance_valid(display_name_input):
+		_fail("Profile customization must expose a player display-name input")
+		return
+	display_name_input.text = "Test Player Updated"
+	var save_display_name_button := _find_button(app.get("root_layer"), "SAVE")
+	if not is_instance_valid(save_display_name_button):
+		_fail("Profile customization must expose a display-name save action")
+		return
+	save_display_name_button.pressed.emit()
+	await process_frame
+	var saved_player_profile: Dictionary = app.get("player_profile_data")
+	if str(saved_player_profile.get("name", "")) != "Test Player Updated":
+		_fail("Saving the display name did not update player profile state")
+		return
+	if str(app.get("consent_config").get_value("profile", "display_name", "")) != "Test Player Updated":
+		_fail("Player display name was not persisted to local profile preferences")
+		return
+	app.call("configure_player_profile", {
+		"name": "Episode Default Name",
+		"identifier": "PLAYER-01",
+		"fields": [{"key": "status", "placeholder": "About me"}]
+	})
+	if str((app.get("player_profile_data") as Dictionary).get("name", "")) != "Test Player Updated":
+		_fail("Episode profile configuration overwrote the player's saved display name")
+		return
+	app.call("show_screen", "profile")
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "Test Player Updated"):
+		_fail("Saved player display name was not rendered on the profile screen")
+		return
+	print("PLAYER_DISPLAY_NAME_EDIT_AND_PERSISTENCE_OK")
 
 	app.call("configure_character_media_folder", {
 		"title": "Test Character • Media",
