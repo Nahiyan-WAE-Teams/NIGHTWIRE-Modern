@@ -1716,14 +1716,34 @@ func _send_message() -> void:
 	show_screen("chat")
 
 ## Episode event entry point. Call screens bypass the normal app chrome.
-func present_incoming_call(number: String, duration_seconds: int = 40, avatar_asset_path: String = "") -> void:
-	if not is_ui_feature_visible("calls") or not bool(call_capabilities.get("character_to_player", false)):
+func _find_episode_incoming_call_contact(number: String, caller_id: String = "") -> Dictionary:
+	if not bool(call_capabilities.get("character_to_player", false)):
+		return {}
+	for contact in episode_call_contacts:
+		if not bool(contact.get("enabled", false)) or not bool(contact.get("condition_met", false)):
+			continue
+		if not bool(contact.get("available", false)):
+			continue
+		if str(contact.get("direction", "character_to_player")) != "character_to_player":
+			continue
+		if str(contact.get("number", "")) != number:
+			continue
+		if not caller_id.is_empty() and str(contact.get("character_id", "")) != caller_id:
+			continue
+		return contact.duplicate(true)
+	return {}
+
+func present_incoming_call(number: String, duration_seconds: int = 40, avatar_asset_path: String = "", caller_id: String = "") -> void:
+	if not is_ui_feature_visible("calls"):
+		return
+	var caller_contact := _find_episode_incoming_call_contact(number, caller_id)
+	if caller_contact.is_empty():
 		return
 	_stop_call_audio()
 	active_call_number = number
-	active_call_avatar_path = avatar_asset_path
+	active_call_avatar_path = avatar_asset_path if not avatar_asset_path.is_empty() else str(caller_contact.get("avatar_asset", ""))
 	active_call_seconds = 0
-	active_call_duration = max(1, duration_seconds)
+	active_call_duration = max(1, int(caller_contact.get("duration_seconds", duration_seconds)))
 	show_screen("incoming_call")
 
 ## Player-initiated calls are episode-configured. "unavailable" never auto-times out.
