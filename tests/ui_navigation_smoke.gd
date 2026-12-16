@@ -805,7 +805,7 @@ func _run() -> void:
 	app.call("configure_file_sharing", {"character_to_player": true}, [
 		{"id": "viewer_document", "filename": "field_notes.pdf", "category": "document", "size_bytes": 2048, "asset": valid_image_asset}
 	], [
-		{"id": "viewer_document_transfer", "file_id": "viewer_document", "direction": "character_to_player", "conversation_id": "conversation_eric", "sender_id": "eric", "recipient_id": "player", "condition_met": true, "visible_to_player": true, "status": "delivered"}
+		{"id": "viewer_document_transfer", "file_id": "viewer_document", "direction": "character_to_player", "conversation_id": "conversation_eric", "sender_id": "eric", "recipient_id": "player", "condition_met": true, "visible_to_player": true, "status": "completed"}
 	])
 	var valid_document_data: Dictionary = app.call("_resolve_episode_attachment", {
 		"transfer_event_id": "viewer_document_transfer", "file_id": "viewer_document", "sender_id": "eric", "recipient_id": "player"
