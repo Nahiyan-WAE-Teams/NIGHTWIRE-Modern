@@ -95,3 +95,17 @@ The engine design phase cannot be considered ready until:
 - The private episode release path and security model are specified.
 
 The order is intentional: UI first, requirements mapping second, engine third, episode delivery fourth, release packaging last.
+
+
+## Current UI implementation checkpoint — 16 December 2026
+
+The following prototype capabilities are now present in the shared UI code:
+
+- Attachment cards resolve an episode file ID through the configured file catalogue and transfer event. Directional permissions, condition state, player visibility, participant IDs and transfer status are checked before rendering.
+- The composer exposes a player file picker only when an eligible `player_select` event exists for the active conversation and the episode permits that transfer direction. Selection creates a visible pending request state only; it does not claim that a transfer runtime has completed delivery.
+- Image, video, audio, document, archive and unknown-file presentation categories are supported. Missing assets display an explicit unavailable state.
+- Typing is participant- and conversation-aware. Capability defaults to denied, active events are explicit, delayed events can be cancelled, and multiple group participants can type independently.
+- Incoming and outgoing call entry points enforce separate directional capabilities. Chat call actions and the dialer resolve configured, condition-satisfied episode contacts. Character-to-character call activity is surfaced only when explicitly visible to the player.
+- Headless smoke tests cover the first attachment, typing and call permission paths.
+
+This checkpoint is not a phase-completion declaration. Remaining acceptance work includes CI verification of the latest combined changes, deeper failure/interruption tests, premium-choice transaction UX, sample-data isolation, and physical Android visual/touch validation. Phase 3 must not begin until Phase 2 is reviewed and accepted.
