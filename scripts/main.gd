@@ -1417,6 +1417,11 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 	input_row.add_theme_constant_override("separation", 8)
 	var input_margin := _padded_box(input_bar, 10, 9, 10, 9)
 	input_margin.add_child(input_row)
+	var available_file_events := _available_player_file_events()
+	if not available_file_events.is_empty():
+		var attach_button := _button("＋", NAVY, func(): _open_episode_file_picker())
+		attach_button.custom_minimum_size = Vector2(42, 42)
+		input_row.add_child(attach_button)
 	message_input = LineEdit.new()
 	message_input.placeholder_text = "Write message..."
 	message_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1431,6 +1436,102 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 	if stack.get_child_count() > 1:
 		chat_scroll.call_deferred("ensure_control_visible", stack.get_child(stack.get_child_count() - 2))
 
+
+
+func _available_player_file_events() -> Array[Dictionary]:
+	var available: Array[Dictionary] = []
+	var conversation_id := str(active_conversation.get("id", ""))
+	if conversation_id.is_empty():
+		return available
+	for event_value in file_transfer_events:
+		var event_data: Dictionary = event_value
+		var direction := str(event_data.get("direction", ""))
+		if direction not in ["player_to_character", "player_to_group"]:
+			continue
+		if not bool(file_sharing_capabilities.get(direction, false)):
+			continue
+		if str(event_data.get("conversation_id", "")) != conversation_id:
+			continue
+		if str(event_data.get("trigger", "")) != "player_select" or str(event_data.get("status", "")) != "available":
+			continue
+		if not bool(event_data.get("condition_met", false)) or not bool(event_data.get("visible_to_player", false)):
+			continue
+		if direction == "player_to_group" and not bool(active_conversation.get("group", false)):
+			continue
+		if direction == "player_to_character" and bool(active_conversation.get("group", false)):
+			continue
+		var file_id := str(event_data.get("file_id", ""))
+		var found := false
+		for file_data in episode_file_catalogue:
+			if str(file_data.get("id", "")) == file_id:
+				found = true
+				break
+		if found:
+			available.append(event_data.duplicate(true))
+	return available
+
+func _open_episode_file_picker() -> void:
+	var available_events := _available_player_file_events()
+	if available_events.is_empty():
+		_toast("No episode files are available to send.")
+		return
+	var choices: Array[String] = []
+	var event_by_label: Dictionary = {}
+	for event_data in available_events:
+		var file_id := str(event_data.get("file_id", ""))
+		for file_data in episode_file_catalogue:
+			if str(file_data.get("id", "")) != file_id:
+				continue
+			var label_text := str(file_data.get("filename", "Unnamed file"))
+			var size_text := _format_attachment_size(int(file_data.get("size_bytes", 0)))
+			if not size_text.is_empty():
+				label_text += "  •  " + size_text
+			if event_by_label.has(label_text):
+				label_text += "  •  " + str(event_data.get("id", ""))
+			choices.append(label_text)
+			event_by_label[label_text] = str(event_data.get("id", ""))
+			break
+	NightwireUIOverlays.show_choice_sheet(choice_layer, choices, func(selected_label: String):
+		_request_episode_file_transfer(str(event_by_label.get(selected_label, "")))
+	)
+
+func _request_episode_file_transfer(transfer_event_id: String) -> void:
+	var available_events := _available_player_file_events()
+	for index in range(file_transfer_events.size()):
+		var event_data: Dictionary = file_transfer_events[index]
+		if str(event_data.get("id", "")) != transfer_event_id:
+			continue
+		var still_available := false
+		for available_event in available_events:
+			if str(available_event.get("id", "")) == transfer_event_id:
+				still_available = true
+				break
+		if not still_available:
+			_toast("This file transfer is no longer available.")
+			return
+		var file_id := str(event_data.get("file_id", ""))
+		var file_exists := false
+		for file_data in episode_file_catalogue:
+			if str(file_data.get("id", "")) == file_id:
+				file_exists = true
+				break
+		if not file_exists:
+			_toast("This episode file is unavailable.")
+			return
+		event_data["status"] = "pending"
+		file_transfer_events[index] = event_data
+		chat_messages.append({
+			"type": "attachment",
+			"transfer_event_id": transfer_event_id,
+			"file_id": file_id,
+			"sender_id": str(event_data.get("sender_id", "player")),
+			"recipient_id": str(event_data.get("recipient_id", "")),
+			"incoming": false,
+			"timestamp": _current_timestamp()
+		})
+		show_screen("chat")
+		return
+	_toast("This file transfer is unavailable.")
 
 func _resolve_episode_attachment(message: Dictionary) -> Dictionary:
 	var transfer_id := str(message.get("transfer_event_id", ""))
@@ -1448,7 +1549,7 @@ func _resolve_episode_attachment(message: Dictionary) -> Dictionary:
 		return {}
 	if not bool(event_data.get("condition_met", false)) or not bool(event_data.get("visible_to_player", false)):
 		return {}
-	if str(event_data.get("status", "")) not in ["delivered", "completed"]:
+	if str(event_data.get("status", "")) not in ["delivered", "completed", "pending", "failed", "unavailable"]:
 		return {}
 	var file_id := str(event_data.get("file_id", ""))
 	if file_id.is_empty() or str(message.get("file_id", file_id)) != file_id:
@@ -1530,8 +1631,15 @@ func _build_attachment_message(message: Dictionary, file_data: Dictionary, is_gr
 	var size_bytes := int(file_data.get("size_bytes", 0))
 	var size_text := _format_attachment_size(size_bytes)
 	var type_text := category.to_upper()
+	var transfer_status := str(transfer.get("status", "delivered"))
 	if asset_valid:
 		details.add_child(_label(type_text + (("  •  " + size_text) if not size_text.is_empty() else ""), 10, MUTED))
+		if transfer_status == "pending":
+			details.add_child(_label("TRANSFER REQUESTED", 9, Color("#B38A36"), true))
+		elif transfer_status == "failed":
+			details.add_child(_label("TRANSFER FAILED", 9, Color("#A33A45"), true))
+		elif transfer_status == "unavailable":
+			details.add_child(_label("FILE UNAVAILABLE", 9, Color("#A33A45"), true))
 	else:
 		details.add_child(_label("FILE UNAVAILABLE", 10, Color("#A33A45"), true))
 		details.add_child(_label("This episode file cannot be opened.", 9, MUTED))
