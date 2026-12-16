@@ -104,6 +104,11 @@ static func bottom_navigation(current_screen: String, navigate: Callable, featur
 	return nav
 
 static func show_toast(layer: CanvasLayer, message: String) -> void:
+	if layer.has_meta("toast_tween"):
+		var previous_tween := layer.get_meta("toast_tween") as Tween
+		if previous_tween != null and previous_tween.is_running():
+			previous_tween.kill()
+		layer.remove_meta("toast_tween")
 	for child in layer.get_children():
 		child.queue_free()
 	var panel := PanelContainer.new()
@@ -120,7 +125,12 @@ static func show_toast(layer: CanvasLayer, message: String) -> void:
 	panel.add_child(label)
 	panel.modulate.a = 0.0
 	var tween := layer.create_tween()
+	layer.set_meta("toast_tween", tween)
 	tween.tween_property(panel, "modulate:a", 1.0, 0.3)
 	tween.tween_interval(3.0)
 	tween.tween_property(panel, "modulate:a", 0.0, 0.3)
 	tween.tween_callback(panel.queue_free)
+	tween.finished.connect(func():
+		if is_instance_valid(layer) and layer.has_meta("toast_tween") and layer.get_meta("toast_tween") == tween:
+			layer.remove_meta("toast_tween")
+	)
