@@ -1710,6 +1710,7 @@ func _build_attachment_message(message: Dictionary, file_data: Dictionary, is_gr
 		elif transfer_status == "cancelled":
 			details.add_child(_label("TRANSFER CANCELLED", 9, MUTED, true))
 	else:
+		details.add_child(_label(type_text + (("  •  " + size_text) if not size_text.is_empty() else ""), 10, MUTED))
 		details.add_child(_label("FILE UNAVAILABLE", 10, Color("#A33A45"), true))
 		if transfer_status == "pending":
 			details.add_child(_label("TRANSFER REQUESTED", 9, Color("#B38A36"), true))
