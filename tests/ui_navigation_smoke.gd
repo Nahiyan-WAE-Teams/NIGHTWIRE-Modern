@@ -596,6 +596,25 @@ func _run() -> void:
 	if outgoing_messages.is_empty() or str(outgoing_messages.back().get("type", "")) != "attachment" or not _contains_text(app.get("root_layer"), "TRANSFER REQUESTED"):
 		_fail("Player file selection did not create a truthful pending attachment state")
 		return
+
+	app.call("_cancel_episode_file_transfer", "player_transfer_01")
+	await process_frame
+	var cancelled_events: Array = app.get("file_transfer_events")
+	if str(cancelled_events[0].get("status", "")) != "cancelled" or not _contains_text(app.get("root_layer"), "TRANSFER CANCELLED"):
+		_fail("Pending player transfer cancellation did not produce an explicit cancelled state")
+		return
+	app.set("active_attachment", {"filename": "viewer_test.bin", "category": "unknown", "asset": "res://missing_viewer_test.bin", "transfer_event": {"status": "delivered"}})
+	app.call("show_screen", "attachment_viewer")
+	await process_frame
+	if str(app.get("current_screen")) != "attachment_viewer":
+		_fail("Attachment viewer route did not open with a selected attachment")
+		return
+	app.call("_handle_back")
+	await process_frame
+	if str(app.get("current_screen")) != "chat" or not (app.get("active_attachment") as Dictionary).is_empty():
+		_fail("Android back must close the attachment viewer and clear its selection")
+		return
+	print("ATTACHMENT_CANCEL_AND_BACK_NAVIGATION_OK")
 	app.call("configure_file_sharing", {}, [
 		{"id": "file_report_01", "filename": "field_report.pdf", "category": "document", "size_bytes": 4096, "asset": "res://missing_field_report.pdf"}
 	], [
