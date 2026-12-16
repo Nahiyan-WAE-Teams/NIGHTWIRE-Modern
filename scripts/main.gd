@@ -1734,11 +1734,21 @@ func _open_episode_attachment(file_data: Dictionary) -> void:
 	if str(transfer.get("status", "")) not in ["delivered", "completed"]:
 		_toast("This file is not ready to open.")
 		return
-	var asset_path := str(file_data.get("asset", ""))
+	# Re-resolve against current episode permissions and conversation state at click time.
+	var validated := _resolve_episode_attachment({
+		"transfer_event_id": str(transfer.get("id", "")),
+		"file_id": str(file_data.get("id", "")),
+		"sender_id": str(transfer.get("sender_id", "")),
+		"recipient_id": str(transfer.get("recipient_id", ""))
+	})
+	if validated.is_empty():
+		_toast("This episode file is no longer available in this conversation.")
+		return
+	var asset_path := str(validated.get("asset", ""))
 	if asset_path.is_empty() or not ResourceLoader.exists(asset_path):
 		_toast("This episode file is unavailable.")
 		return
-	active_attachment = file_data.duplicate(true)
+	active_attachment = validated
 	attachment_return_screen = "chat"
 	show_screen("attachment_viewer")
 
