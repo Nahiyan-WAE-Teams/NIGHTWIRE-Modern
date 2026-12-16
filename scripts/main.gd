@@ -30,6 +30,7 @@ var notification_shown := false
 var typing_preview_active := false
 var transition_busy := false
 var spinner_tween: Tween
+var splash_timer: Timer
 var shop_more_expanded := false
 var map_zoom_level := 1.0
 var map_saved_places: Array[String] = []
@@ -156,8 +157,15 @@ func _ready() -> void:
 	get_window().content_scale_size = Vector2i(480, 1066)
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	_build_layers()
+	splash_timer = Timer.new()
+	splash_timer.name = "SplashTimer"
+	splash_timer.one_shot = true
+	add_child(splash_timer)
+	splash_timer.timeout.connect(_on_splash_timer_timeout)
 	show_screen("splash")
-	await get_tree().create_timer(2.0).timeout
+	splash_timer.start(2.0)
+
+func _on_splash_timer_timeout() -> void:
 	if current_screen == "splash":
 		show_screen("title")
 
