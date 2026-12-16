@@ -57,6 +57,8 @@ var message_input: LineEdit
 var chat_scroll: ScrollContainer
 var chat_messages: Array[Dictionary] = []
 var active_conversation: Dictionary = {}
+var submitted_choice_ids: Dictionary = {}
+var choice_submission_pending := false
 var customize_tab := "BIO"
 var selected_avatar := 0
 var selected_frame := 0
@@ -155,6 +157,7 @@ func configure_player_profile(profile_data: Dictionary) -> void:
 
 func configure_conversation(conversation_data: Dictionary) -> void:
 	_clear_all_episode_typing_events()
+	choice_submission_pending = false
 	active_conversation = conversation_data.duplicate(true)
 	chat_messages.clear()
 	for message_value in active_conversation.get("messages", []):
@@ -1938,14 +1941,36 @@ func _format_attachment_size(size_bytes: int) -> String:
 	return "%.1f MB" % (float(size_bytes) / 1048576.0)
 
 func _open_response_choices() -> void:
+	if choice_submission_pending:
+		return
 	var episode_choices: Array = active_conversation.get("choices", [])
 	if episode_choices.is_empty():
 		return
-	NightwireUIOverlays.show_episode_choice_sheet(choice_layer, episode_choices, func(choice: Dictionary):
+	var conversation_id := str(active_conversation.get("id", active_conversation.get("name", "conversation")))
+	var prompt_id := str(active_conversation.get("choice_prompt_id", "default"))
+	var available_choices: Array = []
+	for choice_value in episode_choices:
+		if not choice_value is Dictionary:
+			continue
+		var choice_data: Dictionary = choice_value
+		var choice_id := str(choice_data.get("id", ""))
+		if choice_id.is_empty() or not bool(choice_data.get("condition_met", true)):
+			continue
+		var submission_key := conversation_id + "::" + prompt_id + "::" + choice_id
+		if submitted_choice_ids.has(submission_key):
+			continue
+		available_choices.append(choice_data.duplicate(true))
+	if available_choices.is_empty():
+		_toast("No responses are currently available.")
+		return
+	NightwireUIOverlays.show_episode_choice_sheet(choice_layer, available_choices, func(choice: Dictionary):
+		if choice_submission_pending:
+			return false
 		var choice_id := str(choice.get("id", ""))
 		var choice_text := str(choice.get("text", ""))
 		var cost_type := str(choice.get("cost_type", "invalid"))
-		if choice_id.is_empty() or choice_text.is_empty():
+		var submission_key := conversation_id + "::" + prompt_id + "::" + choice_id
+		if choice_id.is_empty() or choice_text.is_empty() or not bool(choice.get("condition_met", true)) or submitted_choice_ids.has(submission_key):
 			_toast("This response is unavailable.")
 			return false
 		if cost_type == "premium":
@@ -1960,7 +1985,10 @@ func _open_response_choices() -> void:
 		if cost_type != "free":
 			_toast("This response is unavailable.")
 			return false
-		chat_messages.append({"text": choice_text, "incoming": false, "timestamp": _current_timestamp(), "choice_id": choice_id})
+		choice_submission_pending = true
+		submitted_choice_ids[submission_key] = true
+		chat_messages.append({"text": choice_text, "incoming": false, "timestamp": _current_timestamp(), "choice_id": choice_id, "choice_prompt_id": prompt_id})
+		choice_submission_pending = false
 		show_screen("chat")
 		return true
 	)
