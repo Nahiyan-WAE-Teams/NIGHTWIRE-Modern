@@ -519,7 +519,7 @@ func _run() -> void:
 	await process_frame
 	for category_index in range(attachment_categories.size()):
 		if not _contains_text(app.get("root_layer"), "sample_%s.bin" % attachment_categories[category_index]):
-			_fail("Attachment category metadata missing for %s" % attachment_ categories[category_index])
+			_fail("Attachment category metadata missing for %s" % attachment_categories[category_index])
 			return
 	if not _contains_text(app.get("root_layer"), "FILE UNAVAILABLE"):
 		_fail("Invalid attachment assets must show a safe unavailable state")
