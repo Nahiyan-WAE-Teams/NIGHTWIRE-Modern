@@ -74,6 +74,13 @@
       ]
     },
     {
+      "id": "rehydrated_tip",
+      "condition": true,
+      "effects": [
+        {"type": "set_variable", "variable_id": "rehydrated_tip", "value": true}
+      ]
+    },
+    {
       "id": "reset_daily",
       "repeatable": true,
       "condition": true,

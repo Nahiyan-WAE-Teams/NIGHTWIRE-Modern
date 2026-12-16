@@ -64,6 +64,7 @@ func activate_episode(episode_data: Dictionary) -> Dictionary:
 	_processed_commands.clear()
 	_start_new_session()
 	_configure_ui_from_episode()
+	_restore_scheduled_events()
 	episode_activated.emit(active_episode_id, str(active_episode.get("version", "")))
 	_dispatch_trigger("on_episode_start", {"episode_id": active_episode_id})
 	return {"status": "accepted", "episode_id": active_episode_id, "session_id": session_id}
@@ -79,6 +80,7 @@ func deactivate_episode() -> void:
 	if is_instance_valid(scheduler):
 		scheduler.cancel_all()
 	_persist_runtime_progress()
+	save_player()
 	if is_instance_valid(call_system) and call_system.is_call_active():
 		call_system.interrupt("episode_deactivated")
 	active_episode = {}
@@ -200,10 +202,49 @@ func dispatch_event(event_id: String, event_payload: Dictionary = {}) -> Diction
 func schedule_event(event_id: String, delay_seconds: float, payload: Dictionary = {}) -> bool:
 	if _find_event(event_id).is_empty() or not is_instance_valid(scheduler):
 		return false
-	return scheduler.schedule(event_id, delay_seconds, payload)
+	var scheduled_events: Dictionary = runtime_state.get("scheduled_events", {})
+	var safe_delay := maxf(0.01, delay_seconds)
+	scheduled_events[event_id] = {"due_at_unix": Time.get_unix_time_from_system() + safe_delay, "payload": payload.duplicate(true)}
+	runtime_state["scheduled_events"] = scheduled_events
+	if not scheduler.schedule(event_id, safe_delay, payload):
+		scheduled_events.erase(event_id)
+		runtime_state["scheduled_events"] = scheduled_events
+		return false
+	_persist_runtime_progress()
+	save_player()
+	return true
 
 func cancel_event(event_id: String) -> bool:
-	return is_instance_valid(scheduler) and scheduler.cancel(event_id)
+	var cancelled := is_instance_valid(scheduler) and scheduler.cancel(event_id)
+	var scheduled_events: Dictionary = runtime_state.get("scheduled_events", {})
+	if scheduled_events.has(event_id):
+		scheduled_events.erase(event_id)
+		runtime_state["scheduled_events"] = scheduled_events
+		_persist_runtime_progress()
+		save_player()
+		return true
+	return cancelled
+
+func _restore_scheduled_events() -> void:
+	if not is_instance_valid(scheduler):
+		return
+	var scheduled_events: Dictionary = runtime_state.get("scheduled_events", {})
+	var changed := false
+	for event_id_value in scheduled_events.keys():
+		var event_id := str(event_id_value)
+		var scheduled_data: Dictionary = scheduled_events.get(event_id, {})
+		if _find_event(event_id).is_empty():
+			scheduled_events.erase(event_id)
+			changed = true
+			continue
+		var remaining := maxf(0.0, float(scheduled_data.get("due_at_unix", Time.get_unix_time_from_system())) - Time.get_unix_time_from_system())
+		if not scheduler.schedule(event_id, remaining, scheduled_data.get("payload", {})):
+			scheduled_events.erase(event_id)
+			changed = true
+	if changed:
+		runtime_state["scheduled_events"] = scheduled_events
+		_persist_runtime_progress()
+		save_player()
 
 func get_feature_state(feature_id: String) -> String:
 	return str(runtime_state.get("features", {}).get(feature_id, "excluded"))
@@ -325,14 +366,27 @@ func _command_save_place(payload: Dictionary) -> Dictionary:
 	var place_id := str(payload.get("place_id", ""))
 	if not _has_map_place(place_id):
 		return _reject("place_not_found", "Map place is not part of this episode.")
-	return player_state.set_saved_place(place_id, bool(payload.get("saved", true)))
+	var map_state: Dictionary = runtime_state.get("map_state", {})
+	var saved_places: Array = map_state.get("saved_places", [])
+	if bool(payload.get("saved", true)) and not saved_places.has(place_id):
+		saved_places.append(place_id)
+	elif not bool(payload.get("saved", true)):
+		saved_places.erase(place_id)
+	map_state["saved_places"] = saved_places
+	runtime_state["map_state"] = map_state
+	return player_state.set_episode_progress(active_episode_id, runtime_state)
 
 func _command_rate_place(payload: Dictionary) -> Dictionary:
 	var place_id := str(payload.get("place_id", ""))
 	var rating := int(payload.get("rating", 0))
 	if not _has_map_place(place_id) or rating < 1 or rating > 5:
 		return _reject("invalid_place_rating", "Place and rating (1 to 5) are required.")
-	return player_state.set_place_rating(place_id, rating)
+	var map_state: Dictionary = runtime_state.get("map_state", {})
+	var ratings: Dictionary = map_state.get("ratings", {})
+	ratings[place_id] = rating
+	map_state["ratings"] = ratings
+	runtime_state["map_state"] = map_state
+	return player_state.set_episode_progress(active_episode_id, runtime_state)
 
 func _command_request_file_transfer(command: Dictionary, payload: Dictionary) -> Dictionary:
 	var conversation_id := str(payload.get("conversation_id", active_conversation_id))
@@ -548,6 +602,8 @@ func _configure_ui_from_episode() -> void:
 		if not feature_content.has("reward_reset") and active_episode.has("reward_reset"):
 			feature_content["reward_reset"] = active_episode.get("reward_reset", {}).duplicate(true)
 		ui_root.call("configure_ui_feature_content", feature_content)
+	if ui_root.has_method("configure_episode_map_state"):
+		ui_root.call("configure_episode_map_state", runtime_state.get("map_state", {}))
 
 func _persist_runtime_progress() -> void:
 	if active_episode_id.is_empty() or runtime_state.is_empty():
@@ -615,6 +671,11 @@ func _feature_is_available(feature_id: String) -> bool:
 	return str(runtime_state.get("features", {}).get(feature_id, "excluded")) == "unlocked"
 
 func _on_scheduled_event_due(event_id: String, payload: Dictionary) -> void:
+	var scheduled_events: Dictionary = runtime_state.get("scheduled_events", {})
+	scheduled_events.erase(event_id)
+	runtime_state["scheduled_events"] = scheduled_events
+	_persist_runtime_progress()
+	save_player()
 	dispatch_event(event_id, payload)
 
 func _on_call_state_changed(state: String, call_data: Dictionary) -> void:

@@ -273,6 +273,12 @@ func is_ui_feature_visible(feature_id: String, show_locked_tile: bool = false) -
 	return feature_state.is_feature_visible(feature_id, show_locked_tile)
 
 ## Episode data can replace every character field and media item without changing the renderer.
+func configure_episode_map_state(map_state: Dictionary) -> void:
+	map_saved_places.clear()
+	for place_id in map_state.get("saved_places", []):
+		map_saved_places.append(str(place_id))
+	map_user_ratings = map_state.get("ratings", {}).duplicate(true)
+
 func configure_player_profile(profile_data: Dictionary) -> void:
 	player_profile_data = profile_data.duplicate(true)
 	# Durable player state always wins over episode defaults.

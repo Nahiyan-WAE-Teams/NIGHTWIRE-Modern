@@ -294,7 +294,7 @@ func clear_episode_reward_claims(episode_id: String, reward_ids: Array = []) -> 
 	return set_episode_progress(episode_id, progress)
 
 func _default_episode_progress() -> Dictionary:
-	return {"flags": {}, "variables": {}, "progress": {}, "completed_choices": [], "completed_events": [], "conversation_overrides": {}, "story_state": {}, "map_state": {}}
+	return {"flags": {}, "variables": {}, "progress": {}, "completed_choices": [], "completed_events": [], "conversation_overrides": {}, "story_state": {}, "map_state": {"saved_places": [], "ratings": {}}, "scheduled_events": {}}
 
 func _merge_episode_progress_defaults(value: Dictionary) -> Dictionary:
 	var result := _default_episode_progress()

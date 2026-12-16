@@ -180,7 +180,11 @@ func _run() -> void:
 	var map_save := runtime.submit_command({"command_id": "map-save-001", "command_type": "map.place.save", "payload": {"place_id": "old_station", "saved": true}})
 	var map_rate := runtime.submit_command({"command_id": "map-rate-001", "command_type": "map.place.rate", "payload": {"place_id": "old_station", "rating": 5}})
 	if str(map_save.get("status", "")) != "accepted" or str(map_rate.get("status", "")) != "accepted":
-		_fail("Map save/rating commands did not update player state")
+		_fail("Map save/rating commands did not update episode state")
+		return
+	var saved_map_state: Dictionary = runtime.runtime_state.get("map_state", {})
+	if not (saved_map_state.get("saved_places", []) as Array).has("old_station") or int(saved_map_state.get("ratings", {}).get("old_station", 0)) != 5:
+		_fail("Map state was not stored under the active episode")
 		return
 	var call_result := runtime.submit_command({"command_id": "call-001", "command_type": "call.request", "payload": {"contact_id": "mara_call"}})
 	if str(call_result.get("status", "")) != "pending" or call_events.size() != 1 or str(runtime.call_system.active_call.get("state", "")) != "outgoing_ringing":
@@ -242,14 +246,23 @@ func _run() -> void:
 	if not bool(persisted_episode_state.get("flags", {}).get("met_mara", false)) or not bool(persisted_episode_state.get("variables", {}).get("tip_received", false)) or not (persisted_episode_state.get("completed_events", []) as Array).has("player_greeted"):
 		_fail("Episode-specific flags, variables and event completion were not persisted")
 		return
+	if not runtime.schedule_event("rehydrated_tip", 0.15):
+		_fail("Runtime did not persist a delayed event for restoration")
+		return
+	var saved_before_restart: Dictionary = runtime.player_state.snapshot()
+	runtime.deactivate_episode()
 	var second_runtime := NightwireEpisodeRuntime.new()
 	root.add_child(second_runtime)
-	second_runtime.player_state.reset(runtime.player_state.snapshot())
+	second_runtime.player_state.reset(saved_before_restart)
 	if str(second_runtime.activate_episode(episode).get("status", "")) != "accepted":
 		_fail("A second runtime could not restore the same episode progress")
 		return
 	if not second_runtime.player_state.has_episode_event("episode_smoke", "player_greeted") or not bool(second_runtime.runtime_state.get("flags", {}).get("met_mara", false)):
 		_fail("Episode progress did not survive runtime recreation")
+		return
+	await create_timer(0.22).timeout
+	if not bool(second_runtime.runtime_state.get("variables", {}).get("rehydrated_tip", false)):
+		_fail("Scheduled episode event did not resume after runtime recreation")
 		return
 	var other_episode := episode.duplicate(true)
 	other_episode["id"] = "episode_other"
@@ -257,6 +270,7 @@ func _run() -> void:
 	if str(second_runtime.activate_episode(other_episode).get("status", "")) != "accepted" or bool(second_runtime.runtime_state.get("flags", {}).get("met_mara", false)):
 		_fail("Progress from one episode leaked into another episode")
 		return
+	runtime.player_state.reset(second_runtime.player_state.snapshot())
 	second_runtime.free()
 
 	var save_service := NightwireSaveService.new()
