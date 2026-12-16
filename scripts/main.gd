@@ -1015,8 +1015,9 @@ func _build_profile(body: VBoxContainer) -> void:
 			show_screen("customize")
 		_card_row(body, field_text, "›", edit_field_action, false)
 
-	if is_ui_feature_visible("achievements"):
-		_card_row(body, "AWARDS", str(player_profile_data.get("awards", "★  LEVEL 1")), func(): show_screen("achievements"), false)
+	var awards_text := str(player_profile_data.get("awards", ""))
+	if is_ui_feature_visible("achievements") and not awards_text.is_empty():
+		_card_row(body, "AWARDS", awards_text, func(): show_screen("achievements"), false)
 	if is_ui_feature_visible("media_folders"):
 		var media_heading := HBoxContainer.new()
 		media_heading.add_child(_label("MEDIA", 13, Color("#171923"), true))
@@ -1261,25 +1262,30 @@ func _build_apps(body: VBoxContainer) -> void:
 	var desc := _label("Only tools included in this episode are shown here.", 12, MUTED)
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_child(desc)
-	var recommended := _section("RECOMMENDED ACTIONS", MUTED)
-	recommended.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	body.add_child(recommended)
-
-	var progress_card := _panel(Color("#171D2C"), 13)
-	var progress_margin := _padded_box(progress_card, 10, 10, 10, 10)
-	var progress_row := HBoxContainer.new()
-	progress_row.add_theme_constant_override("separation", 5)
-	progress_margin.add_child(progress_row)
-	for i in range(8):
-		var slot_color := GOLD if i < 3 else Color("#30394B")
-		var slot := _panel(slot_color, 6)
-		slot.custom_minimum_size = Vector2(0, 34)
-		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		progress_row.add_child(slot)
-	var fill_button := _button("🎁  FILL THE BAR", Color("#E58B32"), func(): _show_progress_dialog())
-	fill_button.custom_minimum_size.y = 44
-	progress_margin.add_child(fill_button)
-	body.add_child(progress_card)
+	var progress_data_value = ui_feature_content.get("apps_progress", {})
+	var progress_data: Dictionary = progress_data_value if progress_data_value is Dictionary else {}
+	if not progress_data.is_empty():
+		var recommended := _section(str(progress_data.get("section_title", "RECOMMENDED ACTIONS")), MUTED)
+		recommended.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		body.add_child(recommended)
+		var progress_card := _panel(Color("#171D2C"), 13)
+		var progress_margin := _padded_box(progress_card, 10, 10, 10, 10)
+		var progress_row := HBoxContainer.new()
+		progress_row.add_theme_constant_override("separation", 5)
+		progress_margin.add_child(progress_row)
+		var segment_count := clampi(int(progress_data.get("segments", 8)), 1, 16)
+		var filled_segments := clampi(int(progress_data.get("filled_segments", 0)), 0, segment_count)
+		for segment_index in range(segment_count):
+			var slot_color := GOLD if segment_index < filled_segments else Color("#30394B")
+			var slot := _panel(slot_color, 6)
+			slot.custom_minimum_size = Vector2(0, 34)
+			slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			progress_row.add_child(slot)
+		var fill_label := str(progress_data.get("button_label", "VIEW PROGRESS"))
+		var fill_button := _button("🎁  " + fill_label, Color("#E58B32"), func(): _show_progress_dialog(progress_data))
+		fill_button.custom_minimum_size.y = 44
+		progress_margin.add_child(fill_button)
+		body.add_child(progress_card)
 
 func _build_settings(body: VBoxContainer) -> void:
 	body.add_child(_section("GAME PROGRESS", Color("#B8A0E8")))
@@ -2322,8 +2328,9 @@ func _build_dedicated_feature_screen(page: VBoxContainer, screen_id: String) -> 
 	var title_label := _label(title_text, 17, WHITE, true)
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header_row.add_child(title_label)
-	if screen_id in ["puzzle", "achievements"]:
-		header_row.add_child(_label("♥  7     #1", 13, WHITE, true))
+	var progression_summary := str(ui_feature_content.get("progression_summary", ""))
+	if screen_id in ["puzzle", "achievements"] and not progression_summary.is_empty():
+		header_row.add_child(_label(progression_summary, 13, WHITE, true))
 	header_row.add_child(_currency_pill("●", str(coins), GOLD))
 	header_row.add_child(_currency_pill("◆", str(gems), Color("#B58BFF")))
 	page.add_child(header)
@@ -2342,7 +2349,9 @@ func _build_dedicated_feature_screen(page: VBoxContainer, screen_id: String) -> 
 	margin.add_child(body)
 	match screen_id:
 		"puzzle":
-			body.add_child(_label("A reward waits beyond the frost.", 13, MUTED))
+			var puzzle_subtitle := str(ui_feature_content.get("puzzle_subtitle", ""))
+			if not puzzle_subtitle.is_empty():
+				body.add_child(_label(puzzle_subtitle, 13, MUTED))
 			var rewards: Array = ui_feature_content.get("daily_rewards", [])
 			if rewards.is_empty():
 				body.add_child(_label("No daily rewards are configured for this episode.", 12, MUTED))
@@ -2352,7 +2361,7 @@ func _build_dedicated_feature_screen(page: VBoxContainer, screen_id: String) -> 
 				var reward_card := _panel(Color("#AEBBCB") if locked else Color("#DCE7F0"), 16)
 				var reward_box := _padded_box(reward_card, 16, 18, 16, 18)
 				reward_box.add_child(_label(("🔒  " if locked else "✦  ") + str(reward.get("title", "DAILY REWARD")), 15, Color("#273449"), true))
-				reward_box.add_child(_label(str(reward.get("description", "+5 XP")), 13, Color("#3D5068"), true))
+				reward_box.add_child(_label(str(reward.get("description", "Reward details are supplied by this episode.")), 13, Color("#3D5068"), true))
 				var progress := ProgressBar.new()
 				progress.custom_minimum_size.y = 12
 				progress.value = clampf(float(reward.get("progress", 0.0)), 0.0, 100.0)
@@ -2870,8 +2879,10 @@ func _show_save_load_dialog() -> void:
 func _show_reward_chest_dialog() -> void:
 	_show_info_dialog("REWARD CHEST", "Your reward chest will appear here when an episode or event grants one. No reward is claimed in this UI preview.")
 
-func _show_progress_dialog() -> void:
-	_show_info_dialog("RECOMMENDED ACTIONS", "Complete available in-game actions to fill the eight reward slots. Progress and rewards will be supplied by the episode system later.")
+func _show_progress_dialog(progress_data: Dictionary = {}) -> void:
+	var dialog_title := str(progress_data.get("dialog_title", "PROGRESS PREVIEW"))
+	var description := str(progress_data.get("description", "Progress details are not configured for this episode."))
+	_show_info_dialog(dialog_title, description)
 
 func _show_reward_reset_confirmation(reset_value: Variant) -> void:
 	var reset_data: Dictionary = reset_value if reset_value is Dictionary else {}
