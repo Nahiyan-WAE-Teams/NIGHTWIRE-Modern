@@ -523,7 +523,14 @@ func _configure_ui_from_episode() -> void:
 			transfer_events.append(transfer_event)
 		ui_root.call("configure_file_sharing", active_episode.get("file_sharing", {}), active_episode.get("file_catalogue", []), transfer_events)
 	if ui_root.has_method("configure_ui_feature_content"):
-		ui_root.call("configure_ui_feature_content", active_episode.get("ui_feature_content", {}))
+		var feature_content: Dictionary = active_episode.get("ui_feature_content", {}).duplicate(true)
+		if not feature_content.has("daily_rewards") and active_episode.has("rewards"):
+			feature_content["daily_rewards"] = active_episode.get("rewards", []).duplicate(true)
+		if not feature_content.has("achievements") and active_episode.has("achievements"):
+			feature_content["achievements"] = active_episode.get("achievements", []).duplicate(true)
+		if not feature_content.has("reward_reset") and active_episode.has("reward_reset"):
+			feature_content["reward_reset"] = active_episode.get("reward_reset", {}).duplicate(true)
+		ui_root.call("configure_ui_feature_content", feature_content)
 
 func _persist_runtime_progress() -> void:
 	if active_episode_id.is_empty() or runtime_state.is_empty():

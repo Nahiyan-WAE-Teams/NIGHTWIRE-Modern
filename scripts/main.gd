@@ -2672,8 +2672,17 @@ func _build_dedicated_feature_screen(page: VBoxContainer, screen_id: String) -> 
 				progress.custom_minimum_size.y = 12
 				progress.value = clampf(float(reward.get("progress", 0.0)), 0.0, 100.0)
 				reward_box.add_child(progress)
+				var reward_id := str(reward.get("id", ""))
 				var claim := _button("LOCKED" if locked else "CLAIM REWARD", GOLD if not locked else Color("#778397"), func():
-					_show_info_dialog("REWARD PREVIEW", "This reward is eligible, but progression and currency transactions are not connected yet. No reward has been claimed.")
+					if is_instance_valid(episode_runtime) and not episode_runtime.active_episode_id.is_empty():
+						var claim_result := request_engine_command("reward.claim", {"reward_id": reward_id})
+						if str(claim_result.get("status", "")) == "accepted":
+							_toast("Reward claimed.")
+							show_screen("puzzle")
+						else:
+							_toast(str(claim_result.get("message", "Reward could not be claimed.")))
+					else:
+						_show_info_dialog("REWARD PREVIEW", "No episode is active, so no reward has been claimed.")
 				)
 				claim.disabled = locked or not bool(reward.get("claimable", false))
 				reward_box.add_child(claim)
@@ -3229,7 +3238,7 @@ func _show_progress_dialog(progress_data: Dictionary = {}) -> void:
 
 func _show_reward_reset_confirmation(reset_value: Variant) -> void:
 	var reset_data: Dictionary = reset_value if reset_value is Dictionary else {}
-	var eligible := bool(reset_data.get("eligible", false))
+	var eligible := bool(reset_data.get("eligible", false)) or (is_instance_valid(episode_runtime) and not episode_runtime.active_episode_id.is_empty())
 	var dialog := ConfirmationDialog.new()
 	dialog.title = "RESET DAILY REWARDS"
 	dialog.dialog_text = str(reset_data.get("description", "Reset eligibility is determined by the active episode."))
@@ -3241,7 +3250,15 @@ func _show_reward_reset_confirmation(reset_value: Variant) -> void:
 	add_child(dialog)
 	dialog.confirmed.connect(func():
 		dialog.queue_free()
-		_toast("Reset is awaiting the progression engine. No reward state was changed.")
+		if is_instance_valid(episode_runtime) and not episode_runtime.active_episode_id.is_empty():
+			var reset_result := request_engine_command("reward.reset.request", {})
+			if str(reset_result.get("status", "")) == "accepted":
+				_toast("Daily rewards reset.")
+				show_screen("puzzle")
+			else:
+				_toast(str(reset_result.get("message", "Daily rewards could not be reset.")))
+		else:
+			_toast("No episode is active, so reward state was not changed.")
 	)
 	dialog.canceled.connect(func(): dialog.queue_free())
 	dialog.popup_centered(Vector2i(350, 210))
