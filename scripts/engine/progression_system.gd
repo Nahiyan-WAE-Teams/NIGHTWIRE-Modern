@@ -13,10 +13,11 @@ func claim_reward(episode: Dictionary, player_state: NightwirePlayerState, rewar
 		return _reject("reward_not_found", "Reward is not part of this episode.")
 	if not bool(reward.get("claimable", false)) or not evaluator.evaluate(reward.get("condition", true), context):
 		return _reject("reward_unavailable", "Reward is not currently claimable.")
-	var payload: Variant = reward.get("payload", {})
-	var validation := _validate_payload(payload)
+	var payload_value: Variant = reward.get("payload", {})
+	var validation := _validate_payload(payload_value)
 	if str(validation.get("status", "")) != "accepted":
 		return validation
+	var payload: Dictionary = payload_value
 	_apply_payload(episode_id, player_state, payload)
 	player_state.record_episode_event(episode_id, "reward:" + reward_id)
 	return {"status": "accepted", "data": {"reward_id": reward_id, "payload": payload.duplicate(true)}}
@@ -32,10 +33,11 @@ func claim_achievement(episode: Dictionary, player_state: NightwirePlayerState, 
 		return _reject("achievement_not_found", "Achievement is not part of this episode.")
 	if not bool(achievement.get("completed", false)) or not evaluator.evaluate(achievement.get("condition", true), context):
 		return _reject("achievement_incomplete", "Achievement is not complete.")
-	var payload: Variant = achievement.get("payload", {})
-	var validation := _validate_payload(payload)
+	var payload_value: Variant = achievement.get("payload", {})
+	var validation := _validate_payload(payload_value)
 	if str(validation.get("status", "")) != "accepted":
 		return _reject("invalid_achievement_payload", str(validation.get("message", "Achievement reward payload is invalid.")))
+	var payload: Dictionary = payload_value
 	_apply_payload(episode_id, player_state, payload)
 	player_state.record_episode_event(episode_id, "achievement:" + achievement_id)
 	return {"status": "accepted", "data": {"achievement_id": achievement_id, "payload": payload.duplicate(true)}}
