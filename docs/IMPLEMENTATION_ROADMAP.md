@@ -26,6 +26,7 @@ Complete the visual and interaction specification for every required screen:
 12. Universal file attachment cards and episode-conditional transfer controls across direct, secret and group chats.
 13. Episode-controlled typing indicators with separate capability and active-event state, including delayed, interrupted and participant-specific group behavior.
 14. Fully episode-authored call behavior in both directions, including per-character permissions, story triggers, availability windows, response outcomes, interruptions and character-to-character calls.
+15. Episode-authored free and premium message choices, including diamond prices, eligibility, insufficient-balance handling, atomic deduction and branch outcomes.
 
 For each screen, define:
 - Layout, dimensions, typography, colors, spacing and responsive behavior.
