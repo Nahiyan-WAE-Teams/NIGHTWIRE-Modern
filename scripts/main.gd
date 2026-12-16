@@ -452,7 +452,9 @@ func _handle_back() -> void:
 	match current_screen:
 		"chat": show_screen("home")
 		"call": show_screen("apps")
-		"incoming_call", "active_call": show_screen("chat")
+		"incoming_call": show_screen("chat")
+		"active_call": _finish_episode_call()
+		"outgoing_call", "scripted_call", "voicemail": _hang_up_outgoing_call()
 		"shop": show_screen("home")
 		"customize": show_screen("profile")
 		"profile", "apps", "settings": show_screen("home")
@@ -1642,6 +1644,10 @@ func _build_attachment_message(message: Dictionary, file_data: Dictionary, is_gr
 		if not sender_name.is_empty():
 			card_box.add_child(_label(sender_name, 10, Color("#BFC7D8"), true))
 	var category := str(file_data.get("category", "unknown")).to_lower()
+	if category == "docs":
+		category = "document"
+	elif category == "archives":
+		category = "archive"
 	var icon_text := "FILE"
 	match category:
 		"image": icon_text = "▧"
@@ -1652,9 +1658,12 @@ func _build_attachment_message(message: Dictionary, file_data: Dictionary, is_gr
 	var content_row := HBoxContainer.new()
 	content_row.add_theme_constant_override("separation", 10)
 	var asset_path := str(file_data.get("asset", ""))
-	var asset_valid := not asset_path.is_empty() and ResourceLoader.exists(asset_path)
+	var asset_valid := _is_attachment_asset_available(file_data)
+	var preview_path := str(file_data.get("preview_asset", file_data.get("thumbnail_asset", "")))
 	if category == "image" and asset_valid:
-		var preview_texture := load(asset_path) as Texture2D
+		preview_path = asset_path
+	if category in ["image", "video"] and not preview_path.is_empty() and ResourceLoader.exists(preview_path):
+		var preview_texture := load(preview_path) as Texture2D
 		if preview_texture != null:
 			var preview := TextureRect.new()
 			preview.texture = preview_texture
@@ -1677,6 +1686,9 @@ func _build_attachment_message(message: Dictionary, file_data: Dictionary, is_gr
 	var size_bytes := int(file_data.get("size_bytes", 0))
 	var size_text := _format_attachment_size(size_bytes)
 	var type_text := category.to_upper()
+	if category == "audio" and int(file_data.get("duration_seconds", 0)) > 0:
+		var duration := int(file_data.get("duration_seconds", 0))
+		type_text += "  •  %02d:%02d" % [int(duration / 60), duration % 60]
 	var transfer_status := str(transfer.get("status", "delivered"))
 	if asset_valid:
 		details.add_child(_label(type_text + (("  •  " + size_text) if not size_text.is_empty() else ""), 10, MUTED))
@@ -1744,8 +1756,7 @@ func _open_episode_attachment(file_data: Dictionary) -> void:
 	if validated.is_empty():
 		_toast("This episode file is no longer available in this conversation.")
 		return
-	var asset_path := str(validated.get("asset", ""))
-	if asset_path.is_empty() or not ResourceLoader.exists(asset_path):
+	if not _is_attachment_asset_available(validated):
 		_toast("This episode file is unavailable.")
 		return
 	active_attachment = validated
@@ -1785,8 +1796,20 @@ func _build_attachment_viewer(page: VBoxContainer) -> void:
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var asset_path := str(active_attachment.get("asset", ""))
 	var category := str(active_attachment.get("category", "unknown")).to_lower()
+	if category == "docs":
+		category = "document"
+	elif category == "archives":
+		category = "archive"
 	var asset_resource: Resource = load(asset_path) if not asset_path.is_empty() and ResourceLoader.exists(asset_path) else null
-	if asset_resource == null:
+	if category in ["document", "archive", "unknown"] and _is_attachment_asset_available(active_attachment):
+		var info := VBoxContainer.new()
+		info.add_theme_constant_override("separation", 10)
+		var glyph := "▤" if category == "document" else ("▣" if category == "archive" else "FILE")
+		info.add_child(_label(glyph, 58, PURPLE, true))
+		info.add_child(_label(category.to_upper() + " ATTACHMENT", 13, WHITE, true))
+		info.add_child(_label("This file is available to the episode, but NIGHTWIRE will not execute or install it.", 11, MUTED))
+		center.add_child(info)
+	elif asset_resource == null:
 		center.add_child(_label("FILE UNAVAILABLE", 14, MUTED, true))
 	elif category == "image" and asset_resource is Texture2D:
 		var preview := TextureRect.new()
@@ -1822,13 +1845,7 @@ func _build_attachment_viewer(page: VBoxContainer) -> void:
 		center.add_child(attachment_video_player)
 		attachment_video_player.play()
 	else:
-		var info := VBoxContainer.new()
-		info.add_theme_constant_override("separation", 10)
-		var glyph := "▤" if category == "document" else ("▣" if category == "archive" else "FILE")
-		info.add_child(_label(glyph, 58, PURPLE, true))
-		info.add_child(_label(category.to_upper() + " ATTACHMENT", 13, WHITE, true))
-		info.add_child(_label("This file is available to the episode, but NIGHTWIRE will not execute or install it.", 11, MUTED))
-		center.add_child(info)
+		center.add_child(_label("This attachment type cannot be previewed.", 11, MUTED))
 	body.add_child(center)
 	var metadata := _panel(Color("#1A2133"), 12)
 	var metadata_box := _padded_box(metadata, 14, 12, 14, 12)
@@ -1837,6 +1854,15 @@ func _build_attachment_viewer(page: VBoxContainer) -> void:
 	metadata_box.add_child(_label(category.to_upper() + (("  •  " + size_text) if not size_text.is_empty() else ""), 10, MUTED))
 	body.add_child(metadata)
 	page.add_child(body)
+
+func _is_attachment_asset_available(file_data: Dictionary) -> bool:
+	var asset_path := str(file_data.get("asset", ""))
+	if asset_path.is_empty():
+		return false
+	var category := str(file_data.get("category", "unknown")).to_lower()
+	if category in ["document", "docs", "archive", "archives", "unknown"]:
+		return ResourceLoader.exists(asset_path) or FileAccess.file_exists(asset_path)
+	return ResourceLoader.exists(asset_path)
 
 func _format_attachment_size(size_bytes: int) -> String:
 	if size_bytes <= 0:
