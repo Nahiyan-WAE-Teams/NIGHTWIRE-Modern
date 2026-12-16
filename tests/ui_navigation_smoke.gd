@@ -137,7 +137,7 @@ func _run() -> void:
 		"daily_rewards": [{"id": "daily_01", "title": "First Signal", "description": "+5 XP", "progress": 50, "claimable": true}],
 		"reward_reset": {"eligible": false, "description": "Next reset in 12 hours."},
 		"achievements": [{"id": "first_clue", "title": "First Clue", "description": "Find the first lead.", "completed": true}, {"id": "night_owl", "title": "Night Owl", "description": "Stay up late.", "completed": false, "progress": 35}],
-		"gallery_items": [{"title": "Station Photo", "type": "image", "asset": "res://missing_gallery_photo.png"}],
+		"gallery_items": [{"title": "Station Photo", "type": "image", "asset": "res://missing_gallery_photo.png"}, {"title": "Clue Screenshot", "type": "image", "asset": "res://assets/placeholders/avatar_placeholder.svg"}],
 		"shop_offers": [
 			{"gems": 10, "coins": "100 coins", "extra": "", "price": "$0.99"},
 			{"gems": 20, "coins": "200 coins", "extra": "BONUS", "price": "$1.99"},
@@ -185,6 +185,22 @@ func _run() -> void:
 		if str(app.get("current_screen")) != "gallery":
 			_fail("Unavailable gallery media must not open a broken viewer")
 			return
+
+	var valid_gallery_tile := _find_button(app.get("root_layer"), "Clue Screenshot")
+	if not is_instance_valid(valid_gallery_tile):
+		_fail("Valid episode gallery media tile is missing")
+		return
+	valid_gallery_tile.pressed.emit()
+	await process_frame
+	if str(app.get("current_screen")) != "attachment_viewer":
+		_fail("Valid gallery media did not open the shared media viewer")
+		return
+	var gallery_viewer_back := _find_button(app.get("root_layer"), "‹")
+	gallery_viewer_back.pressed.emit()
+	await process_frame
+	if str(app.get("current_screen")) != "gallery":
+		_fail("Gallery media viewer did not return to the gallery")
+		return
 	app.call("show_screen", "shop")
 	await process_frame
 	if not _contains_text(app.get("root_layer"), "Investigator Pack") or not _contains_text(app.get("root_layer"), "10 GEMS"):
@@ -323,7 +339,7 @@ func _run() -> void:
 	app.call("configure_character_media_folder", {
 		"title": "Test Character • Media",
 		"items": [
-			{"title": "PHOTO 01", "type": "image", "favorite": true},
+			{"title": "PHOTO 01", "type": "image", "favorite": true, "asset": "res://assets/placeholders/avatar_placeholder.svg"},
 			{"title": "VIDEO 01", "type": "video"}
 		]
 	})
@@ -404,6 +420,24 @@ func _run() -> void:
 	for feature_id in hidden_features:
 		app.get("feature_state").call("set_feature_state", feature_id, "unlocked")
 	print("EXCLUDED_FEATURE_ENTRY_POINTS_OK")
+
+	app.call("show_screen", "media_folder")
+	await process_frame
+	var media_tile := _find_button(app.get("root_layer"), "PHOTO 01")
+	if not is_instance_valid(media_tile):
+		_fail("Character media folder item is missing")
+		return
+	media_tile.pressed.emit()
+	await process_frame
+	if str(app.get("current_screen")) != "attachment_viewer":
+		_fail("Character media item did not open the shared media viewer")
+		return
+	var media_viewer_back := _find_button(app.get("root_layer"), "‹")
+	media_viewer_back.pressed.emit()
+	await process_frame
+	if str(app.get("current_screen")) != "media_folder":
+		_fail("Character media viewer did not return to its media folder")
+		return
 
 	for tab in ["AVATAR", "FRAME", "BACKGROUND", "BIO"]:
 		app.set("customize_tab", tab)
