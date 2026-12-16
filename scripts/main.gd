@@ -1268,9 +1268,18 @@ func _build_apps(body: VBoxContainer) -> void:
 	body.add_child(progress_card)
 
 func _build_settings(body: VBoxContainer) -> void:
-	for entry in ["SAVE / LOAD GAME PROGRESS", "RESET EPISODE", "RESTART STORY", "DELETE ACCOUNT", "Language: English", "Subtitles: Off", "Open help center", "Subscribe to our newsletter", "Privacy Policy", "Data analysis and opt-out", "Personalized offerings"]:
+	body.add_child(_section("GAME PROGRESS", Color("#B8A0E8")))
+	for entry in ["SAVE / LOAD GAME PROGRESS", "RESET EPISODE", "RESTART STORY", "DELETE ACCOUNT"]:
 		var value: String = str(entry)
-		_card_row(body, value, "›", func(): _toast(value + " selected."), true)
+		_card_row(body, value, "›", func(): _handle_drawer_action(value), true)
+	body.add_child(_section("PREFERENCES", Color("#B8A0E8")))
+	for entry in ["Language: English", "Subtitles: Off"]:
+		var value: String = str(entry)
+		_card_row(body, value, "›", func(): _handle_drawer_action(value), true)
+	body.add_child(_section("SUPPORT & PRIVACY", Color("#B8A0E8")))
+	for entry in ["OPEN HELP CENTER", "Subscribe to our newsletter", "Privacy Policy", "Data analysis and opt-out", "Personalized offerings"]:
+		var value: String = str(entry)
+		_card_row(body, value, "›", func(): _handle_drawer_action(value), true)
 
 func _build_chat_screen(page: VBoxContainer) -> void:
 	var header := PanelContainer.new()
@@ -2159,13 +2168,16 @@ func _build_dedicated_feature_screen(page: VBoxContainer, screen_id: String) -> 
 				progress.value = clampf(float(reward.get("progress", 0.0)), 0.0, 100.0)
 				reward_box.add_child(progress)
 				var claim := _button("LOCKED" if locked else "CLAIM REWARD", GOLD if not locked else Color("#778397"), func():
-					_toast("Reward claiming will be connected to episode progression after UI validation.")
+					_show_info_dialog("REWARD PREVIEW", "This reward is eligible, but progression and currency transactions are not connected yet. No reward has been claimed.")
 				)
 				claim.disabled = locked or not bool(reward.get("claimable", false))
 				reward_box.add_child(claim)
 				body.add_child(reward_card)
 			body.add_child(_label("DAILY REWARDS", 18, WHITE, true))
 			body.add_child(_label("Reset timing and claim eligibility are supplied by episode state.", 12, MUTED))
+			body.add_child(_button("RESET OPTIONS", NAVY, func():
+				_show_reward_reset_confirmation(ui_feature_content.get("reward_reset", {}))
+			))
 		"webfox":
 			var search_strip := _panel(Color("#493078"), 12)
 			var search_box := _padded_box(search_strip, 12, 10, 12, 10)
@@ -2665,6 +2677,25 @@ func _show_reward_chest_dialog() -> void:
 
 func _show_progress_dialog() -> void:
 	_show_info_dialog("RECOMMENDED ACTIONS", "Complete available in-game actions to fill the eight reward slots. Progress and rewards will be supplied by the episode system later.")
+
+func _show_reward_reset_confirmation(reset_value: Variant) -> void:
+	var reset_data: Dictionary = reset_value if reset_value is Dictionary else {}
+	var eligible := bool(reset_data.get("eligible", false))
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "RESET DAILY REWARDS"
+	dialog.dialog_text = str(reset_data.get("description", "Reset eligibility is determined by the active episode."))
+	if not eligible:
+		dialog.dialog_text += "\n\nReset is not currently available."
+	dialog.ok_button_text = "RESET"
+	dialog.cancel_button_text = "CANCEL"
+	dialog.get_ok_button().disabled = not eligible
+	add_child(dialog)
+	dialog.confirmed.connect(func():
+		dialog.queue_free()
+		_toast("Reset is awaiting the progression engine. No reward state was changed.")
+	)
+	dialog.canceled.connect(func(): dialog.queue_free())
+	dialog.popup_centered(Vector2i(350, 210))
 
 func _show_info_dialog(title: String, message: String) -> void:
 	var dialog := AcceptDialog.new()
