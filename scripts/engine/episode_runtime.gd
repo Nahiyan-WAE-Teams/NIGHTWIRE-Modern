@@ -89,16 +89,39 @@ func open_conversation(conversation_id: String) -> Dictionary:
 		return _reject("feature_unavailable", "Messenger is not available in this episode.")
 	active_conversation_id = conversation_id
 	var view_model := conversation.duplicate(true)
+	var overrides: Dictionary = runtime_state.get("conversation_overrides", {})
+	var conversation_override: Dictionary = overrides.get(conversation_id, {})
+	var base_messages: Array = view_model.get("messages", [])
+	for override_message in conversation_override.get("messages", []):
+		base_messages.append(override_message.duplicate(true) if override_message is Dictionary else override_message)
+	view_model["messages"] = base_messages
 	var prompts: Array = view_model.get("choice_prompts", [])
 	if not prompts.is_empty() and prompts[0] is Dictionary:
 		view_model["choice_prompt_id"] = str(prompts[0].get("id", ""))
-		view_model["choices"] = prompts[0].get("choices", [])
+		var choices: Array = []
+		for choice_value in prompts[0].get("choices", []):
+			if not choice_value is Dictionary:
+				continue
+			var choice: Dictionary = choice_value.duplicate(true)
+			choice["condition_met"] = condition_evaluator.evaluate(choice.get("condition", true), _build_condition_context())
+			choices.append(choice)
+		view_model["choices"] = choices
 	if is_instance_valid(ui_root):
 		if ui_root.has_method("configure_conversation"):
 			ui_root.call("configure_conversation", view_model)
 		if ui_root.has_method("show_screen"):
 			ui_root.call("show_screen", "chat")
 	return {"status": "accepted", "conversation_id": conversation_id}
+
+func make_command(command_type: String, payload: Dictionary = {}) -> Dictionary:
+	_command_sequence += 1
+	return {
+		"command_id": session_id + "-" + command_type.replace(".", "-") + "-" + str(_command_sequence),
+		"session_id": session_id,
+		"episode_id": active_episode_id,
+		"command_type": command_type,
+		"payload": payload.duplicate(true)
+	}
 
 func submit_command(command: Dictionary) -> Dictionary:
 	var command_id := str(command.get("command_id", ""))
@@ -118,6 +141,23 @@ func submit_command(command: Dictionary) -> Dictionary:
 	_processed_commands[command_id] = result.duplicate(true)
 	command_resolved.emit(command_id, result)
 	return result
+
+func dispatch_trigger(trigger_type: String, trigger_payload: Dictionary = {}) -> Array[Dictionary]:
+	var results: Array[Dictionary] = []
+	if trigger_type.is_empty():
+		return results
+	for event_value in active_episode.get("events", []):
+		if not event_value is Dictionary:
+			continue
+		var event_data: Dictionary = event_value
+		var trigger_value: Variant = event_data.get("trigger", {})
+		var configured_trigger := str(trigger_value) if trigger_value is String else str(trigger_value.get("type", "")) if trigger_value is Dictionary else ""
+		if configured_trigger == trigger_type:
+			results.append(dispatch_event(str(event_data.get("id", "")), trigger_payload))
+	return results
+
+func _dispatch_trigger(trigger_type: String, trigger_payload: Dictionary = {}) -> void:
+	dispatch_trigger(trigger_type, trigger_payload)
 
 func dispatch_event(event_id: String, event_payload: Dictionary = {}) -> Dictionary:
 	if active_episode.is_empty():
@@ -200,6 +240,7 @@ func _command_send_message(command: Dictionary, payload: Dictionary) -> Dictiona
 	state["messages"] = messages
 	overrides[conversation_id] = state
 	runtime_state["conversation_overrides"] = overrides
+	_dispatch_trigger("on_message_sent", {"conversation_id": conversation_id, "message_id": str(command.get("command_id", ""))})
 	return {"status": "accepted", "data": {"conversation_id": conversation_id, "message_count": messages.size()}}
 
 func _command_submit_choice(command: Dictionary, payload: Dictionary) -> Dictionary:
@@ -240,6 +281,7 @@ func _command_submit_choice(command: Dictionary, payload: Dictionary) -> Diction
 	var outcome_event := str(choice.get("outcome_event_id", ""))
 	if not outcome_event.is_empty():
 		dispatch_event(outcome_event)
+	_dispatch_trigger("on_choice_selected", {"conversation_id": conversation_id, "prompt_id": prompt_id, "choice_id": choice_id})
 	return {"status": "accepted", "data": {"choice_id": choice_id, "prompt_id": prompt_id}}
 
 func _command_save_place(payload: Dictionary) -> Dictionary:
@@ -437,9 +479,23 @@ func _configure_ui_from_episode() -> void:
 	if ui_root.has_method("configure_typing_capabilities"):
 		ui_root.call("configure_typing_capabilities", active_episode.get("typing_capabilities", {}))
 	if ui_root.has_method("configure_call_system"):
-		ui_root.call("configure_call_system", active_episode.get("call_capabilities", {}), active_episode.get("call_contacts", []))
+		var call_contacts: Array = []
+		for contact_value in active_episode.get("call_contacts", []):
+			if not contact_value is Dictionary:
+				continue
+			var contact: Dictionary = contact_value.duplicate(true)
+			contact["condition_met"] = condition_evaluator.evaluate(contact.get("condition", true), _build_condition_context())
+			call_contacts.append(contact)
+		ui_root.call("configure_call_system", active_episode.get("call_capabilities", {}), call_contacts)
 	if ui_root.has_method("configure_file_sharing"):
-		ui_root.call("configure_file_sharing", active_episode.get("file_sharing", {}), active_episode.get("file_catalogue", []), active_episode.get("transfer_events", []))
+		var transfer_events: Array = []
+		for event_value in active_episode.get("transfer_events", []):
+			if not event_value is Dictionary:
+				continue
+			var transfer_event: Dictionary = event_value.duplicate(true)
+			transfer_event["condition_met"] = condition_evaluator.evaluate(transfer_event.get("condition", true), _build_condition_context())
+			transfer_events.append(transfer_event)
+		ui_root.call("configure_file_sharing", active_episode.get("file_sharing", {}), active_episode.get("file_catalogue", []), transfer_events)
 	if ui_root.has_method("configure_ui_feature_content"):
 		ui_root.call("configure_ui_feature_content", active_episode.get("ui_feature_content", {}))
 
