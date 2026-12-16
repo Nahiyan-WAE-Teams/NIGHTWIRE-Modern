@@ -102,6 +102,9 @@ var ui_feature_content: Dictionary = {}
 var file_sharing_capabilities: Dictionary = {}
 var episode_file_catalogue: Array[Dictionary] = []
 var file_transfer_events: Array[Dictionary] = []
+var typing_capabilities: Dictionary = {}
+var active_typing_participants: Dictionary = {}
+var typing_event_tokens: Dictionary = {}
 
 func _ready() -> void:
 	feature_state = NightwireUIFeatureState.new()
@@ -163,6 +166,52 @@ func configure_messenger_content(banner_data: Dictionary, stories_data: Array, c
 	for conversation_value in conversations_data:
 		if conversation_value is Dictionary:
 			messenger_conversations.append(conversation_value.duplicate(true))
+
+## Typing is event-driven. A player message never starts typing by itself.
+func configure_typing_capabilities(capabilities: Dictionary) -> void:
+	typing_capabilities = capabilities.duplicate(true)
+	_clear_all_episode_typing_events()
+
+func present_episode_typing_event(event_data: Dictionary) -> void:
+	var participant_id := str(event_data.get("participant_id", ""))
+	var conversation_id := str(event_data.get("conversation_id", ""))
+	if participant_id.is_empty() or conversation_id.is_empty():
+		return
+	if conversation_id != str(active_conversation.get("id", "")):
+		return
+	if not bool(typing_capabilities.get(participant_id, false)) or not bool(event_data.get("active", false)):
+		return
+	var token := int(typing_event_tokens.get(participant_id, 0)) + 1
+	typing_event_tokens[participant_id] = token
+	var delay_seconds := maxf(0.0, float(event_data.get("delay_seconds", 0.0)))
+	if delay_seconds > 0.0:
+		await get_tree().create_timer(delay_seconds).timeout
+	if int(typing_event_tokens.get(participant_id, -1)) != token:
+		return
+	if conversation_id != str(active_conversation.get("id", "")):
+		return
+	active_typing_participants[participant_id] = str(event_data.get("participant_name", participant_id))
+	if current_screen == "chat":
+		show_screen("chat")
+	var duration_seconds := maxf(0.0, float(event_data.get("duration_seconds", 0.0)))
+	if duration_seconds > 0.0:
+		await get_tree().create_timer(duration_seconds).timeout
+		if int(typing_event_tokens.get(participant_id, -1)) == token:
+			active_typing_participants.erase(participant_id)
+			if current_screen == "chat":
+				show_screen("chat")
+
+func stop_episode_typing_event(participant_id: String) -> void:
+	typing_event_tokens[participant_id] = int(typing_event_tokens.get(participant_id, 0)) + 1
+	active_typing_participants.erase(participant_id)
+	if current_screen == "chat":
+		show_screen("chat")
+
+func _clear_all_episode_typing_events() -> void:
+	for participant_id in active_typing_participants.keys():
+		typing_event_tokens[str(participant_id)] = int(typing_event_tokens.get(participant_id, 0)) + 1
+	active_typing_participants.clear()
+	typing_preview_active = false
 
 ## Episode-authored file catalogue, transfer events and directional permissions.
 ## All permissions default to denied. Events must explicitly be eligible and visible.
@@ -1277,11 +1326,17 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 			message_line.add_child(right_space)
 		stack.add_child(message_line)
 
-	if typing_preview_active:
+	if not active_typing_participants.is_empty():
 		var typing_row := HBoxContainer.new()
 		var typing_bubble := _panel(INCOMING, 14)
+		var typing_box := _padded_box(typing_bubble, 10, 7, 10, 7)
+		var typing_names: Array[String] = []
+		for participant_name in active_typing_participants.values():
+			typing_names.append(str(participant_name))
+		var typing_text := typing_names[0] + " is typing" if typing_names.size() == 1 else "Several people are typing"
+		typing_box.add_child(_label(typing_text, 10, Color("#D7D9E1")))
 		var typing_label := _label("●   ●   ●", 12, Color("#D7D9E1"), true)
-		typing_bubble.add_child(typing_label)
+		typing_box.add_child(typing_label)
 		var typing_pulse := create_tween()
 		typing_pulse.set_loops(2)
 		typing_pulse.tween_property(typing_label, "modulate:a", 0.35, 0.4)
