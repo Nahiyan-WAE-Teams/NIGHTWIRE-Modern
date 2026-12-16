@@ -1194,6 +1194,7 @@ func _build_customize(body: VBoxContainer) -> void:
 				show_screen("customize")
 			)
 			tile.custom_minimum_size = Vector2(0, 132 if customize_tab == "AVATAR" else 180)
+			tile.name = "CosmeticTile_" + str(item.get("id", index))
 			var asset_path := str(item.get("asset", ""))
 			if ResourceLoader.exists(asset_path):
 				var artwork := TextureRect.new()
