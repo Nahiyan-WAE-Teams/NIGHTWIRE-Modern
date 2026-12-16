@@ -306,7 +306,7 @@ func _add_episode_banner(parent: VBoxContainer) -> void:
 	var help := _button("?", Color("#3975A5"), func():
 		_show_info_dialog(str(episode_banner_data.get("title", "EPISODE")), str(episode_banner_data.get("description", "Episode information.")))
 	)
-	help.custom_minimum_size = Vector2(34, 34)
+	help.custom_minimum_size = Vector2(44, 44)
 	row.add_child(help)
 	parent.add_child(banner)
 
@@ -666,7 +666,7 @@ func _build_consent(page: VBoxContainer) -> void:
 	var privacy_link := _button("READ PRIVACY POLICY", Color("#20283B"), func():
 		_show_info_dialog("PRIVACY POLICY", "The final privacy policy destination will be configured before release.")
 	)
-	privacy_link.custom_minimum_size.y = 36
+	privacy_link.custom_minimum_size.y = 44
 	box.add_child(privacy_link)
 	box.add_child(_button("ALLOW", PURPLE, func():
 		_save_consent(true)
@@ -1053,7 +1053,7 @@ func _build_profile(body: VBoxContainer) -> void:
 			show_screen("profile")
 		)
 		toggle.add_theme_color_override("font_color", Color("#20232C"))
-		toggle.custom_minimum_size = Vector2(62, 32)
+		toggle.custom_minimum_size = Vector2(62, 44)
 		notification_row.add_child(toggle)
 		body.add_child(notification_row)
 		body.add_child(_label("Notifications for achievements", 11, MUTED))
@@ -1445,17 +1445,17 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 	var available_file_events := _available_player_file_events()
 	if not available_file_events.is_empty():
 		var attach_button := _button("＋", NAVY, func(): _open_episode_file_picker())
-		attach_button.custom_minimum_size = Vector2(42, 42)
+		attach_button.custom_minimum_size = Vector2(44, 44)
 		input_row.add_child(attach_button)
 	message_input = LineEdit.new()
 	message_input.placeholder_text = "Write message..."
 	message_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	message_input.custom_minimum_size.y = 42
+	message_input.custom_minimum_size.y = 44
 	message_input.add_theme_stylebox_override("normal", _flat(FIELD, 22))
 	message_input.text_submitted.connect(func(_submitted: String): _send_message())
 	input_row.add_child(message_input)
 	var send := _button("➤", NAVY, func(): _send_message())
-	send.custom_minimum_size = Vector2(32, 42)
+	send.custom_minimum_size = Vector2(44, 44)
 	input_row.add_child(send)
 	page.add_child(input_bar)
 	if stack.get_child_count() > 1:
@@ -1718,11 +1718,11 @@ func _build_attachment_message(message: Dictionary, file_data: Dictionary, is_gr
 	content_row.add_child(details)
 	if asset_valid and transfer_status in ["delivered", "completed"]:
 		var open_button := _button("OPEN FILE", NAVY, func(): _open_episode_attachment(file_data))
-		open_button.custom_minimum_size.y = 36
+		open_button.custom_minimum_size.y = 44
 		card_box.add_child(open_button)
 	elif transfer_status == "pending" and not incoming:
 		var cancel_button := _button("CANCEL TRANSFER", NAVY, func(): _cancel_episode_file_transfer(str(transfer.get("id", ""))))
-		cancel_button.custom_minimum_size.y = 36
+		cancel_button.custom_minimum_size.y = 44
 		card_box.add_child(cancel_button)
 	card_box.add_child(content_row)
 	column.add_child(card)
@@ -1786,8 +1786,9 @@ func _build_attachment_viewer(page: VBoxContainer) -> void:
 	var header_row := HBoxContainer.new()
 	header_box.add_child(header_row)
 	header_row.add_child(_button("‹", NAVY, func():
+		var return_screen := attachment_return_screen
 		active_attachment.clear()
-		show_screen("chat")
+		show_screen(return_screen)
 	))
 	var title := _label(str(active_attachment.get("filename", "Attachment")), 15, WHITE, true)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2748,7 +2749,7 @@ func _build_shop_screen(page: VBoxContainer) -> void:
 		content_row.add_child(package_info)
 		var price_button := _button(str(item["price"]), GOLD, func(): _toast("Purchase flow will be connected later."))
 		price_button.add_theme_color_override("font_color", Color("#21152A"))
-		price_button.custom_minimum_size = Vector2(104, 42)
+		price_button.custom_minimum_size = Vector2(104, 44)
 		content_row.add_child(price_button)
 		card_box.add_child(content_row)
 		body.add_child(card)
@@ -2779,7 +2780,7 @@ func _build_shop_screen(page: VBoxContainer) -> void:
 			offer_row.add_child(offer_tag)
 		var buy := _button(str(offer["price"]), Color("#E9B94B"), func(): _toast("Purchase flow will be connected later."))
 		buy.add_theme_color_override("font_color", Color("#25172F"))
-		buy.custom_minimum_size = Vector2(82, 40)
+		buy.custom_minimum_size = Vector2(82, 44)
 		offer_row.add_child(buy)
 		body.add_child(offer_card)
 
