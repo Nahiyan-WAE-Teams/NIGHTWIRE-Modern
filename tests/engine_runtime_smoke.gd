@@ -1,0 +1,339 @@
+extends SceneTree
+## Headless tests for the first reusable episode runtime foundation.
+
+var watchdog: Timer
+
+func _initialize() -> void:
+	watchdog = Timer.new()
+	watchdog.one_shot = true
+	watchdog.wait_time = 30.0
+	root.add_child(watchdog)
+	watchdog.timeout.connect(func():
+		push_error("ENGINE smoke test watchdog expired")
+		quit(2)
+	)
+	call_deferred("_start_watchdog")
+	call_deferred("_run")
+
+func _start_watchdog() -> void:
+	if is_instance_valid(watchdog):
+		watchdog.start()
+
+func _fail(message: String) -> void:
+	push_error(message)
+	quit(1)
+
+func _run() -> void:
+	var store := NightwireEpisodePackageStore.new()
+	var loaded := store.load_episode_file("res://tests/fixtures/episodes/episode_smoke/episode.json")
+	if str(loaded.get("status", "")) != "accepted":
+		_fail("Valid fixture episode did not load: " + str(loaded.get("errors", loaded.get("message", ""))))
+		return
+	var episode: Dictionary = loaded.get("episode", {})
+	var validator := NightwireEpisodeValidator.new()
+	var invalid_episode := episode.duplicate(true)
+	invalid_episode["schema_version"] = 99
+	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
+		_fail("Unsupported episode schema version must be rejected")
+		return
+	invalid_episode = episode.duplicate(true)
+	invalid_episode["scripts"] = ["res://bad.gd"]
+	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
+		_fail("Executable episode content must be rejected")
+		return
+	var manifest_result := validator.validate_manifest({
+		"manifest_version": 1,
+		"episodes": [{"id": "episode_smoke", "version": "1.0.0", "released": true, "schema_version": 1, "package": "episodes/episode_smoke"}]
+	})
+	if not bool(manifest_result.get("ok", false)):
+		_fail("Valid release manifest was rejected")
+		return
+	print("EPISODE_PACKAGE_VALIDATION_OK")
+
+	var state := NightwirePlayerState.new()
+	if str(state.set_display_name("  Nahiyan  ").get("status", "")) != "accepted" or str(state.get_value("display_name", "")) != "Nahiyan":
+		_fail("Player display-name normalization failed")
+		return
+	if str(state.set_display_name("   ").get("status", "")) != "rejected":
+		_fail("Empty player display names must be rejected")
+		return
+	state.add_currency("gems", 4)
+	if str(state.try_spend_currency("gems", 5).get("code", "")) != "insufficient_balance":
+		_fail("Currency service did not reject an insufficient balance")
+		return
+	if not state.grant_item("avatar_01").get("data", {}).get("owned", false) or not state.owns_item("avatar_01"):
+		_fail("Player inventory ownership did not persist in state")
+		return
+	if not state.record_choice("episode_smoke", "intro_chat", "intro_prompt", "say_hello") or state.record_choice("episode_smoke", "intro_chat", "intro_prompt", "say_hello"):
+		_fail("Stable choice IDs must be recorded exactly once")
+		return
+	print("PLAYER_STATE_AND_IDEMPOTENCY_OK")
+
+	var evaluator := NightwireConditionEvaluator.new()
+	var condition_context := {
+		"player_state": state.snapshot(),
+		"episode_state": {"variables": {"chapter": 2}, "features": {"map": "unlocked"}},
+		"conversation_ids": ["intro_chat"]
+	}
+	var compound_condition := {
+		"all": [
+			{"op": "currency_at_least", "currency_id": "gems", "amount": 4},
+			{"op": "item_owned", "item_id": "avatar_01"},
+			{"op": "variable_equals", "id": "chapter", "value": 2},
+			{"op": "feature_state_is", "feature_id": "map", "state": "unlocked"},
+			{"op": "conversation_available", "conversation_id": "intro_chat"}
+		]
+	}
+	if not evaluator.evaluate(compound_condition, condition_context) or evaluator.evaluate({"op": "unknown_operator"}, condition_context):
+		_fail("Condition evaluator accepted/rejected the wrong expression")
+		return
+	print("CONDITION_EVALUATOR_OK")
+
+	var runtime := NightwireEpisodeRuntime.new()
+	root.add_child(runtime)
+	var activation := runtime.activate_episode(episode)
+	if str(activation.get("status", "")) != "accepted" or str(runtime.active_episode_id) != "episode_smoke":
+		_fail("Runtime did not activate a validated episode")
+		return
+	var open_result := runtime.open_conversation("intro_chat")
+	if str(open_result.get("status", "")) != "accepted":
+		_fail("Runtime did not open an episode conversation")
+		return
+	var notification_events: Array[Dictionary] = []
+	var call_events: Array[Dictionary] = []
+	runtime.notification_requested.connect(func(data: Dictionary): notification_events.append(data))
+	runtime.call_requested.connect(func(data: Dictionary): call_events.append(data))
+
+	var name_command := {"command_id": "name-001", "command_type": "profile.name.set", "payload": {"display_name": "Mara's Investigator"}}
+	if str(runtime.submit_command(name_command).get("status", "")) != "accepted":
+		_fail("Runtime did not accept player display-name command")
+		return
+	var duplicate_name := name_command.duplicate(true)
+	duplicate_name["payload"]["display_name"] = "Changed by duplicate"
+	if not bool(runtime.submit_command(duplicate_name).get("duplicate", false)) or str(runtime.player_state.get_value("display_name", "")) != "Mara's Investigator":
+		_fail("Duplicate command ID was not idempotent")
+		return
+	var preference_result := runtime.submit_command({"command_id": "pref-001", "command_type": "preference.set", "payload": {"key": "subtitles", "value": true}})
+	if str(preference_result.get("status", "")) != "accepted":
+		_fail("Player preference command failed")
+		return
+
+	var message_command := {"command_id": "message-001", "command_type": "message.send", "payload": {"conversation_id": "intro_chat", "text": "I am here."}}
+	if str(runtime.submit_command(message_command).get("status", "")) != "accepted":
+		_fail("Message command did not enqueue a player message")
+		return
+	var message_overrides: Dictionary = runtime.runtime_state.get("conversation_overrides", {})
+	var message_state: Dictionary = message_overrides.get("intro_chat", {})
+	if (message_state.get("messages", []) as Array).size() != 1:
+		_fail("Message command wrote an unexpected number of messages")
+		return
+	runtime.submit_command(message_command)
+	if (runtime.runtime_state.get("conversation_overrides", {}).get("intro_chat", {}).get("messages", []) as Array).size() != 1:
+		_fail("Duplicate message command created a duplicate message")
+		return
+
+	var choice_result := runtime.submit_command({
+		"command_id": "choice-001",
+		"command_type": "choice.submit",
+		"payload": {"conversation_id": "intro_chat", "prompt_id": "intro_prompt", "choice_id": "say_hello"}
+	})
+	if str(choice_result.get("status", "")) != "accepted":
+		_fail("Free episode choice was not accepted")
+		return
+	if not bool(runtime.runtime_state.get("flags", {}).get("met_mara", false)) or runtime.player_state.get_currency("coins") != 2 or notification_events.size() != 1:
+		_fail("Choice outcome event did not apply its declarative effects")
+		return
+	var duplicate_choice := runtime.submit_command({
+		"command_id": "choice-002",
+		"command_type": "choice.submit",
+		"payload": {"conversation_id": "intro_chat", "prompt_id": "intro_prompt", "choice_id": "say_hello"}
+	})
+	if str(duplicate_choice.get("code", "")) != "duplicate_choice":
+		_fail("Previously selected choice was not rejected")
+		return
+	var locked_choice := runtime.submit_command({
+		"command_id": "choice-003",
+		"command_type": "choice.submit",
+		"payload": {"conversation_id": "intro_chat", "prompt_id": "intro_prompt", "choice_id": "locked_answer"}
+	})
+	if str(locked_choice.get("code", "")) != "condition_not_met":
+		_fail("Choice with unmet condition was not rejected")
+		return
+	# A broken outcome reference must reject the choice before recording it.
+	var runtime_conversations: Array = runtime.active_episode.get("conversations", [])
+	var runtime_prompts: Array = runtime_conversations[0].get("choice_prompts", [])
+	var runtime_choices: Array = runtime_prompts[0].get("choices", [])
+	runtime_choices.append({"id": "broken_branch", "text": "Broken branch", "cost_type": "free", "condition": true, "outcome_event_id": "missing_outcome_event"})
+	runtime_prompts[0]["choices"] = runtime_choices
+	runtime_conversations[0]["choice_prompts"] = runtime_prompts
+	runtime.active_episode["conversations"] = runtime_conversations
+	var messages_before_broken_choice: int = (runtime.runtime_state.get("conversation_overrides", {}).get("intro_chat", {}).get("messages", []) as Array).size()
+	var broken_choice := runtime.submit_command({
+		"command_id": "choice-broken-001",
+		"command_type": "choice.submit",
+		"payload": {"conversation_id": "intro_chat", "prompt_id": "intro_prompt", "choice_id": "broken_branch"}
+	})
+	var messages_after_broken_choice: int = (runtime.runtime_state.get("conversation_overrides", {}).get("intro_chat", {}).get("messages", []) as Array).size()
+	if str(broken_choice.get("status", "")) != "rejected" or runtime.player_state.has_episode_choice("episode_smoke", "intro_chat", "intro_prompt", "broken_branch") or messages_after_broken_choice != messages_before_broken_choice:
+		_fail("A choice with a failed outcome must not partially commit its choice or player message")
+		return
+	print("RUNTIME_COMMANDS_AND_CHOICE_BRANCHING_OK")
+
+	var reward_result := runtime.submit_command({"command_id": "reward-001", "command_type": "reward.claim", "payload": {"reward_id": "first_clue_reward"}})
+	if str(reward_result.get("status", "")) != "accepted" or runtime.player_state.get_currency("coins") != 7:
+		_fail("Eligible reward did not apply its configured currency payload")
+		return
+	var duplicate_reward := runtime.submit_command({"command_id": "reward-duplicate-001", "command_type": "reward.claim", "payload": {"reward_id": "first_clue_reward"}})
+	if str(duplicate_reward.get("code", "")) != "reward_already_claimed" or runtime.player_state.get_currency("coins") != 7:
+		_fail("Reward claim must be idempotent and never grant currency twice")
+		return
+	# Invalid trailing item data must not leave earlier currency grants applied.
+	var rewards_for_validation: Array = runtime.active_episode.get("rewards", [])
+	rewards_for_validation.append({
+		"id": "malformed_reward", "claimable": true, "condition": true,
+		"payload": {"currencies": {"coins": 99}, "items": ["valid_item", 42], "progress": {}}
+	})
+	runtime.active_episode["rewards"] = rewards_for_validation
+	var malformed_reward := runtime.submit_command({"command_id": "reward-malformed-001", "command_type": "reward.claim", "payload": {"reward_id": "malformed_reward"}})
+	if str(malformed_reward.get("status", "")) != "rejected" or runtime.player_state.get_currency("coins") != 7 or runtime.player_state.owns_item("valid_item") or runtime.player_state.has_episode_event("episode_smoke", "reward:malformed_reward"):
+		_fail("Malformed reward payload partially mutated player state")
+		return
+	var reset_result := runtime.submit_command({"command_id": "reward-reset-001", "command_type": "reward.reset.request", "payload": {}})
+	if str(reset_result.get("status", "")) != "accepted":
+		_fail("Episode-authorized daily reward reset was not dispatched")
+		return
+	var reward_again := runtime.submit_command({"command_id": "reward-again-001", "command_type": "reward.claim", "payload": {"reward_id": "first_clue_reward"}})
+	if str(reward_again.get("status", "")) != "accepted" or runtime.player_state.get_currency("coins") != 12:
+		_fail("Episode-authorized reset did not clear the reward claim exactly once")
+		return
+	var map_save := runtime.submit_command({"command_id": "map-save-001", "command_type": "map.place.save", "payload": {"place_id": "old_station", "saved": true}})
+	var map_rate := runtime.submit_command({"command_id": "map-rate-001", "command_type": "map.place.rate", "payload": {"place_id": "old_station", "rating": 5}})
+	if str(map_save.get("status", "")) != "accepted" or str(map_rate.get("status", "")) != "accepted":
+		_fail("Map save/rating commands did not update episode state")
+		return
+	var saved_map_state: Dictionary = runtime.runtime_state.get("map_state", {})
+	if not (saved_map_state.get("saved_places", []) as Array).has("old_station") or int(saved_map_state.get("ratings", {}).get("old_station", 0)) != 5:
+		_fail("Map state was not stored under the active episode")
+		return
+	var call_result := runtime.submit_command({"command_id": "call-001", "command_type": "call.request", "payload": {"contact_id": "mara_call"}})
+	if str(call_result.get("status", "")) != "pending" or call_events.size() != 1 or str(runtime.call_system.active_call.get("state", "")) != "outgoing_ringing":
+		_fail("Episode-authorized player-to-character call request did not enter the outgoing state")
+		return
+	var hangup_result := runtime.submit_command({"command_id": "call-hangup-001", "command_type": "call.hangup", "payload": {}})
+	if str(hangup_result.get("status", "")) != "accepted" or str(runtime.call_system.active_call.get("state", "")) != "ended":
+		_fail("Call manager did not end an active outgoing call")
+		return
+	var incoming_result := runtime.call_system.receive_incoming({"direction": "character_to_player", "number": "+100000000", "ring_timeout_seconds": 0.04})
+	if str(incoming_result.get("status", "")) != "pending":
+		_fail("Call manager did not accept a configured incoming call")
+		return
+	await create_timer(0.08).timeout
+	if str(runtime.call_system.active_call.get("state", "")) != "missed":
+		_fail("Incoming call timeout did not transition to missed")
+		return
+	var accepted_incoming := runtime.call_system.receive_incoming({"direction": "character_to_player", "number": "+100000001"})
+	if str(accepted_incoming.get("status", "")) != "pending" or str(runtime.call_system.accept_incoming().get("status", "")) != "accepted":
+		_fail("Incoming call could not be accepted through the call state machine")
+		return
+	if not bool(runtime.runtime_state.get("variables", {}).get("call_accepted", false)):
+		_fail("Episode call-accepted trigger did not dispatch its configured event")
+		return
+	runtime.call_system.hangup()
+	var voicemail_start := runtime.call_system.start_outgoing({"direction": "player_to_character", "enabled": true, "available": true, "response_mode": "voicemail", "ring_duration_seconds": 0.04, "voicemail_duration_seconds": 0.04})
+	if str(voicemail_start.get("status", "")) != "pending":
+		_fail("Call manager did not start the episode-configured voicemail response")
+		return
+	await create_timer(0.12).timeout
+	if str(runtime.call_system.active_call.get("state", "")) != "ended":
+		_fail("Voicemail call lifecycle did not finish after its configured duration")
+		return
+	print("EPISODE_CALL_STATE_MACHINE_OK")
+
+	var transfer_result := runtime.submit_command({"command_id": "transfer-001", "command_type": "file.transfer.request", "payload": {"event_id": "send_field_note", "conversation_id": "intro_chat"}})
+	if str(transfer_result.get("status", "")) != "pending":
+		_fail("Episode-authorized player file transfer did not enter pending state")
+		return
+	var cancel_result := runtime.submit_command({"command_id": "transfer-cancel-001", "command_type": "file.transfer.cancel", "payload": {"transfer_id": "transfer-001"}})
+	if str(cancel_result.get("status", "")) != "accepted" or str(runtime.player_state.get_file_transfer("transfer-001").get("status", "")) != "cancelled":
+		_fail("Player could not cancel their pending file transfer")
+		return
+	var second_transfer := runtime.file_transfer_system.request_transfer(episode, runtime.player_state, "send_field_note", "intro_chat", "transfer-002", evaluator, {"player_state": runtime.player_state.snapshot(), "episode_state": runtime.runtime_state, "conversation_ids": ["intro_chat"]})
+	if str(second_transfer.get("status", "")) != "pending":
+		_fail("File transfer service did not create a second pending operation")
+		return
+	var transfer_updates: Array[Dictionary] = []
+	runtime.file_transfer_updated.connect(func(transfer_id: String, status: String, details: Dictionary): transfer_updates.append({"id": transfer_id, "status": status, "details": details}))
+	var delivery_effect: Dictionary = runtime.call("_apply_effect_internal", {"type": "update_file_transfer", "transfer_id": "transfer-002", "status": "delivered", "details": {"delivery_event_id": "delivery_test"}})
+	if str(delivery_effect.get("status", "")) != "accepted" or str(runtime.player_state.get_file_transfer("transfer-002").get("status", "")) != "delivered" or transfer_updates.size() != 1:
+		_fail("Episode transfer outcome did not update player state and notify the UI")
+		return
+	print("FILE_TRANSFER_PERMISSION_CANCELLATION_AND_DELIVERY_OK")
+	var created_transfers: Array[Dictionary] = []
+	runtime.file_transfer_created.connect(func(data: Dictionary): created_transfers.append(data))
+	var incoming_file_event := runtime.dispatch_event("mara_sends_file")
+	if str(incoming_file_event.get("status", "")) != "accepted" or created_transfers.size() != 1 or str(runtime.player_state.get_file_transfer("mara-note-001").get("direction", "")) != "character_to_player":
+		_fail("Episode-authored character-to-player file transfer was not created")
+		return
+	print("CHARACTER_TO_PLAYER_FILE_TRANSFER_OK")
+	print("REWARDS_MAP_CALL_AND_FILE_PERMISSIONS_OK")
+
+	if not runtime.schedule_event("delayed_tip", 0.05):
+		_fail("Runtime did not schedule a valid episode event")
+		return
+	await create_timer(0.12).timeout
+	if not bool(runtime.runtime_state.get("variables", {}).get("tip_received", false)):
+		_fail("Scheduled episode event did not dispatch its effect")
+		return
+	print("EPISODE_EVENT_SCHEDULER_OK")
+
+	var persisted_episode_state: Dictionary = runtime.player_state.get_episode_progress("episode_smoke")
+	if not bool(persisted_episode_state.get("flags", {}).get("met_mara", false)) or not bool(persisted_episode_state.get("variables", {}).get("tip_received", false)) or not (persisted_episode_state.get("completed_events", []) as Array).has("player_greeted"):
+		_fail("Episode-specific flags, variables and event completion were not persisted")
+		return
+	if not runtime.schedule_event("rehydrated_tip", 0.15):
+		_fail("Runtime did not persist a delayed event for restoration")
+		return
+	var saved_before_restart: Dictionary = runtime.player_state.snapshot()
+	runtime.deactivate_episode()
+	var second_runtime := NightwireEpisodeRuntime.new()
+	root.add_child(second_runtime)
+	second_runtime.player_state.reset(saved_before_restart)
+	if str(second_runtime.activate_episode(episode).get("status", "")) != "accepted":
+		_fail("A second runtime could not restore the same episode progress")
+		return
+	if not second_runtime.player_state.has_episode_event("episode_smoke", "player_greeted") or not bool(second_runtime.runtime_state.get("flags", {}).get("met_mara", false)):
+		_fail("Episode progress did not survive runtime recreation")
+		return
+	await create_timer(0.22).timeout
+	if not bool(second_runtime.runtime_state.get("variables", {}).get("rehydrated_tip", false)):
+		_fail("Scheduled episode event did not resume after runtime recreation")
+		return
+	var other_episode := episode.duplicate(true)
+	other_episode["id"] = "episode_other"
+	second_runtime.deactivate_episode()
+	if str(second_runtime.activate_episode(other_episode).get("status", "")) != "accepted" or bool(second_runtime.runtime_state.get("flags", {}).get("met_mara", false)):
+		_fail("Progress from one episode leaked into another episode")
+		return
+	runtime.player_state.reset(second_runtime.player_state.snapshot())
+	second_runtime.free()
+
+	var save_service := NightwireSaveService.new()
+	var save_path := "user://engine_smoke/player_state.json"
+	var save_result := save_service.save_player_state(runtime.player_state, save_path)
+	if str(save_result.get("status", "")) != "accepted":
+		_fail("Player state save failed")
+		return
+	var restored_state := NightwirePlayerState.new()
+	var load_result := save_service.load_player_state(restored_state, save_path)
+	if str(load_result.get("status", "")) != "accepted" or str(restored_state.get_value("display_name", "")) != "Mara's Investigator" or restored_state.get_currency("coins") != 12 or not bool(restored_state.get_episode_progress("episode_smoke").get("flags", {}).get("met_mara", false)):
+		_fail("Saved player state did not restore the expected identity/economy")
+		return
+	print("PLAYER_SAVE_LOAD_OK")
+
+	runtime.deactivate_episode()
+	runtime.free()
+	watchdog.stop()
+	watchdog.queue_free()
+	await process_frame
+	print("NIGHTWIRE_ENGINE_SMOKE_TEST: PASS")
+	quit(0)

@@ -12,8 +12,12 @@ func _initialize() -> void:
 		push_error("UI smoke test watchdog expired")
 		quit(2)
 	)
-	watchdog.start()
+	call_deferred("_start_watchdog")
 	call_deferred("_run")
+
+func _start_watchdog() -> void:
+	if is_instance_valid(watchdog):
+		watchdog.start()
 
 func _fail(message: String) -> void:
 	push_error(message)
@@ -374,8 +378,11 @@ func _run() -> void:
 		"media_count": 2,
 		"media_preview": ["PHOTO 01", "VIDEO 01"]
 	})
+	# The player's saved identity is authoritative; episode data supplies only
+	# the profile structure and must not overwrite the player's chosen name.
+	app.get("episode_runtime").get("player_state").call("set_display_name", "Test Player")
 	app.call("configure_player_profile", {
-		"name": "Test Player",
+		"name": "Episode Default Name",
 		"identifier": "PLAYER-01",
 		"awards": "LEVEL 4",
 		"fields": [{"key": "status", "placeholder": "About me"}],

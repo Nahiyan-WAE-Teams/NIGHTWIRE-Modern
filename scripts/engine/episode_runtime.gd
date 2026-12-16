@@ -1,0 +1,740 @@
+class_name NightwireEpisodeRuntime
+extends Node
+## Reusable episode interpreter. It consumes validated data and routes UI commands.
+
+signal episode_activated(episode_id: String, version: String)
+signal episode_deactivated(episode_id: String)
+signal command_resolved(command_id: String, result: Dictionary)
+signal event_dispatched(event_id: String, result: Dictionary)
+signal notification_requested(notification_data: Dictionary)
+signal call_requested(contact_data: Dictionary)
+signal call_state_changed(state: String, call_data: Dictionary)
+signal file_transfer_updated(transfer_id: String, status: String, details: Dictionary)
+signal file_transfer_created(transfer_data: Dictionary)
+
+var player_state: NightwirePlayerState = NightwirePlayerState.new()
+var validator: NightwireEpisodeValidator = NightwireEpisodeValidator.new()
+var condition_evaluator: NightwireConditionEvaluator = NightwireConditionEvaluator.new()
+var package_store: NightwireEpisodePackageStore = NightwireEpisodePackageStore.new()
+var save_service: NightwireSaveService = NightwireSaveService.new()
+var command_router: NightwireCommandRouter = NightwireCommandRouter.new()
+var effect_executor: NightwireEffectExecutor = NightwireEffectExecutor.new()
+var scheduler: NightwireEventScheduler
+var call_system: NightwireCallSystem
+var file_transfer_system: NightwireFileTransferSystem = NightwireFileTransferSystem.new()
+var progression_system: NightwireProgressionSystem = NightwireProgressionSystem.new()
+var active_episode: Dictionary = {}
+var active_episode_id := ""
+var active_conversation_id := ""
+var session_id := ""
+var ui_root: Node
+var runtime_state: Dictionary = {}
+var _processed_commands: Dictionary = {}
+var _command_sequence := 0
+var _dispatching_events: Dictionary = {}
+
+func _ready() -> void:
+	scheduler = NightwireEventScheduler.new()
+	scheduler.name = "EpisodeEventScheduler"
+	add_child(scheduler)
+	scheduler.event_due.connect(_on_scheduled_event_due)
+	call_system = NightwireCallSystem.new()
+	call_system.name = "EpisodeCallSystem"
+	add_child(call_system)
+	call_system.state_changed.connect(_on_call_state_changed)
+	if session_id.is_empty():
+		_start_new_session()
+
+func attach_ui(root: Node) -> void:
+	ui_root = root
+	if not active_episode.is_empty():
+		_configure_ui_from_episode()
+
+func activate_episode(episode_data: Dictionary) -> Dictionary:
+	var validation := validator.validate_episode(episode_data)
+	if not bool(validation.get("ok", false)):
+		return {"status": "rejected", "code": "invalid_episode", "errors": validation.get("errors", [])}
+	if not active_episode.is_empty():
+		deactivate_episode()
+	active_episode = episode_data.duplicate(true)
+	active_episode_id = str(active_episode.get("id", ""))
+	runtime_state = player_state.get_episode_progress(active_episode_id)
+	runtime_state["features"] = active_episode.get("features", {}).duplicate(true)
+	runtime_state["event_context"] = {}
+	runtime_state["active_call"] = {}
+	runtime_state["active_operations"] = {}
+	_processed_commands.clear()
+	_dispatching_events.clear()
+	_start_new_session()
+	_configure_ui_from_episode()
+	_restore_scheduled_events()
+	episode_activated.emit(active_episode_id, str(active_episode.get("version", "")))
+	_dispatch_trigger("on_episode_start", {"episode_id": active_episode_id})
+	return {"status": "accepted", "episode_id": active_episode_id, "session_id": session_id}
+
+func activate_installed_episode(episode_id: String) -> Dictionary:
+	var loaded := package_store.load_installed_episode(episode_id)
+	if str(loaded.get("status", "")) != "accepted":
+		return loaded
+	return activate_episode(loaded.get("episode", {}))
+
+func deactivate_episode() -> void:
+	var old_id := active_episode_id
+	if is_instance_valid(scheduler):
+		scheduler.cancel_all()
+	_persist_runtime_progress()
+	save_player()
+	if is_instance_valid(call_system) and call_system.is_call_active():
+		call_system.interrupt("episode_deactivated")
+	active_episode = {}
+	active_episode_id = ""
+	active_conversation_id = ""
+	runtime_state.clear()
+	_processed_commands.clear()
+	_dispatching_events.clear()
+	if is_instance_valid(ui_root) and ui_root.has_method("configure_episode_features"):
+		ui_root.call("configure_episode_features", {})
+	if not old_id.is_empty():
+		episode_deactivated.emit(old_id)
+
+func open_conversation(conversation_id: String) -> Dictionary:
+	var conversation := _find_conversation(conversation_id)
+	if conversation.is_empty():
+		return _reject("conversation_not_found", "Conversation is not part of the active episode.")
+	if not _feature_is_available("messenger"):
+		return _reject("feature_unavailable", "Messenger is not available in this episode.")
+	active_conversation_id = conversation_id
+	var view_model := conversation.duplicate(true)
+	view_model["group"] = str(view_model.get("type", "direct")) == "group" or bool(view_model.get("group", false))
+	var overrides: Dictionary = runtime_state.get("conversation_overrides", {})
+	var conversation_override: Dictionary = overrides.get(conversation_id, {})
+	var base_messages: Array = view_model.get("messages", [])
+	for override_message in conversation_override.get("messages", []):
+		base_messages.append(override_message.duplicate(true) if override_message is Dictionary else override_message)
+	view_model["messages"] = base_messages
+	var prompts: Array = view_model.get("choice_prompts", [])
+	if not prompts.is_empty() and prompts[0] is Dictionary:
+		view_model["choice_prompt_id"] = str(prompts[0].get("id", ""))
+		var choices: Array = []
+		for choice_value in prompts[0].get("choices", []):
+			if not choice_value is Dictionary:
+				continue
+			var choice: Dictionary = choice_value.duplicate(true)
+			choice["condition_met"] = condition_evaluator.evaluate(choice.get("condition", true), _build_condition_context())
+			choices.append(choice)
+		view_model["choices"] = choices
+	if is_instance_valid(ui_root):
+		if ui_root.has_method("configure_conversation"):
+			ui_root.call("configure_conversation", view_model)
+		if ui_root.has_method("show_screen"):
+			ui_root.call("show_screen", "chat")
+	return {"status": "accepted", "conversation_id": conversation_id}
+
+func make_command(command_type: String, payload: Dictionary = {}) -> Dictionary:
+	_command_sequence += 1
+	return {
+		"command_id": session_id + "-" + command_type.replace(".", "-") + "-" + str(_command_sequence),
+		"session_id": session_id,
+		"episode_id": active_episode_id,
+		"command_type": command_type,
+		"payload": payload.duplicate(true)
+	}
+
+func submit_command(command: Dictionary) -> Dictionary:
+	var command_id := str(command.get("command_id", ""))
+	if command_id.is_empty():
+		return _reject("missing_command_id", "Every state-changing command requires a command ID.")
+	if _processed_commands.has(command_id):
+		var previous: Dictionary = _processed_commands[command_id].duplicate(true)
+		previous["duplicate"] = true
+		return previous
+	var requested_episode := str(command.get("episode_id", active_episode_id))
+	if not requested_episode.is_empty() and requested_episode != active_episode_id:
+		return _reject("stale_episode", "Command belongs to a different episode.")
+	var requested_session := str(command.get("session_id", session_id))
+	if not requested_session.is_empty() and requested_session != session_id:
+		return _reject("stale_session", "Command belongs to an expired game session.")
+	var result := command_router.route(command, self)
+	_processed_commands[command_id] = result.duplicate(true)
+	if str(result.get("status", "")) in ["accepted", "pending"]:
+		_persist_runtime_progress()
+		save_player()
+	command_resolved.emit(command_id, result)
+	return result
+
+func dispatch_trigger(trigger_type: String, trigger_payload: Dictionary = {}) -> Array[Dictionary]:
+	var results: Array[Dictionary] = []
+	if trigger_type.is_empty():
+		return results
+	for event_value in active_episode.get("events", []):
+		if not event_value is Dictionary:
+			continue
+		var event_data: Dictionary = event_value
+		var trigger_value: Variant = event_data.get("trigger", {})
+		var configured_trigger := str(trigger_value) if trigger_value is String else str(trigger_value.get("type", "")) if trigger_value is Dictionary else ""
+		if configured_trigger == trigger_type:
+			results.append(dispatch_event(str(event_data.get("id", "")), trigger_payload))
+	return results
+
+func _dispatch_trigger(trigger_type: String, trigger_payload: Dictionary = {}) -> void:
+	dispatch_trigger(trigger_type, trigger_payload)
+
+func dispatch_event(event_id: String, event_payload: Dictionary = {}) -> Dictionary:
+	if active_episode.is_empty():
+		return _reject("no_active_episode", "No episode is active.")
+	var event_data := _find_event(event_id)
+	if event_data.is_empty():
+		return _reject("event_not_found", "Event is not part of the active episode.")
+	if player_state.has_episode_event(active_episode_id, event_id) and not bool(event_data.get("repeatable", false)):
+		return _reject("event_already_completed", "This event has already completed.")
+	if _dispatching_events.has(event_id):
+		return _reject("recursive_event_dispatch", "Recursive event dispatch was blocked.")
+	var context := _build_condition_context()
+	context["event_payload"] = event_payload.duplicate(true)
+	if not condition_evaluator.evaluate(event_data.get("condition", true), context):
+		return _reject("condition_not_met", "Event conditions are not satisfied.")
+	_dispatching_events[event_id] = true
+	var result := effect_executor.apply_all(event_data.get("effects", []), self)
+	_dispatching_events.erase(event_id)
+	if str(result.get("status", "")) == "accepted" and bool(event_data.get("complete_on_dispatch", true)):
+		player_state.record_episode_event(active_episode_id, event_id)
+		var completed_events: Array = runtime_state.get("completed_events", [])
+		if not completed_events.has(event_id):
+			completed_events.append(event_id)
+		runtime_state["completed_events"] = completed_events
+		_persist_runtime_progress()
+		save_player()
+	event_dispatched.emit(event_id, result)
+	return result
+
+func schedule_event(event_id: String, delay_seconds: float, payload: Dictionary = {}) -> bool:
+	if _find_event(event_id).is_empty() or not is_instance_valid(scheduler):
+		return false
+	var scheduled_events: Dictionary = runtime_state.get("scheduled_events", {})
+	var safe_delay := maxf(0.01, delay_seconds)
+	scheduled_events[event_id] = {"due_at_unix": Time.get_unix_time_from_system() + safe_delay, "payload": payload.duplicate(true)}
+	runtime_state["scheduled_events"] = scheduled_events
+	if not scheduler.schedule(event_id, safe_delay, payload):
+		scheduled_events.erase(event_id)
+		runtime_state["scheduled_events"] = scheduled_events
+		return false
+	_persist_runtime_progress()
+	save_player()
+	return true
+
+func cancel_event(event_id: String) -> bool:
+	var cancelled := is_instance_valid(scheduler) and scheduler.cancel(event_id)
+	var scheduled_events: Dictionary = runtime_state.get("scheduled_events", {})
+	if scheduled_events.has(event_id):
+		scheduled_events.erase(event_id)
+		runtime_state["scheduled_events"] = scheduled_events
+		_persist_runtime_progress()
+		save_player()
+		return true
+	return cancelled
+
+func _restore_scheduled_events() -> void:
+	if not is_instance_valid(scheduler):
+		return
+	var scheduled_events: Dictionary = runtime_state.get("scheduled_events", {})
+	var changed := false
+	for event_id_value in scheduled_events.keys():
+		var event_id := str(event_id_value)
+		var scheduled_data: Dictionary = scheduled_events.get(event_id, {})
+		if _find_event(event_id).is_empty():
+			scheduled_events.erase(event_id)
+			changed = true
+			continue
+		var remaining := maxf(0.0, float(scheduled_data.get("due_at_unix", Time.get_unix_time_from_system())) - Time.get_unix_time_from_system())
+		if not scheduler.schedule(event_id, remaining, scheduled_data.get("payload", {})):
+			scheduled_events.erase(event_id)
+			changed = true
+	if changed:
+		runtime_state["scheduled_events"] = scheduled_events
+		_persist_runtime_progress()
+		save_player()
+
+func get_feature_state(feature_id: String) -> String:
+	return str(runtime_state.get("features", {}).get(feature_id, "excluded"))
+
+func save_player(path: String = "user://saves/player_state.json") -> Dictionary:
+	return save_service.save_player_state(player_state, path)
+
+func load_player(path: String = "user://saves/player_state.json") -> Dictionary:
+	return save_service.load_player_state(player_state, path)
+
+func _route_command_internal(command: Dictionary) -> Dictionary:
+	var command_type := str(command.get("command_type", ""))
+	var payload: Dictionary = command.get("payload", {})
+	match command_type:
+		"profile.name.set":
+			return player_state.set_display_name(str(payload.get("display_name", "")))
+		"preference.set":
+			return player_state.set_preference(str(payload.get("key", "")), payload.get("value"))
+		"message.send":
+			return _command_send_message(command, payload)
+		"choice.submit":
+			return _command_submit_choice(command, payload)
+		"map.place.save":
+			return _command_save_place(payload)
+		"map.place.rate":
+			return _command_rate_place(payload)
+		"file.transfer.request":
+			return _command_request_file_transfer(command, payload)
+		"file.transfer.cancel":
+			return _command_cancel_file_transfer(payload)
+		"call.request":
+			return _command_request_call(payload)
+		"call.accept":
+			return call_system.accept_incoming() if is_instance_valid(call_system) else _reject("call_system_unavailable", "Call system is unavailable.")
+		"call.decline":
+			return call_system.decline_incoming() if is_instance_valid(call_system) else _reject("call_system_unavailable", "Call system is unavailable.")
+		"call.hangup":
+			return call_system.hangup() if is_instance_valid(call_system) else _reject("call_system_unavailable", "Call system is unavailable.")
+		"call.interrupt":
+			return call_system.interrupt(str(payload.get("reason", "episode_interruption"))) if is_instance_valid(call_system) else _reject("call_system_unavailable", "Call system is unavailable.")
+		"cosmetic.select":
+			return _command_select_cosmetic(payload)
+		"reward.claim":
+			return _command_claim_reward(payload)
+		"achievement.claim":
+			return _command_claim_achievement(payload)
+		"reward.reset.request":
+			return _command_reset_daily_rewards()
+		"event.trigger":
+			return dispatch_event(str(payload.get("event_id", "")), payload.get("event_payload", {}))
+		_:
+			return _reject("unknown_command", "Unsupported command type: " + command_type)
+
+func _command_send_message(command: Dictionary, payload: Dictionary) -> Dictionary:
+	var conversation_id := str(payload.get("conversation_id", active_conversation_id))
+	var conversation := _find_conversation(conversation_id)
+	var message_text := str(payload.get("text", "")).strip_edges()
+	if conversation.is_empty() or conversation_id != active_conversation_id:
+		return _reject("conversation_unavailable", "The target conversation is not open.")
+	if message_text.is_empty() or message_text.length() > 4000:
+		return _reject("invalid_message", "Message must contain 1 to 4000 characters.")
+	var overrides: Dictionary = runtime_state.get("conversation_overrides", {})
+	var state: Dictionary = overrides.get(conversation_id, {"messages": []})
+	var messages: Array = state.get("messages", [])
+	messages.append({"id": str(command.get("command_id", "")), "sender_id": "player", "type": "text", "text": message_text, "delivery_state": "queued"})
+	state["messages"] = messages
+	overrides[conversation_id] = state
+	runtime_state["conversation_overrides"] = overrides
+	_dispatch_trigger("on_message_sent", {"conversation_id": conversation_id, "message_id": str(command.get("command_id", ""))})
+	return {"status": "accepted", "data": {"conversation_id": conversation_id, "message_count": messages.size()}}
+
+func _command_submit_choice(command: Dictionary, payload: Dictionary) -> Dictionary:
+	var conversation_id := str(payload.get("conversation_id", active_conversation_id))
+	var prompt_id := str(payload.get("prompt_id", ""))
+	var choice_id := str(payload.get("choice_id", ""))
+	var conversation := _find_conversation(conversation_id)
+	if conversation.is_empty() or prompt_id.is_empty() or choice_id.is_empty():
+		return _reject("choice_not_found", "Choice prompt is unavailable.")
+	var prompt := _find_choice_prompt(conversation, prompt_id)
+	var choice := _find_choice(prompt, choice_id)
+	if prompt.is_empty() or choice.is_empty():
+		return _reject("choice_not_found", "Choice is not part of this prompt.")
+	if player_state.has_episode_choice(active_episode_id, conversation_id, prompt_id, choice_id):
+		return _reject("duplicate_choice", "This choice was already submitted.")
+	if not condition_evaluator.evaluate(choice.get("condition", true), _build_condition_context()):
+		return _reject("condition_not_met", "Choice conditions are not satisfied.")
+	var cost_type := str(choice.get("cost_type", "free"))
+	if cost_type == "premium":
+		var currency_id := str(choice.get("currency_id", "gems"))
+		var price := int(choice.get("price", 0))
+		if price <= 0:
+			return _reject("invalid_price", "Premium choice price is invalid.")
+		if player_state.get_currency(currency_id) < price:
+			return _reject("insufficient_balance", "Not enough " + currency_id + ".")
+		return _reject("purchase_unavailable", "Premium choice billing is not connected; no currency was deducted.")
+	if cost_type != "free":
+		return _reject("invalid_cost_type", "Choice cost type is unsupported.")
+	# Resolve the configured branch before committing the player's choice. A
+	# missing, already-completed or otherwise rejected outcome must not leave a
+	# recorded choice/message with no corresponding story consequence.
+	var outcome_event := str(choice.get("outcome_event_id", ""))
+	if not outcome_event.is_empty():
+		var outcome_result := dispatch_event(outcome_event)
+		if str(outcome_result.get("status", "")) != "accepted":
+			return _reject(
+				str(outcome_result.get("code", "choice_outcome_failed")),
+				str(outcome_result.get("message", "The choice outcome could not be applied."))
+			)
+	if not player_state.record_episode_choice(active_episode_id, conversation_id, prompt_id, choice_id):
+		return _reject("duplicate_choice", "This choice was already submitted.")
+	var completed_choices: Array = runtime_state.get("completed_choices", [])
+	var selected_choice_key := conversation_id + "::" + prompt_id + "::" + choice_id
+	if not completed_choices.has(selected_choice_key):
+		completed_choices.append(selected_choice_key)
+	runtime_state["completed_choices"] = completed_choices
+	var overrides: Dictionary = runtime_state.get("conversation_overrides", {})
+	var state: Dictionary = overrides.get(conversation_id, {"messages": []})
+	var messages: Array = state.get("messages", [])
+	messages.append({"id": str(command.get("command_id", "")), "sender_id": "player", "type": "choice", "text": str(choice.get("text", "")), "choice_id": choice_id, "prompt_id": prompt_id})
+	state["messages"] = messages
+	overrides[conversation_id] = state
+	runtime_state["conversation_overrides"] = overrides
+	_dispatch_trigger("on_choice_selected", {"conversation_id": conversation_id, "prompt_id": prompt_id, "choice_id": choice_id})
+	return {"status": "accepted", "data": {"choice_id": choice_id, "prompt_id": prompt_id}}
+
+func _command_save_place(payload: Dictionary) -> Dictionary:
+	var place_id := str(payload.get("place_id", ""))
+	if not _has_map_place(place_id):
+		return _reject("place_not_found", "Map place is not part of this episode.")
+	var map_state: Dictionary = runtime_state.get("map_state", {})
+	var saved_places: Array = map_state.get("saved_places", [])
+	if bool(payload.get("saved", true)) and not saved_places.has(place_id):
+		saved_places.append(place_id)
+	elif not bool(payload.get("saved", true)):
+		saved_places.erase(place_id)
+	map_state["saved_places"] = saved_places
+	runtime_state["map_state"] = map_state
+	return player_state.set_episode_progress(active_episode_id, runtime_state)
+
+func _command_rate_place(payload: Dictionary) -> Dictionary:
+	var place_id := str(payload.get("place_id", ""))
+	var rating := int(payload.get("rating", 0))
+	if not _has_map_place(place_id) or rating < 1 or rating > 5:
+		return _reject("invalid_place_rating", "Place and rating (1 to 5) are required.")
+	var map_state: Dictionary = runtime_state.get("map_state", {})
+	var ratings: Dictionary = map_state.get("ratings", {})
+	ratings[place_id] = rating
+	map_state["ratings"] = ratings
+	runtime_state["map_state"] = map_state
+	return player_state.set_episode_progress(active_episode_id, runtime_state)
+
+func _command_request_file_transfer(command: Dictionary, payload: Dictionary) -> Dictionary:
+	var conversation_id := str(payload.get("conversation_id", active_conversation_id))
+	var operation_id := str(command.get("command_id", ""))
+	var result := file_transfer_system.request_transfer(active_episode, player_state, str(payload.get("event_id", "")), conversation_id, operation_id, condition_evaluator, _build_condition_context())
+	if str(result.get("status", "")) == "pending":
+		_dispatch_trigger("on_file_transfer_requested", {"event_id": str(payload.get("event_id", "")), "operation_id": operation_id, "conversation_id": conversation_id})
+	return result
+
+func _command_cancel_file_transfer(payload: Dictionary) -> Dictionary:
+	var transfer_id := str(payload.get("transfer_id", ""))
+	var result := file_transfer_system.cancel_transfer(player_state, transfer_id)
+	if str(result.get("status", "")) == "accepted":
+		_dispatch_trigger("on_file_transfer_cancelled", {"transfer_id": transfer_id})
+	return result
+
+func _command_request_call(payload: Dictionary) -> Dictionary:
+	var capabilities: Dictionary = active_episode.get("call_capabilities", {})
+	if not bool(capabilities.get("player_to_character", false)):
+		return _reject("call_permission_denied", "Player-initiated calls are not enabled.")
+	var contact_id := str(payload.get("contact_id", ""))
+	for contact_value in active_episode.get("call_contacts", []):
+		if not contact_value is Dictionary:
+			continue
+		var contact: Dictionary = contact_value
+		if str(contact.get("id", "")) != contact_id:
+			continue
+		if str(contact.get("direction", "player_to_character")) != "player_to_character" or not bool(contact.get("enabled", false)) or not bool(contact.get("available", false)):
+			return _reject("call_unavailable", "This contact is not available for calls.")
+		if not condition_evaluator.evaluate(contact.get("condition", true), _build_condition_context()):
+			return _reject("condition_not_met", "Call conditions are not satisfied.")
+		var call_result := call_system.start_outgoing(contact) if is_instance_valid(call_system) else _reject("call_system_unavailable", "Call system is unavailable.")
+		if str(call_result.get("status", "")) != "pending":
+			return call_result
+		call_requested.emit(contact.duplicate(true))
+		_dispatch_trigger("on_call_requested", contact)
+		return call_result
+	return _reject("call_contact_not_found", "Call contact is not configured.")
+
+func _command_select_cosmetic(payload: Dictionary) -> Dictionary:
+	var item_id := str(payload.get("item_id", ""))
+	if item_id.is_empty() or not player_state.owns_item(item_id):
+		return _reject("cosmetic_not_owned", "Only owned cosmetics can be selected.")
+	var slot := str(payload.get("slot", "avatar"))
+	return player_state.select_cosmetic(slot, item_id)
+
+func _command_claim_reward(payload: Dictionary) -> Dictionary:
+	var reward_id := str(payload.get("reward_id", ""))
+	var result := progression_system.claim_reward(active_episode, player_state, reward_id, condition_evaluator, _build_condition_context())
+	if str(result.get("status", "")) == "accepted":
+		runtime_state = player_state.get_episode_progress(active_episode_id)
+		runtime_state["features"] = active_episode.get("features", {}).duplicate(true)
+		_dispatch_trigger("on_reward_claimed", {"reward_id": reward_id})
+	return result
+
+func _command_claim_achievement(payload: Dictionary) -> Dictionary:
+	var achievement_id := str(payload.get("achievement_id", ""))
+	var result := progression_system.claim_achievement(active_episode, player_state, achievement_id, condition_evaluator, _build_condition_context())
+	if str(result.get("status", "")) == "accepted":
+		runtime_state = player_state.get_episode_progress(active_episode_id)
+		runtime_state["features"] = active_episode.get("features", {}).duplicate(true)
+		_dispatch_trigger("on_achievement_claimed", {"achievement_id": achievement_id})
+	return result
+
+func _command_reset_daily_rewards() -> Dictionary:
+	var reset_result := progression_system.validate_daily_reset(active_episode, condition_evaluator, _build_condition_context())
+	if str(reset_result.get("status", "")) != "accepted":
+		return reset_result
+	var reset_data: Dictionary = reset_result.get("data", {})
+	return dispatch_event(str(reset_data.get("event_id", "")), {"reward_ids": reset_data.get("reward_ids", [])})
+
+func _apply_effect_internal(effect: Dictionary) -> Dictionary:
+	var effect_type := str(effect.get("type", ""))
+	match effect_type:
+		"set_flag":
+			var flags: Dictionary = runtime_state.get("flags", {})
+			flags[str(effect.get("flag_id", ""))] = bool(effect.get("value", true))
+			runtime_state["flags"] = flags
+			return player_state.set_episode_flag(active_episode_id, str(effect.get("flag_id", "")), bool(effect.get("value", true)))
+		"set_variable":
+			var variables: Dictionary = runtime_state.get("variables", {})
+			variables[str(effect.get("variable_id", ""))] = effect.get("value")
+			runtime_state["variables"] = variables
+			return player_state.set_episode_variable(active_episode_id, str(effect.get("variable_id", "")), effect.get("value"))
+		"set_progress":
+			var progress: Dictionary = runtime_state.get("progress", {})
+			progress[str(effect.get("progress_id", ""))] = float(effect.get("value", 0.0))
+			runtime_state["progress"] = progress
+			return player_state.set_episode_progress_value(active_episode_id, str(effect.get("progress_id", "")), float(effect.get("value", 0.0)))
+		"add_currency":
+			return player_state.add_currency(str(effect.get("currency_id", "")), int(effect.get("amount", 0)))
+		"grant_item":
+			return player_state.grant_item(str(effect.get("item_id", "")))
+		"append_message":
+			var conversation_id := str(effect.get("conversation_id", active_conversation_id))
+			var overrides: Dictionary = runtime_state.get("conversation_overrides", {})
+			var state: Dictionary = overrides.get(conversation_id, {"messages": []})
+			var messages: Array = state.get("messages", [])
+			messages.append(effect.get("message", {}).duplicate(true))
+			state["messages"] = messages
+			overrides[conversation_id] = state
+			runtime_state["conversation_overrides"] = overrides
+			return _accept()
+		"show_notification":
+			var notification: Dictionary = effect.get("notification", {}).duplicate(true)
+			notification_requested.emit(notification)
+			return _accept()
+		"start_typing":
+			if is_instance_valid(ui_root) and ui_root.has_method("present_episode_typing_event"):
+				ui_root.call("present_episode_typing_event", effect.get("event", {}).duplicate(true))
+			return _accept()
+		"stop_typing":
+			if is_instance_valid(ui_root) and ui_root.has_method("stop_episode_typing_event"):
+				ui_root.call("stop_episode_typing_event", str(effect.get("participant_id", "")))
+			return _accept()
+		"schedule_event":
+			var scheduled := schedule_event(str(effect.get("event_id", "")), float(effect.get("delay_seconds", 0.0)), effect.get("payload", {}))
+			return _accept() if scheduled else _reject("schedule_failed", "Could not schedule episode event.")
+		"cancel_event":
+			cancel_event(str(effect.get("event_id", "")))
+			return _accept()
+		"present_call":
+			var call_data: Dictionary = effect.get("call", {}).duplicate(true)
+			call_data["condition_met"] = true
+			var direction := str(call_data.get("direction", "character_to_player"))
+			if direction == "character_to_player":
+				if not bool(active_episode.get("call_capabilities", {}).get("character_to_player", false)):
+					return _reject("call_permission_denied", "Character-initiated calls are not enabled.")
+				if is_instance_valid(call_system):
+					call_system.receive_incoming(call_data)
+			elif direction == "character_to_character":
+				if not bool(active_episode.get("call_capabilities", {}).get("character_to_character", false)):
+					return _reject("call_permission_denied", "Character-to-character calls are not enabled.")
+				if is_instance_valid(call_system):
+					call_system.record_character_to_character(call_data)
+			else:
+				return _reject("invalid_call_direction", "Episode call direction is invalid.")
+			call_requested.emit(call_data)
+			return _accept()
+		"end_call":
+			if is_instance_valid(call_system) and call_system.is_call_active():
+				call_system.hangup()
+			return _accept()
+		"create_file_transfer":
+			var transfer_request: Dictionary = effect.get("transfer", {}).duplicate(true)
+			var transfer_result := file_transfer_system.create_episode_transfer(active_episode, player_state, transfer_request, condition_evaluator, _build_condition_context())
+			if str(transfer_result.get("status", "")) == "pending":
+				var created_transfer: Dictionary = transfer_result.get("data", {})
+				file_transfer_created.emit(created_transfer.duplicate(true))
+				_dispatch_trigger("on_file_transfer_created", created_transfer)
+			return transfer_result
+		"update_file_transfer":
+			var transfer_id := str(effect.get("transfer_id", ""))
+			var transfer_status := str(effect.get("status", ""))
+			var transfer_details: Dictionary = effect.get("details", {})
+			var transfer_result := file_transfer_system.update_transfer_status(player_state, transfer_id, transfer_status, transfer_details)
+			if str(transfer_result.get("status", "")) == "accepted":
+				file_transfer_updated.emit(transfer_id, transfer_status, transfer_details.duplicate(true))
+				_dispatch_trigger("on_file_transfer_" + transfer_status, {"transfer_id": transfer_id, "status": transfer_status})
+			return transfer_result
+		"unlock_feature":
+			var features: Dictionary = runtime_state.get("features", {})
+			features[str(effect.get("feature_id", ""))] = "unlocked"
+			runtime_state["features"] = features
+			if is_instance_valid(ui_root) and ui_root.has_method("configure_episode_features"):
+				ui_root.call("configure_episode_features", features)
+			return _accept()
+		"complete_reward":
+			var reward_event_id := "reward:" + str(effect.get("reward_id", ""))
+			player_state.record_episode_event(active_episode_id, reward_event_id)
+			var reward_events: Array = runtime_state.get("completed_events", [])
+			if not reward_events.has(reward_event_id):
+				reward_events.append(reward_event_id)
+			runtime_state["completed_events"] = reward_events
+			return _accept()
+		"reset_daily_rewards":
+			var reset_result := player_state.clear_episode_reward_claims(active_episode_id, effect.get("reward_ids", []))
+			if str(reset_result.get("status", "")) == "accepted":
+				runtime_state["completed_events"] = player_state.get_episode_progress(active_episode_id).get("completed_events", [])
+			return reset_result
+		_:
+			return _reject("unknown_effect", "Unsupported effect: " + effect_type)
+
+func _configure_ui_from_episode() -> void:
+	if not is_instance_valid(ui_root):
+		return
+	if ui_root.has_method("configure_episode_features"):
+		ui_root.call("configure_episode_features", runtime_state.get("features", {}))
+	if ui_root.has_method("configure_player_profile"):
+		var profile: Dictionary = active_episode.get("player_profile", {}).duplicate(true)
+		profile["name"] = str(player_state.get_value("display_name", "Player"))
+		ui_root.call("configure_player_profile", profile)
+	if ui_root.has_method("configure_messenger_content"):
+		var messenger: Dictionary = active_episode.get("messenger", {})
+		ui_root.call("configure_messenger_content", messenger.get("banner", {}), messenger.get("stories", []), messenger.get("conversations", []))
+	if ui_root.has_method("configure_typing_capabilities"):
+		ui_root.call("configure_typing_capabilities", active_episode.get("typing_capabilities", {}))
+	if ui_root.has_method("configure_call_system"):
+		var call_contacts: Array = []
+		for contact_value in active_episode.get("call_contacts", []):
+			if not contact_value is Dictionary:
+				continue
+			var contact: Dictionary = contact_value.duplicate(true)
+			contact["condition_met"] = condition_evaluator.evaluate(contact.get("condition", true), _build_condition_context())
+			call_contacts.append(contact)
+		ui_root.call("configure_call_system", active_episode.get("call_capabilities", {}), call_contacts)
+	if ui_root.has_method("configure_file_sharing"):
+		var transfer_events: Array = []
+		for event_value in active_episode.get("transfer_events", []):
+			if not event_value is Dictionary:
+				continue
+			var transfer_event: Dictionary = event_value.duplicate(true)
+			transfer_event["condition_met"] = condition_evaluator.evaluate(transfer_event.get("condition", true), _build_condition_context())
+			transfer_events.append(transfer_event)
+		ui_root.call("configure_file_sharing", active_episode.get("file_sharing", {}), active_episode.get("file_catalogue", []), transfer_events)
+	if ui_root.has_method("configure_ui_feature_content"):
+		var feature_content: Dictionary = active_episode.get("ui_feature_content", {}).duplicate(true)
+		if not feature_content.has("daily_rewards") and active_episode.has("rewards"):
+			feature_content["daily_rewards"] = active_episode.get("rewards", []).duplicate(true)
+		if not feature_content.has("achievements") and active_episode.has("achievements"):
+			feature_content["achievements"] = active_episode.get("achievements", []).duplicate(true)
+		if not feature_content.has("reward_reset") and active_episode.has("reward_reset"):
+			feature_content["reward_reset"] = active_episode.get("reward_reset", {}).duplicate(true)
+		ui_root.call("configure_ui_feature_content", feature_content)
+	if ui_root.has_method("configure_episode_map_state"):
+		ui_root.call("configure_episode_map_state", runtime_state.get("map_state", {}))
+
+func _persist_runtime_progress() -> void:
+	if active_episode_id.is_empty() or runtime_state.is_empty():
+		return
+	var durable_state := runtime_state.duplicate(true)
+	for transient_key in ["features", "event_context", "active_call", "active_operations"]:
+		durable_state.erase(transient_key)
+	player_state.set_episode_progress(active_episode_id, durable_state)
+
+func _build_condition_context() -> Dictionary:
+	var conversation_ids: Array = []
+	for conversation in active_episode.get("conversations", []):
+		if conversation is Dictionary:
+			conversation_ids.append(str(conversation.get("id", "")))
+	return {
+		"player_state": player_state.snapshot(),
+		"episode_state": runtime_state,
+		"conversation_ids": conversation_ids
+	}
+
+func _find_conversation(conversation_id: String) -> Dictionary:
+	for conversation_value in active_episode.get("conversations", []):
+		if conversation_value is Dictionary and str(conversation_value.get("id", "")) == conversation_id:
+			return conversation_value.duplicate(true)
+	return {}
+
+func _find_choice_prompt(conversation: Dictionary, prompt_id: String) -> Dictionary:
+	for prompt_value in conversation.get("choice_prompts", []):
+		if prompt_value is Dictionary and str(prompt_value.get("id", "")) == prompt_id:
+			return prompt_value.duplicate(true)
+	return {}
+
+func _find_choice(prompt: Dictionary, choice_id: String) -> Dictionary:
+	for choice_value in prompt.get("choices", []):
+		if choice_value is Dictionary and str(choice_value.get("id", "")) == choice_id:
+			return choice_value.duplicate(true)
+	return {}
+
+func _find_event(event_id: String) -> Dictionary:
+	for event_value in active_episode.get("events", []):
+		if event_value is Dictionary and str(event_value.get("id", "")) == event_id:
+			return event_value.duplicate(true)
+	return {}
+
+func _find_transfer_event(event_id: String) -> Dictionary:
+	for event_value in active_episode.get("transfer_events", []):
+		if event_value is Dictionary and str(event_value.get("id", "")) == event_id:
+			return event_value.duplicate(true)
+	return {}
+
+func _find_file(file_id: String) -> Dictionary:
+	for file_value in active_episode.get("file_catalogue", []):
+		if file_value is Dictionary and str(file_value.get("id", "")) == file_id:
+			return file_value.duplicate(true)
+	return {}
+
+func _has_map_place(place_id: String) -> bool:
+	var locations: Array = active_episode.get("map_locations", active_episode.get("ui_feature_content", {}).get("map_locations", []))
+	for place_value in locations:
+		if place_value is Dictionary and str(place_value.get("id", "")) == place_id:
+			return true
+	return false
+
+func _feature_is_available(feature_id: String) -> bool:
+	return str(runtime_state.get("features", {}).get(feature_id, "excluded")) == "unlocked"
+
+func _on_scheduled_event_due(event_id: String, payload: Dictionary) -> void:
+	var scheduled_events: Dictionary = runtime_state.get("scheduled_events", {})
+	scheduled_events.erase(event_id)
+	runtime_state["scheduled_events"] = scheduled_events
+	_persist_runtime_progress()
+	save_player()
+	dispatch_event(event_id, payload)
+
+func _on_call_state_changed(state: String, call_data: Dictionary) -> void:
+	call_state_changed.emit(state, call_data.duplicate(true))
+	match state:
+		"connected":
+			_dispatch_trigger("on_call_accepted", call_data)
+		"declined":
+			_dispatch_trigger("on_call_declined", call_data)
+		"ended":
+			_dispatch_trigger("on_call_ended", call_data)
+		"missed":
+			_dispatch_trigger("on_call_missed", call_data)
+		"interrupted":
+			_dispatch_trigger("on_call_interrupted", call_data)
+		"voicemail":
+			_dispatch_trigger("on_voicemail", call_data)
+		"scripted_answer":
+			_dispatch_trigger("on_scripted_call_answer", call_data)
+		"character_to_character_activity":
+			_dispatch_trigger("on_character_call_activity", call_data)
+
+func _start_new_session() -> void:
+	_command_sequence += 1
+	session_id = str(Time.get_ticks_usec()) + "-" + str(_command_sequence)
+
+func _accept(data: Dictionary = {}) -> Dictionary:
+	return {"status": "accepted", "data": data}
+
+func _reject(code: String, message: String) -> Dictionary:
+	return {"status": "rejected", "code": code, "message": message}
+
+func _exit_tree() -> void:
+	if is_instance_valid(scheduler):
+		scheduler.cancel_all()
+	active_episode.clear()
+	_processed_commands.clear()

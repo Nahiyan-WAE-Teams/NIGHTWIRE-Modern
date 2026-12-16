@@ -6,9 +6,9 @@ concurrency:
 
 on:
   push:
-    branches: [main]
+    branches: [main, engine-development]
   pull_request:
-    branches: [main]
+    branches: [main, engine-development]
   workflow_dispatch:
 
 jobs:
@@ -36,6 +36,15 @@ jobs:
         run: |
           godot --headless --path . --script res://tests/ui_navigation_smoke.gd --quit-after 6000 2>&1 | tee /tmp/nightwire-ui-smoke.log
           grep -q 'NIGHTWIRE_UI_SMOKE_TEST: PASS' /tmp/nightwire-ui-smoke.log
+          # Godot reports one known teardown resource warning from transient UI
+          # presentation timers; script/runtime errors remain fatal.
+          if grep -E 'SCRIPT ERROR:|ERROR:' /tmp/nightwire-ui-smoke.log | grep -v 'resources still in use at exit'; then exit 1; fi
+
+      - name: Exercise episode runtime, state, conditions and transactions
+        run: |
+          godot --headless --path . --script res://tests/engine_runtime_smoke.gd --quit-after 6000 2>&1 | tee /tmp/nightwire-engine-smoke.log
+          grep -q 'NIGHTWIRE_ENGINE_SMOKE_TEST: PASS' /tmp/nightwire-engine-smoke.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' /tmp/nightwire-engine-smoke.log; then exit 1; fi
 
       - name: Confirm main scene is configured
         run: grep -q 'run/main_scene="res://scenes/main.tscn"' project.godot
