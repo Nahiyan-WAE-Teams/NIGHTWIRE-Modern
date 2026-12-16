@@ -113,6 +113,8 @@ static func show_episode_choice_sheet(layer: CanvasLayer, choices: Array, choose
 		if not option_value is Dictionary:
 			continue
 		var option_data: Dictionary = option_value.duplicate(true)
+		if not bool(option_data.get("condition_met", true)):
+			continue
 		var label_text := str(option_data.get("text", ""))
 		var cost_type := str(option_data.get("cost_type", "invalid"))
 		if label_text.is_empty() or cost_type not in ["free", "premium"]:
