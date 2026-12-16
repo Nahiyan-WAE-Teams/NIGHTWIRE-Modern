@@ -280,6 +280,32 @@ func _run() -> void:
 	await process_frame
 	print("PLAYER_CALL_AND_VOICEMAIL_OK")
 
+	app.call("configure_conversation", {"id": "call_contact_chat", "name": "Eric", "messages": []})
+	app.call("configure_call_system", {"player_to_character": true}, [
+		{"id": "eric_call", "number": "+1 555 010", "conversation_id": "call_contact_chat", "enabled": true, "condition_met": true, "available": true, "response_mode": "unavailable"}
+	])
+	var resolved_call_contact: Dictionary = app.call("_find_episode_call_contact", "", "call_contact_chat")
+	if resolved_call_contact.is_empty():
+		_fail("Episode-enabled, available chat call contact was not resolved")
+		return
+	app.call("configure_call_system", {"player_to_character": true}, [
+		{"id": "eric_call", "number": "+1 555 010", "conversation_id": "call_contact_chat", "enabled": true, "condition_met": false, "available": true}
+	])
+	var unavailable_call_contact: Dictionary = app.call("_find_episode_call_contact", "", "call_contact_chat")
+	if not unavailable_call_contact.is_empty():
+		_fail("Call contact must remain hidden when its episode condition is not met")
+		return
+	app.call("configure_call_system", {"character_to_character": true}, [])
+	app.call("present_character_to_character_call", {"condition_met": true, "visible_to_player": false, "summary": "Hidden call"})
+	if _contains_text(app.get("notification_layer"), "Hidden call"):
+		_fail("Character-to-character call must not be surfaced when episode visibility is false")
+		return
+	app.call("present_character_to_character_call", {"condition_met": true, "visible_to_player": true, "summary": "Eric called Dan"})
+	if not _contains_text(app.get("notification_layer"), "Eric called Dan"):
+		_fail("Visible character-to-character call event was not surfaced")
+		return
+	print("EPISODE_CALL_CONTACTS_AND_CHARACTER_CALL_VISIBILITY_OK")
+
 
 	# Build the chat controls, then isolate the message-send assertion from fixtures.
 	app.call("show_screen", "chat")
