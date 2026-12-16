@@ -858,6 +858,27 @@ func _run() -> void:
 	app.call("_close_drawer")
 	await create_timer(0.35).timeout
 
+	# Exercise the responsive canvas at compact, reference and tall portrait logical sizes.
+	var window := app.get_window()
+	var original_scale_size := window.content_scale_size
+	for layout_size in [Vector2i(360, 800), Vector2i(480, 1066), Vector2i(432, 960)]:
+		window.content_scale_size = layout_size
+		for layout_screen in ["home", "chat", "profile", "apps", "shop"]:
+			app.call("show_screen", layout_screen)
+			await process_frame
+			var viewport_size := app.get_viewport().get_visible_rect().size
+			var layout_root := app.get("root_layer") as Control
+			var page := layout_root.get_child(1) as Control
+			if viewport_size.x <= 0.0 or viewport_size.y <= 0.0 or page.size.x <= 0.0 or page.size.y <= 0.0:
+				_fail("Responsive layout produced an empty viewport or page at %s on %s" % [str(layout_size), layout_screen])
+				return
+			if page.size.x > viewport_size.x + 2.0 or page.size.y > viewport_size.y + 2.0:
+				_fail("Screen root exceeded its viewport at %s on %s" % [str(layout_size), layout_screen])
+				return
+	window.content_scale_size = original_scale_size
+	await process_frame
+	print("RESPONSIVE_PORTRAIT_LAYOUT_SMOKE_OK")
+
 	app.queue_free()
 	await process_frame
 	print("NIGHTWIRE_UI_SMOKE_TEST: PASS")
