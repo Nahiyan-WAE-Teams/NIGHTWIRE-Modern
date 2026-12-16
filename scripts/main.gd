@@ -135,7 +135,7 @@ func _ready() -> void:
 	add_child(episode_runtime)
 	episode_runtime.attach_ui(self)
 	episode_runtime.notification_requested.connect(_on_runtime_notification_requested)
-	episode_runtime.call_requested.connect(_on_runtime_call_requested)
+	episode_runtime.call_state_changed.connect(_on_runtime_call_state_changed)
 	var saved_player_state := episode_runtime.load_player()
 	if str(saved_player_state.get("status", "")) == "accepted":
 		var saved_data: Dictionary = episode_runtime.player_state.snapshot()
@@ -193,19 +193,48 @@ func _on_runtime_notification_requested(data: Dictionary) -> void:
 		func(): pass
 	)
 
-func _on_runtime_call_requested(contact: Dictionary) -> void:
-	if str(contact.get("direction", "")) != "player_to_character":
-		return
-	present_player_call(
-		str(contact.get("number", "")),
-		str(contact.get("response_mode", "unavailable")),
-		int(contact.get("ring_duration_seconds", 18)),
-		str(contact.get("avatar_asset", "")),
-		str(contact.get("voicemail_asset", "")),
-		str(contact.get("announcement", "")),
-		str(contact.get("transcript", "")),
-		str(contact.get("scripted_audio_asset", ""))
-	)
+func _on_runtime_call_state_changed(state: String, call_data: Dictionary) -> void:
+	match state:
+		"outgoing_ringing":
+			present_player_call(
+				str(call_data.get("number", "")),
+				str(call_data.get("response_mode", "unavailable")),
+				int(call_data.get("ring_duration_seconds", 18)),
+				str(call_data.get("avatar_asset", "")),
+				str(call_data.get("voicemail_asset", "")),
+				str(call_data.get("announcement", "")),
+				str(call_data.get("transcript", "")),
+				str(call_data.get("scripted_audio_asset", ""))
+			)
+		"incoming_ringing":
+			present_incoming_call(
+				str(call_data.get("number", "")),
+				int(call_data.get("duration_seconds", 40)),
+				str(call_data.get("avatar_asset", "")),
+				str(call_data.get("character_id", ""))
+			)
+		"voicemail":
+			show_screen("voicemail")
+			_play_voicemail_audio()
+		"scripted_answer":
+			var scripted_stream: AudioStream = null
+			if not scripted_call_audio_path.is_empty() and ResourceLoader.exists(scripted_call_audio_path):
+				scripted_stream = load(scripted_call_audio_path) as AudioStream
+			if scripted_stream == null:
+				push_warning("Scripted call answer has no valid voice asset; keeping the call in the non-connected Calling state.")
+				return
+			show_screen("scripted_call")
+			_play_scripted_call_audio(scripted_stream, outgoing_call_token)
+		"connected":
+			active_call_seconds = 0
+			show_screen("active_call")
+		"declined", "missed", "ended", "interrupted", "no_answer":
+			if str(call_data.get("previous_state", "")) == "connected":
+				_finish_episode_call_ui()
+			else:
+				_hang_up_outgoing_call_ui()
+		"character_to_character_activity":
+			present_character_to_character_call(call_data)
 
 ## Episode data configures feature states; screens query this before rendering entry points.
 func configure_episode_features(feature_states: Dictionary) -> void:
@@ -2215,6 +2244,8 @@ func present_player_call(number: String, response_mode: String = "unavailable", 
 	scripted_call_transcript = scripted_transcript
 	voicemail_message = announcement if not announcement.is_empty() else "This person is not available at the moment. Please leave a voicemail."
 	show_screen("outgoing_call")
+	if is_instance_valid(episode_runtime) and not episode_runtime.active_episode_id.is_empty():
+		return
 	if outgoing_call_mode == "voicemail":
 		var ring_timer := get_tree().create_timer(float(outgoing_call_ring_duration))
 		ring_timer.timeout.connect(func():
@@ -2268,7 +2299,13 @@ func _build_outgoing_call_screen(page: VBoxContainer) -> void:
 	_call_action_button(canvas, "☎", Color("#C62828"), 0.41, 0.72, func(): _hang_up_outgoing_call())
 
 func _hang_up_outgoing_call() -> void:
-	if current_screen in ["outgoing_call", "scripted_call", "voicemail"]:
+	if is_instance_valid(episode_runtime) and not episode_runtime.active_episode_id.is_empty():
+		request_engine_command("call.hangup", {})
+		return
+	_hang_up_outgoing_call_ui()
+
+func _hang_up_outgoing_call_ui() -> void:
+	if current_screen in ["outgoing_call", "scripted_call", "voicemail", "incoming_call", "active_call"]:
 		outgoing_call_token += 1
 		_stop_call_audio()
 		show_screen("chat")
@@ -2420,7 +2457,7 @@ func _build_episode_call_screen(page: VBoxContainer, active: bool) -> void:
 		)
 		canvas.add_child(timer)
 	else:
-		_call_action_button(canvas, "☎", Color("#C62828"), 0.23, 0.72, func(): show_screen("chat"), "Decline")
+		_call_action_button(canvas, "☎", Color("#C62828"), 0.23, 0.72, func(): _decline_episode_call(), "Decline")
 		_call_action_button(canvas, "☎", Color("#4CAF50"), 0.59, 0.72, func(): _accept_episode_call(), "Accept")
 
 func _call_action_button(parent: Control, symbol: String, tint: Color, x: float, y: float, action: Callable, caption: String = "") -> Button:
@@ -2448,10 +2485,29 @@ func _call_action_button(parent: Control, symbol: String, tint: Color, x: float,
 	return button
 
 func _accept_episode_call() -> void:
+	if is_instance_valid(episode_runtime) and not episode_runtime.active_episode_id.is_empty():
+		var result := request_engine_command("call.accept", {})
+		if str(result.get("status", "")) != "accepted":
+			_toast(str(result.get("message", "Call could not be accepted.")))
+		return
 	active_call_seconds = 0
 	show_screen("active_call")
 
+func _decline_episode_call() -> void:
+	if is_instance_valid(episode_runtime) and not episode_runtime.active_episode_id.is_empty():
+		var result := request_engine_command("call.decline", {})
+		if str(result.get("status", "")) != "accepted":
+			_toast(str(result.get("message", "Call could not be declined.")))
+		return
+	show_screen("chat")
+
 func _finish_episode_call() -> void:
+	if is_instance_valid(episode_runtime) and not episode_runtime.active_episode_id.is_empty():
+		request_engine_command("call.hangup", {})
+		return
+	_finish_episode_call_ui()
+
+func _finish_episode_call_ui() -> void:
 	if current_screen != "active_call":
 		return
 	var post_call_messages: Array = active_conversation.get("post_call_messages", [])
