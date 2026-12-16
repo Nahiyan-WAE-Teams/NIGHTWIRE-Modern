@@ -1293,8 +1293,29 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 		chat_scroll.call_deferred("ensure_control_visible", stack.get_child(stack.get_child_count() - 2))
 
 func _open_response_choices() -> void:
-	NightwireUIOverlays.show_choice_sheet(choice_layer, ["I need to know the truth.", "Who is this?", "I don't have time for this."], func(choice: String):
-		chat_messages.append({"text": choice, "incoming": false, "timestamp": _current_timestamp()})
+	var episode_choices: Array = active_conversation.get("choices", [])
+	if episode_choices.is_empty():
+		return
+	NightwireUIOverlays.show_episode_choice_sheet(choice_layer, episode_choices, func(choice: Dictionary):
+		var choice_id := str(choice.get("id", ""))
+		var choice_text := str(choice.get("text", ""))
+		var cost_type := str(choice.get("cost_type", "invalid"))
+		if choice_id.is_empty() or choice_text.is_empty():
+			_toast("This response is unavailable.")
+			return
+		if cost_type == "premium":
+			var price := int(choice.get("price", 0))
+			if price <= 0:
+				_toast("This premium response is unavailable.")
+			elif gems < price:
+				_toast("Not enough diamonds.")
+			else:
+				_show_info_dialog("PREMIUM CHOICE", "Premium choice purchasing is not connected yet. No diamonds were deducted.")
+			return
+		if cost_type != "free":
+			_toast("This response is unavailable.")
+			return
+		chat_messages.append({"text": choice_text, "incoming": false, "timestamp": _current_timestamp(), "choice_id": choice_id})
 		show_screen("chat")
 	)
 
