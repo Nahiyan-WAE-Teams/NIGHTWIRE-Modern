@@ -42,12 +42,13 @@
   "call_contacts": [
     {"id": "mara_call", "character_id": "mara", "direction": "player_to_character", "enabled": true, "available": true, "condition": true, "number": "+100000000"}
   ],
-  "file_sharing": {"player_to_character": true, "character_to_player": false},
+  "file_sharing": {"player_to_character": true, "character_to_player": true},
   "file_catalogue": [
     {"id": "field_note", "filename": "field_note.pdf", "category": "document", "size_bytes": 1024, "asset": "media/field_note.pdf"}
   ],
   "transfer_events": [
-    {"id": "send_field_note", "file_id": "field_note", "direction": "player_to_character", "conversation_id": "intro_chat", "trigger": "player_select", "condition": true, "visible_to_player": true}
+    {"id": "send_field_note", "file_id": "field_note", "direction": "player_to_character", "conversation_id": "intro_chat", "trigger": "player_select", "condition": true, "visible_to_player": true},
+    {"id": "mara_sends_note", "file_id": "field_note", "direction": "character_to_player", "conversation_id": "intro_chat", "sender_id": "mara", "recipient_id": "player", "trigger": "episode_event", "condition": true, "visible_to_player": true}
   ],
   "map_locations": [
     {"id": "old_station", "name": "Old Station", "description": "A quiet platform."}
@@ -86,6 +87,21 @@
       "condition": true,
       "effects": [
         {"type": "reset_daily_rewards", "reward_ids": ["first_clue_reward"]}
+      ]
+    },
+    {
+      "id": "mara_sends_file",
+      "condition": true,
+      "effects": [
+        {"type": "create_file_transfer", "transfer": {"event_id": "mara_sends_note", "operation_id": "mara-note-001"}}
+      ]
+    },
+    {
+      "id": "call_accepted_event",
+      "trigger": {"type": "on_call_accepted"},
+      "condition": true,
+      "effects": [
+        {"type": "set_variable", "variable_id": "call_accepted", "value": true}
       ]
     }
   ],

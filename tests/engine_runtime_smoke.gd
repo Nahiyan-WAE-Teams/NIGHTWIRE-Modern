@@ -202,6 +202,14 @@ func _run() -> void:
 	if str(runtime.call_system.active_call.get("state", "")) != "missed":
 		_fail("Incoming call timeout did not transition to missed")
 		return
+	var accepted_incoming := runtime.call_system.receive_incoming({"direction": "character_to_player", "number": "+100000001"})
+	if str(accepted_incoming.get("status", "")) != "pending" or str(runtime.call_system.accept_incoming().get("status", "")) != "accepted":
+		_fail("Incoming call could not be accepted through the call state machine")
+		return
+	if not bool(runtime.runtime_state.get("variables", {}).get("call_accepted", false)):
+		_fail("Episode call-accepted trigger did not dispatch its configured event")
+		return
+	runtime.call_system.hangup()
 	var voicemail_start := runtime.call_system.start_outgoing({"direction": "player_to_character", "enabled": true, "available": true, "response_mode": "voicemail", "ring_duration_seconds": 0.04, "voicemail_duration_seconds": 0.04})
 	if str(voicemail_start.get("status", "")) != "pending":
 		_fail("Call manager did not start the episode-configured voicemail response")
@@ -231,6 +239,13 @@ func _run() -> void:
 		_fail("Episode transfer outcome did not update player state and notify the UI")
 		return
 	print("FILE_TRANSFER_PERMISSION_CANCELLATION_AND_DELIVERY_OK")
+	var created_transfers: Array[Dictionary] = []
+	runtime.file_transfer_created.connect(func(data: Dictionary): created_transfers.append(data))
+	var incoming_file_event := runtime.dispatch_event("mara_sends_file")
+	if str(incoming_file_event.get("status", "")) != "accepted" or created_transfers.size() != 1 or str(runtime.player_state.get_file_transfer("mara-note-001").get("direction", "")) != "character_to_player":
+		_fail("Episode-authored character-to-player file transfer was not created")
+		return
+	print("CHARACTER_TO_PLAYER_FILE_TRANSFER_OK")
 	print("REWARDS_MAP_CALL_AND_FILE_PERMISSIONS_OK")
 
 	if not runtime.schedule_event("delayed_tip", 0.05):
