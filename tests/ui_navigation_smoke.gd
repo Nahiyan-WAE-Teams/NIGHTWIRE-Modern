@@ -113,6 +113,81 @@ func _run() -> void:
 		return
 	print("EPISODE_MAP_PLACE_SELECTION_AND_ACTIONS_OK")
 
+	app.call("configure_ui_feature_content", {
+		"map_locations": [
+			{"id": "old_station", "name": "Old Station", "description": "A disused railway station.", "hours": "Open until 10 PM", "rating": 4.7, "review_count": 128, "rating_distribution": [{"stars": 5, "percent": 75}, {"stars": 4, "percent": 18}], "reviews": [{"name": "Alex", "rating": 5, "text": "A quiet place."}], "photos": ["res://missing_station_photo.png"]},
+			{"id": "city_archive", "name": "City Archive", "description": "Records from the old district.", "hours": "Open until 6 PM", "rating": 4.2, "review_count": 42}
+		],
+		"daily_rewards": [{"id": "daily_01", "title": "First Signal", "description": "+5 XP", "progress": 50, "claimable": true}],
+		"reward_reset": {"eligible": false, "description": "Next reset in 12 hours."},
+		"achievements": [{"id": "first_clue", "title": "First Clue", "description": "Find the first lead.", "completed": true}, {"id": "night_owl", "title": "Night Owl", "description": "Stay up late.", "completed": false, "progress": 35}],
+		"gallery_items": [{"title": "Station Photo", "type": "image", "asset": "res://missing_gallery_photo.png"}],
+		"shop_offers": [
+			{"gems": 10, "coins": "100 coins", "extra": "", "price": "$0.99"},
+			{"gems": 20, "coins": "200 coins", "extra": "BONUS", "price": "$1.99"},
+			{"gems": 30, "coins": "300 coins", "extra": "", "price": "$2.99"},
+			{"gems": 40, "coins": "400 coins", "extra": "BONUS", "price": "$3.99"}
+		],
+		"featured_shop_offers": [{"ribbon": "BEST VALUE", "extra": "LIMITED", "gift": "✦", "title": "Investigator Pack", "gems": "50 Diamonds", "coins": "500 Coins", "price": "$4.99"}]
+	})
+	app.call("show_screen", "puzzle")
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "First Signal") or not _contains_text(app.get("root_layer"), "CLAIM REWARD"):
+		_fail("Episode-configured daily reward card did not render")
+		return
+	var reset_button := _find_button(app.get("root_layer"), "RESET OPTIONS")
+	if not is_instance_valid(reset_button):
+		_fail("Daily reward reset options are missing")
+		return
+	reset_button.pressed.emit()
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "Next reset in 12 hours."):
+		_fail("Reward reset confirmation did not show episode reset eligibility")
+		return
+	for child in app.get_children():
+		if child is ConfirmationDialog and (child as ConfirmationDialog).title == "RESET DAILY REWARDS":
+			if not (child as ConfirmationDialog).get_ok_button().disabled:
+				_fail("Ineligible reward reset must disable confirmation")
+				return
+			child.queue_free()
+	app.call("show_screen", "achievements")
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "First Clue") or not _contains_text(app.get("root_layer"), "Night Owl"):
+		_fail("Episode achievement states did not render")
+		return
+	app.call("show_screen", "gallery")
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "Station Photo"):
+		_fail("Episode gallery media did not render")
+		return
+	var gallery_tile := _find_button(app.get("root_layer"), "Station Photo")
+	if is_instance_valid(gallery_tile):
+		gallery_tile.pressed.emit()
+		await process_frame
+		if str(app.get("current_screen")) != "gallery":
+			_fail("Unavailable gallery media must not open a broken viewer")
+			return
+	app.call("show_screen", "shop")
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "Investigator Pack") or not _contains_text(app.get("root_layer"), "10 GEMS"):
+		_fail("Episode shop offers did not render")
+		return
+	var more_offers_button := _find_button(app.get("root_layer"), "MORE OFFERS")
+	if not is_instance_valid(more_offers_button):
+		_fail("Shop expansion control is missing")
+		return
+	more_offers_button.pressed.emit()
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "HIDE OFFER DETAILS") or not _contains_text(app.get("root_layer"), "40 GEMS"):
+		_fail("Shop expansion did not reveal the complete configured offer list")
+		return
+	app.call("show_screen", "webfox")
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "Secure search") or not _contains_text(app.get("root_layer"), "SEARCH"):
+		_fail("WebFox search interface did not render")
+		return
+	print("DAILY_REWARDS_ACHIEVEMENTS_GALLERY_SHOP_WEBFOX_OK")
+
 	# Story entry points must be absent until episode story data is supplied.
 	app.call("show_screen", "home")
 	await process_frame
