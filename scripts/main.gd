@@ -35,6 +35,9 @@ var map_zoom_level := 1.0
 var map_saved_places: Array[String] = []
 var selected_map_location_id := ""
 var map_user_ratings: Dictionary = {}
+var last_map_share_payload := ""
+var webfox_last_query := ""
+var webfox_search_status := "idle"
 var call_number: LineEdit
 var call_status := "READY"
 var active_call_number := ""
@@ -54,6 +57,8 @@ var message_input: LineEdit
 var chat_scroll: ScrollContainer
 var chat_messages: Array[Dictionary] = []
 var active_conversation: Dictionary = {}
+var submitted_choice_ids: Dictionary = {}
+var choice_submission_pending := false
 var customize_tab := "BIO"
 var selected_avatar := 0
 var selected_frame := 0
@@ -75,6 +80,7 @@ var player_profile_data: Dictionary = {
 	"progress": []
 }
 var profile_scroll: ScrollContainer
+var player_name_input: LineEdit
 var consent_decided := false
 var consent_config := ConfigFile.new()
 var feature_state: NightwireUIFeatureState
@@ -110,11 +116,12 @@ var episode_call_contacts: Array[Dictionary] = []
 func _ready() -> void:
 	feature_state = NightwireUIFeatureState.new()
 	feature_state.configure_episode({})
-	# Restore the player's analytics decision across launches.
+	# Restore player preferences and identity across launches.
 	var consent_error := consent_config.load("user://nightwire_settings.cfg")
 	if consent_error == OK:
 		consent_decided = consent_config.get_value("privacy", "analytics_decided", false)
 		profile_bio = consent_config.get_value("profile", "bio", profile_bio)
+		player_profile_data["name"] = str(consent_config.get_value("profile", "display_name", player_profile_data.get("name", "Player")))
 		selected_avatar = int(consent_config.get_value("profile", "avatar", 0))
 		selected_frame = int(consent_config.get_value("profile", "frame", 0))
 		selected_background = int(consent_config.get_value("profile", "background", 0))
@@ -142,9 +149,15 @@ func is_ui_feature_visible(feature_id: String, show_locked_tile: bool = false) -
 ## Episode data can replace every character field and media item without changing the renderer.
 func configure_player_profile(profile_data: Dictionary) -> void:
 	player_profile_data = profile_data.duplicate(true)
+	# Episode data supplies the profile structure; the player's chosen display name wins.
+	if consent_config.has_section_key("profile", "display_name"):
+		player_profile_data["name"] = str(consent_config.get_value("profile", "display_name", "Player"))
+	elif str(player_profile_data.get("name", "")).strip_edges().is_empty():
+		player_profile_data["name"] = "Player"
 
 func configure_conversation(conversation_data: Dictionary) -> void:
 	_clear_all_episode_typing_events()
+	choice_submission_pending = false
 	active_conversation = conversation_data.duplicate(true)
 	chat_messages.clear()
 	for message_value in active_conversation.get("messages", []):
@@ -313,6 +326,7 @@ func _add_episode_banner(parent: VBoxContainer) -> void:
 	parent.add_child(banner)
 
 func _save_profile_preferences() -> void:
+	consent_config.set_value("profile", "display_name", str(player_profile_data.get("name", "Player")))
 	consent_config.set_value("profile", "bio", profile_bio)
 	consent_config.set_value("profile", "avatar", selected_avatar)
 	consent_config.set_value("profile", "frame", selected_frame)
@@ -1052,9 +1066,7 @@ func _build_profile(body: VBoxContainer) -> void:
 		notification_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		notification_row.add_child(notification_spacer)
 		var toggle := _button("ON" if achievement_notifications_enabled else "OFF", GREEN if achievement_notifications_enabled else FIELD, func():
-			achievement_notifications_enabled = not achievement_notifications_enabled
-			_save_profile_preferences()
-			show_screen("profile")
+			_show_notification_permission_dialog()
 		)
 		toggle.add_theme_color_override("font_color", Color("#20232C"))
 		toggle.custom_minimum_size = Vector2(62, 44)
@@ -1124,6 +1136,27 @@ func _build_customize(body: VBoxContainer) -> void:
 	body.add_child(tabs)
 
 	if customize_tab == "BIO":
+		body.add_child(_section("DISPLAY NAME", Color("#20232C")))
+		var name_row := HBoxContainer.new()
+		name_row.add_theme_constant_override("separation", 8)
+		player_name_input = LineEdit.new()
+		player_name_input.name = "PlayerDisplayNameInput"
+		player_name_input.placeholder_text = "Enter your display name"
+		player_name_input.text = str(player_profile_data.get("name", "Player"))
+		player_name_input.max_length = 24
+		player_name_input.custom_minimum_size.y = 46
+		player_name_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_row.add_child(player_name_input)
+		var save_name_button := _button("SAVE", ACCENT, func():
+			_save_player_display_name(player_name_input.text)
+		)
+		save_name_button.custom_minimum_size = Vector2(82, 46)
+		name_row.add_child(save_name_button)
+		body.add_child(name_row)
+		player_name_input.text_changed.connect(func(value: String):
+			var preview_value := value.strip_edges()
+			preview_name.text = (preview_value if not preview_value.is_empty() else "YOUR PROFILE") + "  •  " + str(player_profile_data.get("identifier", ""))
+		)
 		var editable_fields: Array = player_profile_data.get("fields", [])
 		for field_value in editable_fields:
 			var field_data: Dictionary = field_value if field_value is Dictionary else {}
@@ -1152,7 +1185,7 @@ func _build_customize(body: VBoxContainer) -> void:
 			var tile_color := Color("#4B3A68") if is_selected else Color("#29364A") if owned else Color("#20283A")
 			var tile := _button("", tile_color, func():
 				if not owned:
-					_toast("Unlock " + str(item["name"]) + " for " + str(item["price"]) + " gems. Store connection comes later.")
+					_show_cosmetic_unlock_dialog(item, customize_tab)
 					return
 				if customize_tab == "AVATAR":
 					selected_avatar = index
@@ -1164,6 +1197,7 @@ func _build_customize(body: VBoxContainer) -> void:
 				show_screen("customize")
 			)
 			tile.custom_minimum_size = Vector2(0, 132 if customize_tab == "AVATAR" else 180)
+			tile.name = "CosmeticTile_" + str(item.get("id", index))
 			var asset_path := str(item.get("asset", ""))
 			if ResourceLoader.exists(asset_path):
 				var artwork := TextureRect.new()
@@ -1190,6 +1224,27 @@ func _build_customize(body: VBoxContainer) -> void:
 			tile.add_child(tile_caption)
 			grid.add_child(tile)
 		body.add_child(grid)
+
+func _save_player_display_name(raw_name: String) -> void:
+	var clean_name := raw_name.strip_edges()
+	if clean_name.is_empty():
+		_toast("Your display name cannot be empty.")
+		return
+	if clean_name.length() > 24:
+		clean_name = clean_name.substr(0, 24)
+	player_profile_data["name"] = clean_name
+	_save_profile_preferences()
+	show_screen("customize")
+	_toast("Display name saved.")
+
+func _show_cosmetic_unlock_dialog(item: Dictionary, category: String) -> void:
+	var dialog := AcceptDialog.new()
+	dialog.title = "LOCKED " + category
+	dialog.dialog_text = str(item.get("name", "This item")) + " costs " + str(item.get("price", 0)) + " gems.\n\nStore purchases are not connected yet. No gems have been deducted."
+	add_child(dialog)
+	dialog.confirmed.connect(func(): dialog.queue_free())
+	dialog.canceled.connect(func(): dialog.queue_free())
+	dialog.popup_centered(Vector2i(340, 190))
 
 func _add_bio_editor_row(parent: VBoxContainer, key: String, placeholder: String) -> void:
 	var current_value := str(profile_bio.get(key, ""))
@@ -1297,7 +1352,7 @@ func _build_settings(body: VBoxContainer) -> void:
 		var value: String = str(entry)
 		_card_row(body, value, "›", func(): _handle_drawer_action(value), true)
 	body.add_child(_section("PREFERENCES", Color("#B8A0E8")))
-	for entry in ["Language: English", "Subtitles: " + ("On" if subtitles_enabled else "Off")]:
+	for entry in ["Language: English", "Subtitles: " + ("On" if subtitles_enabled else "Off"), "Notifications: " + ("On" if achievement_notifications_enabled else "Off")]:
 		var value: String = str(entry)
 		_card_row(body, value, "›", func(): _handle_drawer_action(value), true)
 	body.add_child(_section("SUPPORT & PRIVACY", Color("#B8A0E8")))
@@ -1886,14 +1941,36 @@ func _format_attachment_size(size_bytes: int) -> String:
 	return "%.1f MB" % (float(size_bytes) / 1048576.0)
 
 func _open_response_choices() -> void:
+	if choice_submission_pending:
+		return
 	var episode_choices: Array = active_conversation.get("choices", [])
 	if episode_choices.is_empty():
 		return
-	NightwireUIOverlays.show_episode_choice_sheet(choice_layer, episode_choices, func(choice: Dictionary):
+	var conversation_id := str(active_conversation.get("id", active_conversation.get("name", "conversation")))
+	var prompt_id := str(active_conversation.get("choice_prompt_id", "default"))
+	var available_choices: Array = []
+	for choice_value in episode_choices:
+		if not choice_value is Dictionary:
+			continue
+		var choice_data: Dictionary = choice_value
+		var choice_id := str(choice_data.get("id", ""))
+		if choice_id.is_empty() or not bool(choice_data.get("condition_met", true)):
+			continue
+		var submission_key := conversation_id + "::" + prompt_id + "::" + choice_id
+		if submitted_choice_ids.has(submission_key):
+			continue
+		available_choices.append(choice_data.duplicate(true))
+	if available_choices.is_empty():
+		_toast("No responses are currently available.")
+		return
+	NightwireUIOverlays.show_episode_choice_sheet(choice_layer, available_choices, func(choice: Dictionary):
+		if choice_submission_pending:
+			return false
 		var choice_id := str(choice.get("id", ""))
 		var choice_text := str(choice.get("text", ""))
 		var cost_type := str(choice.get("cost_type", "invalid"))
-		if choice_id.is_empty() or choice_text.is_empty():
+		var submission_key := conversation_id + "::" + prompt_id + "::" + choice_id
+		if choice_id.is_empty() or choice_text.is_empty() or not bool(choice.get("condition_met", true)) or submitted_choice_ids.has(submission_key):
 			_toast("This response is unavailable.")
 			return false
 		if cost_type == "premium":
@@ -1908,7 +1985,10 @@ func _open_response_choices() -> void:
 		if cost_type != "free":
 			_toast("This response is unavailable.")
 			return false
-		chat_messages.append({"text": choice_text, "incoming": false, "timestamp": _current_timestamp(), "choice_id": choice_id})
+		choice_submission_pending = true
+		submitted_choice_ids[submission_key] = true
+		chat_messages.append({"text": choice_text, "incoming": false, "timestamp": _current_timestamp(), "choice_id": choice_id, "choice_prompt_id": prompt_id})
+		choice_submission_pending = false
 		show_screen("chat")
 		return true
 	)
@@ -2397,10 +2477,12 @@ func _build_dedicated_feature_screen(page: VBoxContainer, screen_id: String) -> 
 			fox_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			fox_box.add_child(fox_title)
 			var web_input := LineEdit.new()
+			web_input.name = "WebFoxSearchInput"
 			web_input.placeholder_text = "Search the web"
 			web_input.custom_minimum_size.y = 48
 			fox_box.add_child(web_input)
-			var search_button := _button("SEARCH", PURPLE, func(): _toast("WebFox search service is not connected in this UI phase."))
+			var search_button := _button("SEARCH", PURPLE, func(): _submit_webfox_search(web_input.text))
+			web_input.text_submitted.connect(_submit_webfox_search)
 			fox_box.add_child(search_button)
 			body.add_child(fox_card)
 		"map":
@@ -2451,6 +2533,28 @@ func _build_dedicated_feature_screen(page: VBoxContainer, screen_id: String) -> 
 				body.add_child(_label("No gallery media is available in this episode.", 12, MUTED))
 			else:
 				body.add_child(grid)
+
+func _submit_webfox_search(raw_query: String) -> void:
+	var query := raw_query.strip_edges()
+	if query.is_empty():
+		webfox_search_status = "invalid"
+		_toast("Enter a search term.")
+		return
+	webfox_last_query = query
+	webfox_search_status = "unavailable"
+	_toast("WebFox search is not connected yet. No search results were generated.")
+
+func _share_map_place(location: Dictionary) -> void:
+	var place_name := str(location.get("name", "Unknown place"))
+	var description := str(location.get("description", ""))
+	var hours := str(location.get("hours", ""))
+	last_map_share_payload = place_name
+	if not description.is_empty():
+		last_map_share_payload += "\n" + description
+	if not hours.is_empty():
+		last_map_share_payload += "\n" + hours
+	DisplayServer.clipboard_set(last_map_share_payload)
+	_toast("Place details copied. Paste them into your preferred sharing app.")
 
 func _build_episode_map(body: VBoxContainer) -> void:
 	var locations: Array = ui_feature_content.get("map_locations", [])
@@ -2621,7 +2725,7 @@ func _populate_map_place_sheet(sheet: VBoxContainer, location: Dictionary) -> vo
 		show_screen("map")
 	))
 	action_row.add_child(_button("↗  SHARE", NAVY, func():
-		_toast("Place details are ready to share when sharing is connected.")
+		_share_map_place(location)
 	))
 	sheet.add_child(action_row)
 
@@ -2818,6 +2922,8 @@ func _handle_drawer_action(message: String) -> void:
 			_show_language_selector()
 		"Subtitles: Off", "Subtitles: On":
 			_show_subtitle_toggle()
+		"Notifications: Off", "Notifications: On":
+			_show_notification_permission_dialog()
 		"OPEN HELP CENTER":
 			_show_info_dialog("HELP CENTER", "Help and support destinations will be configured before release.")
 		"Privacy Policy":
@@ -2949,6 +3055,24 @@ func _show_language_selector() -> void:
 	)
 	dialog.canceled.connect(func(): dialog.queue_free())
 	dialog.popup_centered(Vector2i(320, 180))
+
+func _show_notification_permission_dialog() -> void:
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "ACHIEVEMENT NOTIFICATIONS"
+	dialog.dialog_text = "In-game achievement alerts are currently " + ("enabled." if achievement_notifications_enabled else "disabled.") + "\n\nThis preference is saved on this device. Android system notification permission will be handled during Android integration; this UI preview does not request OS permission."
+	dialog.ok_button_text = "DISABLE" if achievement_notifications_enabled else "ENABLE"
+	dialog.cancel_button_text = "CLOSE"
+	add_child(dialog)
+	dialog.confirmed.connect(func():
+		achievement_notifications_enabled = not achievement_notifications_enabled
+		_save_profile_preferences()
+		dialog.queue_free()
+		if current_screen in ["profile", "settings"]:
+			show_screen(current_screen)
+		_toast("Achievement notification preference saved.")
+	)
+	dialog.canceled.connect(func(): dialog.queue_free())
+	dialog.popup_centered(Vector2i(360, 230))
 
 func _show_subtitle_toggle() -> void:
 	var dialog := ConfirmationDialog.new()

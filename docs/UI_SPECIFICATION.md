@@ -213,7 +213,7 @@ Interactions:
 
 - [x] All 11 screens implemented with original NIGHTWIRE/WAE STUDIO branding.
 - [x] Responsive portrait layout smoke-tested at reference and alternate logical Android aspect ratios.
-- [ ] Every navigation and back path works.
+- [x] Every navigation and back path works.
 - [x] Every visible action has a real action, an explicit disabled state, or a documented honest placeholder.
 - [x] Empty/loading/error/offline and locked/owned states are designed where applicable.
 - [x] Drawer, toast, notification and choice-sheet overlays have dismissal/interaction coverage.
@@ -224,13 +224,13 @@ Interactions:
 
 ## Current implementation snapshot
 
-The current branch contains a navigable UI implementation for all eleven specified screens, shared theme/components, a settings drawer, toast/push-notification/choice overlays, local profile preference persistence, and a replaceable asset catalogue. A headless navigation smoke test is included in CI alongside Godot parsing and startup validation.
+The current branch contains a navigable UI implementation for all specified screens and feature surfaces, shared theme/components, settings drawer, toast/push-notification/choice overlays, local player profile preference persistence, replaceable asset catalogue, episode-aware feature visibility, and shared chat/call/attachment renderers. Profile customization now includes a persistent display-name editor; WebFox validates search input; Map provides a clipboard share fallback; notification preferences and locked cosmetics have explicit interaction states; episode choices filter unmet conditions and reject insufficient/duplicate submissions.
 
-This is a UI-complete prototype awaiting final device and media-asset acceptance, not a release-complete game:
+The UI implementation and headless acceptance gate passed on 16 December 2026. The full UI-to-engine mapping is frozen in `docs/UI_ENGINE_MAPPING.md`. This is not a release-complete game:
 - Final character, episode, shop and app artwork has not been supplied.
-- Store purchases, episode-backed calls/messages, account actions, cloud saves and platform sharing are intentionally not connected.
-- Android safe-area, keyboard, scrolling and physical touch validation is still required.
-- Do not begin engine or episode-system implementation until the remaining acceptance items are closed and the UI contract is frozen.
+- Store purchases, episode-backed message/call transactions, account actions, cloud saves, native share sheet and WebFox backend search are intentionally not connected.
+- Android safe-area, keyboard, scrolling, physical touch, OS notification permission and real audio/video playback validation are deferred until the first complete Android build.
+- Engine implementation may now begin against the frozen contract; no APK/AAB is to be exported until the complete-game gate.
 
 ---
 

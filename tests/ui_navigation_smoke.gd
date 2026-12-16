@@ -1,12 +1,19 @@
 extends SceneTree
 ## Headless navigation smoke test. Every failure exits immediately instead of hanging CI.
 
+var watchdog: Timer
+
 func _initialize() -> void:
-	call_deferred("_run")
-	create_timer(90.0).timeout.connect(func():
+	watchdog = Timer.new()
+	watchdog.one_shot = true
+	watchdog.wait_time = 90.0
+	root.add_child(watchdog)
+	watchdog.timeout.connect(func():
 		push_error("UI smoke test watchdog expired")
 		quit(2)
 	)
+	watchdog.start()
+	call_deferred("_run")
 
 func _fail(message: String) -> void:
 	push_error(message)
@@ -36,6 +43,24 @@ func _find_option_button(node: Node) -> OptionButton:
 		return node as OptionButton
 	for child in node.get_children():
 		var found := _find_option_button(child)
+		if is_instance_valid(found):
+			return found
+	return null
+
+func _find_named_line_edit(node: Node, target_name: String) -> LineEdit:
+	if node is LineEdit and node.name == target_name:
+		return node as LineEdit
+	for child in node.get_children():
+		var found := _find_named_line_edit(child, target_name)
+		if is_instance_valid(found):
+			return found
+	return null
+
+func _find_named_button(node: Node, target_name: String) -> Button:
+	if node is Button and node.name == target_name:
+		return node as Button
+	for child in node.get_children():
+		var found := _find_named_button(child, target_name)
 		if is_instance_valid(found):
 			return found
 	return null
@@ -124,6 +149,16 @@ func _run() -> void:
 	if int((app.get("map_user_ratings") as Dictionary).get("city_archive", 0)) != 1:
 		_fail("Selecting a map rating did not update player rating state")
 		return
+	var map_share_button := _find_button(app.get("root_layer"), "SHARE")
+	if not is_instance_valid(map_share_button):
+		_fail("Map place share action is missing")
+		return
+	map_share_button.pressed.emit()
+	await process_frame
+	if not str(app.get("last_map_share_payload")).contains("City Archive"):
+		_fail("Map place share action did not prepare the selected place details")
+		return
+	print("MAP_PLACE_SHARE_PREVIEW_OK")
 	print("EPISODE_MAP_PLACE_SELECTION_AND_ACTIONS_OK")
 
 	app.call("configure_ui_feature_content", {
@@ -220,6 +255,23 @@ func _run() -> void:
 	if not _contains_text(app.get("root_layer"), "Secure search") or not _contains_text(app.get("root_layer"), "SEARCH"):
 		_fail("WebFox search interface did not render")
 		return
+	var webfox_input := _find_named_line_edit(app.get("root_layer"), "WebFoxSearchInput")
+	var webfox_search_button := _find_button(app.get("root_layer"), "SEARCH")
+	if not is_instance_valid(webfox_input) or not is_instance_valid(webfox_search_button):
+		_fail("WebFox search input or action is missing")
+		return
+	webfox_search_button.pressed.emit()
+	await process_frame
+	if str(app.get("webfox_search_status")) != "invalid":
+		_fail("WebFox must reject an empty search query")
+		return
+	webfox_input.text = "NIGHTWIRE"
+	webfox_search_button.pressed.emit()
+	await process_frame
+	if str(app.get("webfox_last_query")) != "NIGHTWIRE" or str(app.get("webfox_search_status")) != "unavailable":
+		_fail("WebFox must record the query without fabricating search results while its service is disconnected")
+		return
+	print("WEBFOX_SEARCH_VALIDATION_OK")
 	print("DAILY_REWARDS_ACHIEVEMENTS_GALLERY_SHOP_WEBFOX_OK")
 
 	# Story entry points must be absent until episode story data is supplied.
@@ -336,6 +388,43 @@ func _run() -> void:
 		return
 	print("PLAYER_PROFILE_DATA_OK")
 
+	# Player identity is editable independently from episode-authored profile fields.
+	app.set("customize_tab", "BIO")
+	app.call("show_screen", "customize")
+	await process_frame
+	var display_name_input := _find_named_line_edit(app.get("root_layer"), "PlayerDisplayNameInput")
+	if not is_instance_valid(display_name_input):
+		_fail("Profile customization must expose a player display-name input")
+		return
+	display_name_input.text = "Test Player Updated"
+	var save_display_name_button := _find_button(app.get("root_layer"), "SAVE")
+	if not is_instance_valid(save_display_name_button):
+		_fail("Profile customization must expose a display-name save action")
+		return
+	save_display_name_button.pressed.emit()
+	await process_frame
+	var saved_player_profile: Dictionary = app.get("player_profile_data")
+	if str(saved_player_profile.get("name", "")) != "Test Player Updated":
+		_fail("Saving the display name did not update player profile state")
+		return
+	if str(app.get("consent_config").get_value("profile", "display_name", "")) != "Test Player Updated":
+		_fail("Player display name was not persisted to local profile preferences")
+		return
+	app.call("configure_player_profile", {
+		"name": "Episode Default Name",
+		"identifier": "PLAYER-01",
+		"fields": [{"key": "status", "placeholder": "About me"}]
+	})
+	if str((app.get("player_profile_data") as Dictionary).get("name", "")) != "Test Player Updated":
+		_fail("Episode profile configuration overwrote the player's saved display name")
+		return
+	app.call("show_screen", "profile")
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "Test Player Updated"):
+		_fail("Saved player display name was not rendered on the profile screen")
+		return
+	print("PLAYER_DISPLAY_NAME_EDIT_AND_PERSISTENCE_OK")
+
 	app.call("configure_character_media_folder", {
 		"title": "Test Character • Media",
 		"items": [
@@ -415,6 +504,38 @@ func _run() -> void:
 	if bool(app.get("subtitles_enabled")) or not _contains_text(app.get("root_layer"), "Subtitles: Off"):
 		_fail("Disabling subtitles must update the settings UI")
 		return
+
+	app.call("_handle_drawer_action", "Notifications: Off")
+	await process_frame
+	var notification_dialog: ConfirmationDialog
+	for child in app.get_children():
+		if child is ConfirmationDialog and (child as ConfirmationDialog).title == "ACHIEVEMENT NOTIFICATIONS":
+			notification_dialog = child as ConfirmationDialog
+			break
+	if not is_instance_valid(notification_dialog) or not str(notification_dialog.dialog_text).contains("Android system notification permission"):
+		_fail("Notification preferences must explain the separate Android system permission")
+		return
+	notification_dialog.get_ok_button().pressed.emit()
+	await process_frame
+	if not bool(app.get("achievement_notifications_enabled")) or not bool(app.get("consent_config").get_value("profile", "achievement_notifications", false)):
+		_fail("Enabling achievement notifications must persist the player preference")
+		return
+	app.call("_handle_drawer_action", "Notifications: On")
+	await process_frame
+	var disable_notification_dialog: ConfirmationDialog
+	for child in app.get_children():
+		if child is ConfirmationDialog and (child as ConfirmationDialog).title == "ACHIEVEMENT NOTIFICATIONS":
+			disable_notification_dialog = child as ConfirmationDialog
+			break
+	if not is_instance_valid(disable_notification_dialog):
+		_fail("Notification preference disable dialog did not open")
+		return
+	disable_notification_dialog.get_ok_button().pressed.emit()
+	await process_frame
+	if bool(app.get("achievement_notifications_enabled")):
+		_fail("Disabling achievement notifications did not update player state")
+		return
+	print("NOTIFICATION_PREFERENCE_DIALOG_OK")
 
 	var hidden_features := ["calls", "character_profiles", "media_folders", "achievements", "stories", "webfox", "map", "gallery", "puzzle"]
 	for feature_id in hidden_features:
@@ -505,6 +626,27 @@ func _run() -> void:
 		if str(app.get("current_screen")) != "customize":
 			_fail("Customization tab failed: " + tab)
 			return
+	app.set("customize_tab", "AVATAR")
+	app.call("show_screen", "customize")
+	await process_frame
+	var locked_avatar_tile := _find_named_button(app.get("root_layer"), "CosmeticTile_avatar_03")
+	if not is_instance_valid(locked_avatar_tile):
+		_fail("Locked avatar catalogue item is missing")
+		return
+	locked_avatar_tile.pressed.emit()
+	await process_frame
+	var cosmetic_dialog_found := false
+	for child in app.get_children():
+		if child is AcceptDialog and (child as AcceptDialog).title == "LOCKED AVATAR":
+			cosmetic_dialog_found = true
+			if not str((child as AcceptDialog).dialog_text).contains("10 gems") or not str((child as AcceptDialog).dialog_text).contains("No gems have been deducted"):
+				_fail("Locked cosmetic dialog must show its price and avoid claiming a purchase")
+				return
+			child.queue_free()
+	if not cosmetic_dialog_found:
+		_fail("Selecting a locked cosmetic must show its honest unlock dialog")
+		return
+	print("LOCKED_COSMETIC_DIALOG_OK")
 
 	app.call("show_screen", "chat")
 	await process_frame
@@ -946,17 +1088,20 @@ func _run() -> void:
 		return
 	print("PLAYER_FILE_PICKER_AND_PENDING_STATE_OK")
 	app.call("configure_conversation", {
+		"id": "choice_test_conversation",
+		"choice_prompt_id": "choice_prompt_01",
 		"name": "Test Character",
 		"messages": [],
 		"choices": [
 			{"id": "free_reply", "text": "I don't know", "cost_type": "free"},
-			{"id": "premium_silence", "text": "Say nothing", "cost_type": "premium", "currency": "diamonds", "price": 10}
+			{"id": "premium_silence", "text": "Say nothing", "cost_type": "premium", "currency": "diamonds", "price": 10},
+			{"id": "locked_reply", "text": "Not yet available", "cost_type": "free", "condition_met": false}
 		]
 	})
 	app.call("_open_response_choices")
 	await process_frame
-	if not _contains_text(app.get("choice_layer"), "I don't know") or not _contains_text(app.get("choice_layer"), "Say nothing") or not _contains_text(app.get("choice_layer"), "10"):
-		_fail("Episode-configured free and premium choices did not render with their labels and price")
+	if not _contains_text(app.get("choice_layer"), "I don't know") or not _contains_text(app.get("choice_layer"), "Say nothing") or not _contains_text(app.get("choice_layer"), "10") or _contains_text(app.get("choice_layer"), "Not yet available"):
+		_fail("Episode choices must render eligible free/premium options and hide unmet conditions")
 		return
 	var premium_gems_before := int(app.get("gems"))
 	var premium_button := _find_button(app.get("choice_layer"), "Say nothing")
@@ -965,8 +1110,23 @@ func _run() -> void:
 		return
 	premium_button.pressed.emit()
 	await process_frame
-	if app.get("choice_layer").get_child_count() == 0 or int(app.get("gems")) != premium_gems_before:
-		_fail("Unconnected premium purchase must preserve the choice sheet and never deduct diamonds")
+	if app.get("choice_layer").get_child_count() == 0 or int(app.get("gems")) != premium_gems_before or not _contains_text(app.get("toast_layer"), "Not enough diamonds."):
+		_fail("Insufficient premium balance must preserve the choice sheet and never deduct diamonds")
+		return
+	var free_choice_button := _find_button(app.get("choice_layer"), "I don't know")
+	if not is_instance_valid(free_choice_button):
+		_fail("Eligible free choice button was not found")
+		return
+	var messages_before_choice := (app.get("chat_messages") as Array).size()
+	free_choice_button.pressed.emit()
+	await process_frame
+	if (app.get("chat_messages") as Array).size() != messages_before_choice + 1:
+		_fail("Selecting a free episode choice must append exactly one player message")
+		return
+	app.call("_open_response_choices")
+	await process_frame
+	if _contains_text(app.get("choice_layer"), "I don't know"):
+		_fail("A previously submitted stable choice ID must not be offered again")
 		return
 	NightwireUIOverlays.close(app.get("choice_layer"))
 	await create_timer(0.35).timeout
@@ -1000,7 +1160,16 @@ func _run() -> void:
 	await process_frame
 	print("RESPONSIVE_PORTRAIT_LAYOUT_SMOKE_OK")
 
-	app.queue_free()
+	# Stop test-owned timers and tweens before releasing the scene. SceneTreeTimer
+	# instances cannot be cancelled, so the watchdog is a normal owned Timer node.
+	watchdog.stop()
+	watchdog.queue_free()
+	for tween in get_processed_tweens():
+		tween.kill()
+	# The test owns this instance and can free it immediately.
+	app.free()
+	app = null
+	packed = null
 	await process_frame
 	print("NIGHTWIRE_UI_SMOKE_TEST: PASS")
 	quit(0)
