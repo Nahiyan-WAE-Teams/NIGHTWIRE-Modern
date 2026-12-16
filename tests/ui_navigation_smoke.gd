@@ -414,7 +414,8 @@ func _run() -> void:
 	], [
 		{"id": "player_transfer_02", "file_id": "file_report_01", "direction": "player_to_character", "conversation_id": "outgoing_file_chat", "trigger": "player_select", "status": "available", "sender_id": "player", "recipient_id": "eric", "condition_met": true, "visible_to_player": true}
 	])
-	if not (app.call("_available_player_file_events") as Array).is_empty():
+	var denied_player_files: Array = app.call("_available_player_file_events")
+	if not denied_player_files.is_empty():
 		_fail("Player file picker must disappear when episode permission is denied")
 		return
 	print("PLAYER_FILE_PICKER_AND_PENDING_STATE_OK")
