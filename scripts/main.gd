@@ -1417,7 +1417,7 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 		typing_box.add_child(_label(typing_text, 10, Color("#D7D9E1")))
 		var typing_label := _label("●   ●   ●", 12, Color("#D7D9E1"), true)
 		typing_box.add_child(typing_label)
-		var typing_pulse := create_tween()
+		var typing_pulse := typing_label.create_tween()
 		typing_pulse.set_loops(2)
 		typing_pulse.tween_property(typing_label, "modulate:a", 0.35, 0.4)
 		typing_pulse.tween_property(typing_label, "modulate:a", 1.0, 0.4)
