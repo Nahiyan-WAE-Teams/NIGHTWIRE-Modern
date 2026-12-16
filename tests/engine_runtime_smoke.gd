@@ -140,7 +140,7 @@ func _run() -> void:
 	if str(choice_result.get("status", "")) != "accepted":
 		_fail("Free episode choice was not accepted")
 		return
-	if not runtime.player_state.get_flag("met_mara") or runtime.player_state.get_currency("coins") != 2 or notification_events.size() != 1:
+	if not bool(runtime.runtime_state.get("flags", {}).get("met_mara", false)) or runtime.player_state.get_currency("coins") != 2 or notification_events.size() != 1:
 		_fail("Choice outcome event did not apply its declarative effects")
 		return
 	var duplicate_choice := runtime.submit_command({
