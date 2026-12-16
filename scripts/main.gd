@@ -453,13 +453,14 @@ func _handle_back() -> void:
 		_close_drawer()
 		return
 	match current_screen:
-		"chat": show_screen("home")
-		"call": show_screen("apps")
+		"chat", "puzzle", "achievements", "story", "shop": show_screen("home")
+		"call", "webfox", "map", "gallery": show_screen("apps")
 		"incoming_call": show_screen("chat")
 		"active_call": _finish_episode_call()
 		"outgoing_call", "scripted_call", "voicemail": _hang_up_outgoing_call()
-		"shop": show_screen("home")
 		"customize": show_screen("profile")
+		"character_profile": show_screen("chat")
+		"media_folder": show_screen("character_profile" if is_ui_feature_visible("character_profiles") else "chat")
 		"profile", "apps", "settings": show_screen("home")
 		"consent": show_screen("title")
 		"title": return
