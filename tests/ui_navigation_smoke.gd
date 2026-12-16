@@ -290,6 +290,24 @@ func _run() -> void:
 		_fail("Chat send interaction failed")
 		return
 
+	if bool(app.get("typing_preview_active")):
+		_fail("Sending a player message must not automatically trigger character typing")
+		return
+	app.call("configure_conversation", {
+		"name": "Test Character",
+		"messages": [],
+		"choices": [
+			{"id": "free_reply", "text": "I don't know", "cost_type": "free"},
+			{"id": "premium_silence", "text": "Say nothing", "cost_type": "premium", "currency": "diamonds", "price": 10}
+		]
+	})
+	app.call("_open_response_choices")
+	await process_frame
+	if not _contains_text(app.get("choice_layer"), "I don't know") or not _contains_text(app.get("choice_layer"), "Say nothing") or not _contains_text(app.get("choice_layer"), "10"):
+		_fail("Episode-configured free and premium choices did not render with their labels and price")
+		return
+	NightwireUIOverlays.close(app.get("choice_layer"))
+	await create_timer(0.35).timeout
 	app.call("_open_drawer")
 	await process_frame
 	var drawer_layer := app.get("drawer_layer") as CanvasLayer
