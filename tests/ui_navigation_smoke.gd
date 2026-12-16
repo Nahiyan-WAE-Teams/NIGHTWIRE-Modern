@@ -1088,17 +1088,20 @@ func _run() -> void:
 		return
 	print("PLAYER_FILE_PICKER_AND_PENDING_STATE_OK")
 	app.call("configure_conversation", {
+		"id": "choice_test_conversation",
+		"choice_prompt_id": "choice_prompt_01",
 		"name": "Test Character",
 		"messages": [],
 		"choices": [
 			{"id": "free_reply", "text": "I don't know", "cost_type": "free"},
-			{"id": "premium_silence", "text": "Say nothing", "cost_type": "premium", "currency": "diamonds", "price": 10}
+			{"id": "premium_silence", "text": "Say nothing", "cost_type": "premium", "currency": "diamonds", "price": 10},
+			{"id": "locked_reply", "text": "Not yet available", "cost_type": "free", "condition_met": false}
 		]
 	})
 	app.call("_open_response_choices")
 	await process_frame
-	if not _contains_text(app.get("choice_layer"), "I don't know") or not _contains_text(app.get("choice_layer"), "Say nothing") or not _contains_text(app.get("choice_layer"), "10"):
-		_fail("Episode-configured free and premium choices did not render with their labels and price")
+	if not _contains_text(app.get("choice_layer"), "I don't know") or not _contains_text(app.get("choice_layer"), "Say nothing") or not _contains_text(app.get("choice_layer"), "10") or _contains_text(app.get("choice_layer"), "Not yet available"):
+		_fail("Episode choices must render eligible free/premium options and hide unmet conditions")
 		return
 	var premium_gems_before := int(app.get("gems"))
 	var premium_button := _find_button(app.get("choice_layer"), "Say nothing")
@@ -1107,8 +1110,23 @@ func _run() -> void:
 		return
 	premium_button.pressed.emit()
 	await process_frame
-	if app.get("choice_layer").get_child_count() == 0 or int(app.get("gems")) != premium_gems_before:
-		_fail("Unconnected premium purchase must preserve the choice sheet and never deduct diamonds")
+	if app.get("choice_layer").get_child_count() == 0 or int(app.get("gems")) != premium_gems_before or not _contains_text(app.get("toast_layer"), "Not enough diamonds."):
+		_fail("Insufficient premium balance must preserve the choice sheet and never deduct diamonds")
+		return
+	var free_choice_button := _find_button(app.get("choice_layer"), "I don't know")
+	if not is_instance_valid(free_choice_button):
+		_fail("Eligible free choice button was not found")
+		return
+	var messages_before_choice := (app.get("chat_messages") as Array).size()
+	free_choice_button.pressed.emit()
+	await process_frame
+	if (app.get("chat_messages") as Array).size() != messages_before_choice + 1:
+		_fail("Selecting a free episode choice must append exactly one player message")
+		return
+	app.call("_open_response_choices")
+	await process_frame
+	if _contains_text(app.get("choice_layer"), "I don't know"):
+		_fail("A previously submitted stable choice ID must not be offered again")
 		return
 	NightwireUIOverlays.close(app.get("choice_layer"))
 	await create_timer(0.35).timeout
