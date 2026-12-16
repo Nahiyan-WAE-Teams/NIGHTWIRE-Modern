@@ -35,6 +35,9 @@ var map_zoom_level := 1.0
 var map_saved_places: Array[String] = []
 var selected_map_location_id := ""
 var map_user_ratings: Dictionary = {}
+var last_map_share_payload := ""
+var webfox_last_query := ""
+var webfox_search_status := "idle"
 var call_number: LineEdit
 var call_status := "READY"
 var active_call_number := ""
@@ -1060,9 +1063,7 @@ func _build_profile(body: VBoxContainer) -> void:
 		notification_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		notification_row.add_child(notification_spacer)
 		var toggle := _button("ON" if achievement_notifications_enabled else "OFF", GREEN if achievement_notifications_enabled else FIELD, func():
-			achievement_notifications_enabled = not achievement_notifications_enabled
-			_save_profile_preferences()
-			show_screen("profile")
+			_show_notification_permission_dialog()
 		)
 		toggle.add_theme_color_override("font_color", Color("#20232C"))
 		toggle.custom_minimum_size = Vector2(62, 44)
@@ -1181,7 +1182,7 @@ func _build_customize(body: VBoxContainer) -> void:
 			var tile_color := Color("#4B3A68") if is_selected else Color("#29364A") if owned else Color("#20283A")
 			var tile := _button("", tile_color, func():
 				if not owned:
-					_toast("Unlock " + str(item["name"]) + " for " + str(item["price"]) + " gems. Store connection comes later.")
+					_show_cosmetic_unlock_dialog(item, customize_tab)
 					return
 				if customize_tab == "AVATAR":
 					selected_avatar = index
@@ -1231,6 +1232,15 @@ func _save_player_display_name(raw_name: String) -> void:
 	_save_profile_preferences()
 	show_screen("customize")
 	_toast("Display name saved.")
+
+func _show_cosmetic_unlock_dialog(item: Dictionary, category: String) -> void:
+	var dialog := AcceptDialog.new()
+	dialog.title = "LOCKED " + category
+	dialog.dialog_text = str(item.get("name", "This item")) + " costs " + str(item.get("price", 0)) + " gems.\n\nStore purchases are not connected yet. No gems have been deducted."
+	add_child(dialog)
+	dialog.confirmed.connect(func(): dialog.queue_free())
+	dialog.canceled.connect(func(): dialog.queue_free())
+	dialog.popup_centered(Vector2i(340, 190))
 
 func _add_bio_editor_row(parent: VBoxContainer, key: String, placeholder: String) -> void:
 	var current_value := str(profile_bio.get(key, ""))
@@ -1338,7 +1348,7 @@ func _build_settings(body: VBoxContainer) -> void:
 		var value: String = str(entry)
 		_card_row(body, value, "›", func(): _handle_drawer_action(value), true)
 	body.add_child(_section("PREFERENCES", Color("#B8A0E8")))
-	for entry in ["Language: English", "Subtitles: " + ("On" if subtitles_enabled else "Off")]:
+	for entry in ["Language: English", "Subtitles: " + ("On" if subtitles_enabled else "Off"), "Notifications: " + ("On" if achievement_notifications_enabled else "Off")]:
 		var value: String = str(entry)
 		_card_row(body, value, "›", func(): _handle_drawer_action(value), true)
 	body.add_child(_section("SUPPORT & PRIVACY", Color("#B8A0E8")))
@@ -2438,10 +2448,12 @@ func _build_dedicated_feature_screen(page: VBoxContainer, screen_id: String) -> 
 			fox_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			fox_box.add_child(fox_title)
 			var web_input := LineEdit.new()
+			web_input.name = "WebFoxSearchInput"
 			web_input.placeholder_text = "Search the web"
 			web_input.custom_minimum_size.y = 48
 			fox_box.add_child(web_input)
-			var search_button := _button("SEARCH", PURPLE, func(): _toast("WebFox search service is not connected in this UI phase."))
+			var search_button := _button("SEARCH", PURPLE, func(): _submit_webfox_search(web_input.text))
+			web_input.text_submitted.connect(_submit_webfox_search)
 			fox_box.add_child(search_button)
 			body.add_child(fox_card)
 		"map":
@@ -2492,6 +2504,28 @@ func _build_dedicated_feature_screen(page: VBoxContainer, screen_id: String) -> 
 				body.add_child(_label("No gallery media is available in this episode.", 12, MUTED))
 			else:
 				body.add_child(grid)
+
+func _submit_webfox_search(raw_query: String) -> void:
+	var query := raw_query.strip_edges()
+	if query.is_empty():
+		webfox_search_status = "invalid"
+		_toast("Enter a search term.")
+		return
+	webfox_last_query = query
+	webfox_search_status = "unavailable"
+	_toast("WebFox search is not connected yet. No search results were generated.")
+
+func _share_map_place(location: Dictionary) -> void:
+	var place_name := str(location.get("name", "Unknown place"))
+	var description := str(location.get("description", ""))
+	var hours := str(location.get("hours", ""))
+	last_map_share_payload = place_name
+	if not description.is_empty():
+		last_map_share_payload += "\n" + description
+	if not hours.is_empty():
+		last_map_share_payload += "\n" + hours
+	DisplayServer.clipboard_set(last_map_share_payload)
+	_toast("Place details copied. Paste them into your preferred sharing app.")
 
 func _build_episode_map(body: VBoxContainer) -> void:
 	var locations: Array = ui_feature_content.get("map_locations", [])
@@ -2662,7 +2696,7 @@ func _populate_map_place_sheet(sheet: VBoxContainer, location: Dictionary) -> vo
 		show_screen("map")
 	))
 	action_row.add_child(_button("↗  SHARE", NAVY, func():
-		_toast("Place details are ready to share when sharing is connected.")
+		_share_map_place(location)
 	))
 	sheet.add_child(action_row)
 
@@ -2859,6 +2893,8 @@ func _handle_drawer_action(message: String) -> void:
 			_show_language_selector()
 		"Subtitles: Off", "Subtitles: On":
 			_show_subtitle_toggle()
+		"Notifications: Off", "Notifications: On":
+			_show_notification_permission_dialog()
 		"OPEN HELP CENTER":
 			_show_info_dialog("HELP CENTER", "Help and support destinations will be configured before release.")
 		"Privacy Policy":
@@ -2990,6 +3026,24 @@ func _show_language_selector() -> void:
 	)
 	dialog.canceled.connect(func(): dialog.queue_free())
 	dialog.popup_centered(Vector2i(320, 180))
+
+func _show_notification_permission_dialog() -> void:
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "ACHIEVEMENT NOTIFICATIONS"
+	dialog.dialog_text = "In-game achievement alerts are currently " + ("enabled." if achievement_notifications_enabled else "disabled.") + "\n\nThis preference is saved on this device. Android system notification permission will be handled during Android integration; this UI preview does not request OS permission."
+	dialog.ok_button_text = "DISABLE" if achievement_notifications_enabled else "ENABLE"
+	dialog.cancel_button_text = "CLOSE"
+	add_child(dialog)
+	dialog.confirmed.connect(func():
+		achievement_notifications_enabled = not achievement_notifications_enabled
+		_save_profile_preferences()
+		dialog.queue_free()
+		if current_screen in ["profile", "settings"]:
+			show_screen(current_screen)
+		_toast("Achievement notification preference saved.")
+	)
+	dialog.canceled.connect(func(): dialog.queue_free())
+	dialog.popup_centered(Vector2i(360, 230))
 
 func _show_subtitle_toggle() -> void:
 	var dialog := ConfirmationDialog.new()
