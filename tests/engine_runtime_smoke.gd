@@ -210,7 +210,7 @@ func _run() -> void:
 		return
 	var transfer_updates: Array[Dictionary] = []
 	runtime.file_transfer_updated.connect(func(transfer_id: String, status: String, details: Dictionary): transfer_updates.append({"id": transfer_id, "status": status, "details": details}))
-	var delivery_effect := runtime.call("_apply_effect_internal", {"type": "update_file_transfer", "transfer_id": "transfer-002", "status": "delivered", "details": {"delivery_event_id": "delivery_test"}})
+	var delivery_effect: Dictionary = runtime.call("_apply_effect_internal", {"type": "update_file_transfer", "transfer_id": "transfer-002", "status": "delivered", "details": {"delivery_event_id": "delivery_test"}})
 	if str(delivery_effect.get("status", "")) != "accepted" or str(runtime.player_state.get_file_transfer("transfer-002").get("status", "")) != "delivered" or transfer_updates.size() != 1:
 		_fail("Episode transfer outcome did not update player state and notify the UI")
 		return
