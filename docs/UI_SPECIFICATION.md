@@ -415,3 +415,32 @@ A missing or invalid asset must produce a clear unavailable-file state, not a fa
 6. Missing permission defaults to denied.
 7. Missing asset renders an unavailable-file card without crashing or claiming a successful open/download.
 
+
+
+## Episode-controlled typing indicators
+
+Typing indicators are not an automatic chat animation and must never be triggered merely because the player sent a message. The active episode controls both whether a participant is permitted to display typing activity and whether a typing event is currently happening.
+
+### Capability and runtime event are separate
+
+- **Capability/configuration:** an episode may enable or disable `typing_indicator` for a participant or conversation. Missing configuration defaults to disabled.
+- **Runtime event:** a permitted participant may emit a typing-start event and later a typing-stop, message-sent, interrupted or cancelled event. The UI displays dots only while a valid event is active.
+- A capability being enabled does not mean the character is currently typing. An active event cannot override a disabled capability.
+- Direct, secret and group conversations use the same typing renderer. Group typing is participant-specific; multiple permitted participants may type independently.
+- Episode-authored timing may include a delayed start, active duration, interruption/cancellation and the message that follows. If interrupted, clear the indicator and do not invent a message.
+- When the participant sends a message, the corresponding typing indicator stops. A conversation change or event cancellation also clears stale indicators.
+- The renderer may show participant avatar/name context where appropriate. It must not imply that a character is typing when no authorized active event exists.
+
+### UI acceptance cases
+
+1. No typing capability configured: indicator remains hidden.
+2. Capability enabled but no active typing event: indicator remains hidden.
+3. Capability enabled and valid active event received: indicator appears for the correct participant.
+4. Event from a participant whose capability is disabled: reject it and keep the indicator hidden.
+5. Delayed-start event: indicator appears only after the configured delay.
+6. Interrupted/cancelled event: indicator clears immediately and no follow-up message is fabricated.
+7. Message-sent event: that participant's indicator stops.
+8. Group conversation: multiple participants can independently start/stop typing without overwriting one another.
+9. Sending a player message alone never starts a character typing indicator.
+10. Conversation/screen replacement clears stale typing presentation.
+
