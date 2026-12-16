@@ -239,7 +239,6 @@ func _run() -> void:
 	print("EPISODE_EVENT_SCHEDULER_OK")
 
 	var persisted_episode_state: Dictionary = runtime.player_state.get_episode_progress("episode_smoke")
-	print("PERSISTED_EPISODE_DEBUG: " + JSON.stringify(persisted_episode_state))
 	if not bool(persisted_episode_state.get("flags", {}).get("met_mara", false)) or not bool(persisted_episode_state.get("variables", {}).get("tip_received", false)) or not (persisted_episode_state.get("completed_events", []) as Array).has("player_greeted"):
 		_fail("Episode-specific flags, variables and event completion were not persisted")
 		return
@@ -268,7 +267,7 @@ func _run() -> void:
 		return
 	var restored_state := NightwirePlayerState.new()
 	var load_result := save_service.load_player_state(restored_state, save_path)
-	if str(load_result.get("status", "")) != "accepted" or str(restored_state.get_value("display_name", "")) != "Mara's Investigator" or restored_state.get_currency("coins") != 7:
+	if str(load_result.get("status", "")) != "accepted" or str(restored_state.get_value("display_name", "")) != "Mara's Investigator" or restored_state.get_currency("coins") != 12 or not bool(restored_state.get_episode_progress("episode_smoke").get("flags", {}).get("met_mara", false)):
 		_fail("Saved player state did not restore the expected identity/economy")
 		return
 	print("PLAYER_SAVE_LOAD_OK")
