@@ -260,6 +260,18 @@ func _run() -> void:
 	if not comments_dialog_found:
 		_fail("Story comments action did not open its dialog")
 		return
+
+	app.call("show_screen", "home")
+	await process_frame
+	var reopened_story_button := _find_button(app.get("root_layer"), "Eric")
+	if not is_instance_valid(reopened_story_button):
+		_fail("Story entry point disappeared after returning to Messenger")
+		return
+	reopened_story_button.pressed.emit()
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "♥  LIKED"):
+		_fail("Story like state did not persist when reopening the same story")
+		return
 	print("EPISODE_BANNER_AND_STORIES_OK")
 	app.call("configure_conversation", {
 		"name": "Investigation Group",
@@ -423,6 +435,27 @@ func _run() -> void:
 		_fail("Post-call messages or new-message divider state missing")
 		return
 	print("EPISODE_CALL_FLOW_OK")
+
+	app.call("configure_conversation", {
+		"id": "call_back_test", "name": "Eric", "messages": [],
+		"post_call_messages": [{"text": "Call ended through Android back.", "incoming": true, "timestamp": "1:19 AM"}]
+	})
+	app.call("configure_call_system", {"character_to_player": true}, [
+		{"id": "eric_back_call", "character_id": "eric", "direction": "character_to_player", "number": "+1 431 893", "enabled": true, "condition_met": true, "available": true, "duration_seconds": 40}
+	])
+	app.call("present_incoming_call", "+1 431 893", 40, "", "eric")
+	app.call("_handle_back")
+	await process_frame
+	if str(app.get("current_screen")) != "chat":
+		_fail("Android back must decline an incoming call and return to chat")
+		return
+	app.call("present_incoming_call", "+1 431 893", 40, "", "eric")
+	app.call("_accept_episode_call")
+	app.call("_handle_back")
+	await process_frame
+	if str(app.get("current_screen")) != "chat" or not _contains_text(app.get("root_layer"), "Call ended through Android back."):
+		_fail("Android back during an active call must end the call and append its episode post-call messages")
+		return
 	app.call("configure_call_system", {"player_to_character": true}, [
 		{"id": "player_call_eric", "direction": "player_to_character", "number": "+1 327 017", "conversation_id": "conversation_eric", "enabled": true, "condition_met": true, "available": true, "response_mode": "unavailable", "ring_duration_seconds": 1}
 	])
@@ -656,6 +689,41 @@ func _run() -> void:
 		_fail("Invalid attachment assets must show a safe unavailable state")
 		return
 	print("ATTACHMENT_CATEGORY_METADATA_AND_SAFE_OPEN_OK")
+
+	var valid_image_asset := "res://assets/placeholders/avatar_placeholder.svg"
+	app.call("configure_file_sharing", {"character_to_player": true}, [
+		{"id": "viewer_image", "filename": "viewer_image.svg", "category": "image", "asset": valid_image_asset}
+	], [
+		{"id": "viewer_image_transfer", "file_id": "viewer_image", "direction": "character_to_player", "conversation_id": "conversation_eric", "sender_id": "eric", "recipient_id": "player", "condition_met": true, "visible_to_player": true, "status": "delivered"}
+	])
+	var valid_image_data: Dictionary = app.call("_resolve_episode_attachment", {
+		"transfer_event_id": "viewer_image_transfer", "file_id": "viewer_image", "sender_id": "eric", "recipient_id": "player"
+	})
+	app.call("_open_episode_attachment", valid_image_data)
+	await process_frame
+	if str(app.get("current_screen")) != "attachment_viewer" or not _contains_text(app.get("root_layer"), "viewer_image.svg"):
+		_fail("Valid image attachment did not open its dedicated viewer")
+		return
+	app.call("_handle_back")
+	await process_frame
+	if str(app.get("current_screen")) != "chat":
+		_fail("Attachment viewer did not return to its originating chat")
+		return
+	app.call("configure_file_sharing", {"character_to_player": true}, [
+		{"id": "viewer_document", "filename": "field_notes.pdf", "category": "document", "size_bytes": 2048, "asset": valid_image_asset}
+	], [
+		{"id": "viewer_document_transfer", "file_id": "viewer_document", "direction": "character_to_player", "conversation_id": "conversation_eric", "sender_id": "eric", "recipient_id": "player", "condition_met": true, "visible_to_player": true, "status": "delivered"}
+	])
+	var valid_document_data: Dictionary = app.call("_resolve_episode_attachment", {
+		"transfer_event_id": "viewer_document_transfer", "file_id": "viewer_document", "sender_id": "eric", "recipient_id": "player"
+	})
+	app.call("_open_episode_attachment", valid_document_data)
+	await process_frame
+	if str(app.get("current_screen")) != "attachment_viewer" or not _contains_text(app.get("root_layer"), "will not execute or install it"):
+		_fail("Document attachment must open as a safe metadata-only viewer")
+		return
+	app.call("_handle_back")
+	await process_frame
 
 	app.call("configure_file_sharing", {"character_to_player": true}, [
 		{"id": "file_evidence_01", "filename": "evidence_photo.jpg", "category": "image", "size_bytes": 2516582, "asset": "res://missing_evidence_photo.jpg"}
