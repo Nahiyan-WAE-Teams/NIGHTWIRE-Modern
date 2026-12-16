@@ -75,6 +75,7 @@
     },
     {
       "id": "reset_daily",
+      "repeatable": true,
       "condition": true,
       "effects": [
         {"type": "reset_daily_rewards", "reward_ids": ["first_clue_reward"]}

@@ -2673,7 +2673,9 @@ func _build_dedicated_feature_screen(page: VBoxContainer, screen_id: String) -> 
 				progress.value = clampf(float(reward.get("progress", 0.0)), 0.0, 100.0)
 				reward_box.add_child(progress)
 				var reward_id := str(reward.get("id", ""))
-				var claim := _button("LOCKED" if locked else "CLAIM REWARD", GOLD if not locked else Color("#778397"), func():
+				var claimed := is_instance_valid(episode_runtime) and not episode_runtime.active_episode_id.is_empty() and episode_runtime.player_state.has_episode_event(episode_runtime.active_episode_id, "reward:" + reward_id)
+				var claim_label := "CLAIMED" if claimed else ("LOCKED" if locked else "CLAIM REWARD")
+				var claim := _button(claim_label, GOLD if not locked and not claimed else Color("#778397"), func():
 					if is_instance_valid(episode_runtime) and not episode_runtime.active_episode_id.is_empty():
 						var claim_result := request_engine_command("reward.claim", {"reward_id": reward_id})
 						if str(claim_result.get("status", "")) == "accepted":
@@ -2684,7 +2686,7 @@ func _build_dedicated_feature_screen(page: VBoxContainer, screen_id: String) -> 
 					else:
 						_show_info_dialog("REWARD PREVIEW", "No episode is active, so no reward has been claimed.")
 				)
-				claim.disabled = locked or not bool(reward.get("claimable", false))
+				claim.disabled = locked or claimed or not bool(reward.get("claimable", false))
 				reward_box.add_child(claim)
 				body.add_child(reward_card)
 			body.add_child(_label("DAILY REWARDS", 18, WHITE, true))
