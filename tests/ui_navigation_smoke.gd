@@ -31,6 +31,15 @@ func _find_button(node: Node, needle: String) -> Button:
 			return found
 	return null
 
+func _find_option_button(node: Node) -> OptionButton:
+	if node is OptionButton:
+		return node as OptionButton
+	for child in node.get_children():
+		var found := _find_option_button(child)
+		if is_instance_valid(found):
+			return found
+	return null
+
 func _run() -> void:
 	var packed := load("res://scenes/main.tscn") as PackedScene
 	if packed == null:
@@ -70,6 +79,39 @@ func _run() -> void:
 	app.get("feature_state").call("set_feature_state", "map", "unlocked")
 	app.get("feature_state").call("set_feature_state", "gallery", "unlocked")
 	print("UI_FEATURE_VISIBILITY_OK")
+
+	app.call("configure_ui_feature_content", {
+		"map_attribution": "Episode map data",
+		"map_locations": [
+			{"id": "old_station", "name": "Old Station", "description": "A disused railway station.", "hours": "Open until 10 PM", "rating": 4.7, "review_count": 128, "rating_distribution": [{"stars": 5, "percent": 75}, {"stars": 4, "percent": 18}], "reviews": [{"name": "Alex", "rating": 5, "text": "A quiet place."}], "photos": ["res://missing_station_photo.png"]},
+			{"id": "city_archive", "name": "City Archive", "description": "Records from the old district.", "hours": "Open until 6 PM", "rating": 4.2, "review_count": 42}
+		]
+	})
+	app.call("show_screen", "map")
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "Old Station") or not _contains_text(app.get("root_layer"), "Open until 10 PM") or not _contains_text(app.get("root_layer"), "A quiet place."):
+		_fail("Episode map did not render configured place details, hours and reviews")
+		return
+	var map_save_button := _find_button(app.get("root_layer"), "SAVE")
+	if not is_instance_valid(map_save_button):
+		_fail("Map place save action was not rendered")
+		return
+	map_save_button.pressed.emit()
+	await process_frame
+	if not (app.get("map_saved_places") as Array).has("old_station") or not _contains_text(app.get("root_layer"), "SAVED"):
+		_fail("Map place save state did not persist after screen refresh")
+		return
+	var map_picker := _find_option_button(app.get("root_layer"))
+	if not is_instance_valid(map_picker) or map_picker.item_count < 3:
+		_fail("Map place selector did not render configured locations")
+		return
+	map_picker.select(2)
+	map_picker.item_selected.emit(2)
+	await process_frame
+	if str(app.get("selected_map_location_id")) != "city_archive" or not _contains_text(app.get("root_layer"), "City Archive"):
+		_fail("Selecting a map location did not update its details")
+		return
+	print("EPISODE_MAP_PLACE_SELECTION_AND_ACTIONS_OK")
 
 	# Story entry points must be absent until episode story data is supplied.
 	app.call("show_screen", "home")
