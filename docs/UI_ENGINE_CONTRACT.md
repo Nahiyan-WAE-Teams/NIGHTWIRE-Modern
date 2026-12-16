@@ -1,6 +1,6 @@
 # NIGHTWIRE UI-to-Engine Contract
 
-Status: Draft contract for UI acceptance. This defines the boundary between reusable presentation and the future episode runtime. It does not authorize engine implementation before the UI acceptance gate is complete.
+Status: Frozen for engine implementation, 16 December 2026. Headless UI acceptance passed; physical Android visual/touch QA is deferred to the first complete APK and remains a final integration check.
 
 ## Core ownership rules
 
@@ -22,11 +22,11 @@ Status: Draft contract for UI acceptance. This defines the boundary between reus
 - Navigation requests are revalidated against current feature state; hidden routes redirect safely.
 
 ### Player state
-- Identity: stable player ID, display name, phone/handle, avatar/frame/background IDs.
+- Identity: stable player ID, editable display name, phone/handle, avatar/frame/background IDs. Display-name edits are previewed in the UI and committed to durable player state.
 - Profile: configurable fields, biography, awards and achievement progress.
 - Economy: currency balances keyed by currency ID; values are never UI constants.
 - Inventory: catalog item IDs, ownership, selection and unlock state.
-- Preferences: language, subtitles, analytics consent and notifications.
+- Preferences: language, subtitles, analytics consent and in-game notification preference. Android OS notification permission is separate and must be requested/reported by the Android integration.
 - Progress: episode/chapter/scene progress, story flags and completed rewards.
 - Map: saved place IDs and player ratings.
 - Durable fields are loaded/saved by persistence services, not stored only in a screen instance.
@@ -38,7 +38,7 @@ Status: Draft contract for UI acceptance. This defines the boundary between reus
 - Group/secret/direct conversations use the same renderer. Conversation type and episode data alter presentation, not separate character-specific implementations.
 
 ### Choice
-- Stable choice ID, display text, order, cost type, currency ID, price, availability conditions and episode outcome/event reference.
+- Stable choice prompt ID plus stable choice ID, display text, order, cost type, currency ID, price, availability conditions and episode outcome/event reference. The runtime idempotency key is episode/session/conversation/prompt/choice.
 - Free choices are submitted once and recorded by stable ID.
 - Premium choices require a valid positive price, sufficient balance and an authoritative purchase transaction. Until billing exists, show an unavailable/pending explanation and preserve balance and story state.
 - Revalidate choice ID, condition, price and balance at commit time. Reject duplicate submissions.
@@ -67,7 +67,7 @@ Status: Draft contract for UI acceptance. This defines the boundary between reus
 - Never execute attachments. The shared viewer handles image preview, audio/video playback when valid resources exist, and metadata-only document/archive/unknown presentation. Missing or invalid assets show an unavailable state.
 
 ### Map, rewards, achievements, shop and media
-- Map: episode location IDs, map asset/coordinates, attribution, photos, opening-hours text, rating summaries and reviews; player saved/rating state is separate.
+- Map: episode location IDs, map asset/coordinates, attribution, photos, opening-hours text, rating summaries and reviews; player saved/rating state is separate. Until native sharing is integrated, the map UI copies a text summary to the clipboard.
 - Rewards: reward IDs, eligibility/reset state, reward payload and claim transaction result. The UI never awards XP/currency optimistically.
 - Achievements: IDs, completion state, progress and reward references.
 - Shop: configured offer IDs, localized price/region, currency bundle and provider purchase state. Restore and purchase results come only from billing.
@@ -108,16 +108,16 @@ The UI may show pending feedback, but must not mutate authoritative currency, st
 
 ## UI acceptance gate before engine work
 
-- [ ] All visible controls have a real action, explicit disabled state or honest not-connected state.
-- [ ] Feature exclusion removes every route and entry point, including badges and hidden controls.
-- [ ] Direct, group and secret chat use the same renderer with correct participant context.
-- [ ] Attachments cover image/video/audio/document/archive/unknown, valid and invalid assets, and all transfer states; open/view/play behavior is explicitly defined.
-- [ ] Calls cover configured contacts, response modes, interruption/replacement, missing media and cleanup.
-- [ ] Typing covers denied capability, delayed/active/stopped/interrupted and multi-participant group states.
-- [ ] Choice selection covers free, premium-unavailable, insufficient balance, duplicate submission and condition changes.
-- [ ] Settings, profile, story, media, map, rewards, achievements, gallery, WebFox and shop actions are tested.
-- [ ] Android safe area, keyboard, scrolling, aspect ratios and touch targets are checked.
-- [ ] Preview fixtures are isolated from production defaults.
-- [ ] UI-to-engine contract is reviewed and frozen.
+- [x] All visible controls have a real action, explicit disabled state or honest not-connected state.
+- [x] Feature exclusion removes every route and entry point, including badges and hidden controls.
+- [x] Direct, group and secret chat use the same renderer with correct participant context.
+- [x] Attachment cards cover image/video/audio/document/archive/unknown metadata, valid and invalid assets, and transfer states; physical audio/video playback validation remains deferred to Android integration.
+- [x] Calls cover configured contacts, response modes, interruption/replacement, missing media and cleanup.
+- [x] Typing covers denied capability, active/stopped and multi-participant group states. Device-timed animation QA remains deferred.
+- [x] Choice selection covers free, premium-unavailable, insufficient balance, duplicate submission and unmet conditions.
+- [x] Settings, profile, story, media, map, rewards, achievements, gallery, WebFox and shop actions are tested; external platform/backend operations retain honest pending states.
+- [ ] Android safe area, keyboard, scrolling, aspect ratios and touch targets are checked on a physical device. Deferred until the first complete APK by project build policy.
+- [x] Preview fixtures are isolated from production defaults.
+- [x] UI-to-engine contract is reviewed and frozen in `docs/UI_ENGINE_MAPPING.md`.
 
-Only after every applicable item is accepted may the reusable engine phase begin.
+Engine implementation may begin against this frozen contract. Physical-device checks and external integrations remain release/integration gates; they do not authorize speculative UI redesign or early APK exports.

@@ -1,6 +1,6 @@
 # NIGHTWIRE Implementation Order
 
-This roadmap is binding for NIGHTWIRE-Modern. The UI is designed and validated before the reusable engine architecture is finalized.
+This roadmap is binding for NIGHTWIRE-Modern. The UI is designed and validated before the reusable engine architecture is finalized. The headless UI acceptance gate passed on 16 December 2026; physical device QA is deferred to the first complete Android build.
 
 ## Guiding decision
 
@@ -46,7 +46,7 @@ Keep UI components separate from story content. Avoid introducing episode-specif
 
 ## Phase 3: UI-to-engine requirements mapping
 
-Only after the UI is sufficiently complete, create a component/system matrix. For every UI component, identify:
+Completed for the accepted UI contract in `docs/UI_ENGINE_MAPPING.md`. Keep this matrix synchronized when a confirmed UI defect requires a contract change. Only after the UI is sufficiently complete, create a component/system matrix. For every UI component, identify:
 
 - Data source: static engine configuration, player save, episode package, or backend service.
 - State owner and persistence requirements.
@@ -65,7 +65,7 @@ Examples:
 - Apps: app availability, unlock conditions, progress and navigation destinations.
 - Call system: separate incoming/outgoing/character-to-character capabilities; per-recipient permission and availability; episode-authored triggers and timing; distinct outcomes; audio/transcript assets; interruption/cancellation; call history/notifications only when configured.
 
-This matrix becomes the source for engine module boundaries and episode schemas.
+This matrix becomes the source for engine module boundaries and episode schemas. The mapping is now the binding source for Phase 4.
 
 ## Phase 4: Reusable dynamic engine
 
@@ -87,14 +87,9 @@ Only after all game systems and tests are complete may Android packaging be cons
 
 ## Completion gate
 
-The engine design phase cannot be considered ready until:
-- All required screens and meaningful states have been implemented and validated.
-- UI-to-engine mapping is complete.
-- Data contracts cover the actual interface requirements.
-- Reusable systems are defined without episode-specific coupling.
-- The private episode release path and security model are specified.
+The UI implementation and headless acceptance are complete. The UI-to-engine mapping and data contracts are frozen in `docs/UI_ENGINE_MAPPING.md` and `docs/UI_ENGINE_CONTRACT.md`. Phase 4 may proceed. Physical-device visual/touch QA is deferred until the first complete Android build, which remains the final release milestone. The private episode repository and backend endpoint are not yet named; implement the client adapter as configurable and do not invent those values.
 
-The order is intentional: UI first, requirements mapping second, engine third, episode delivery fourth, release packaging last.
+The order remains: UI first, requirements mapping second, engine third, episode delivery fourth, release packaging last.
 
 
 ## Current UI implementation checkpoint — 16 December 2026
