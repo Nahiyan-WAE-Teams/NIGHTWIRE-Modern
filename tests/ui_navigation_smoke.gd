@@ -216,6 +216,13 @@ func _run() -> void:
 
 	app.call("show_screen", "chat")
 	await process_frame
+	app.call("configure_call_system", {}, [])
+	app.call("present_incoming_call", "+1 431 893", 40)
+	await process_frame
+	if str(app.get("current_screen")) != "chat":
+		_fail("Incoming call must be rejected when the episode has not granted character-to-player call permission")
+		return
+	app.call("configure_call_system", {"character_to_player": true, "player_to_character": true, "character_to_character": true}, [])
 	app.call("present_incoming_call", "+1 431 893", 40)
 	await process_frame
 	if str(app.get("current_screen")) != "incoming_call":
