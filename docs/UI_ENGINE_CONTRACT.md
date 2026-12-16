@@ -63,7 +63,8 @@ Status: Draft contract for UI acceptance. This defines the boundary between reus
 - Status values: available, pending, delivered/completed, failed, unavailable and cancelled.
 - Validate capability, event condition, conversation identity, direct/group scope, file ID, sender and recipient for both rendering and command submission.
 - Character-to-character transfers may occur outside the player's open chat. Visibility determines whether the player sees the event.
-- Never execute attachments. Missing or invalid assets show an unavailable state. File opening/playback/download UI remains a separate explicit acceptance item before the UI contract is frozen.
+- Pending player transfers may be cancelled only by the initiating player and only while the event remains pending.
+- Never execute attachments. The shared viewer handles image preview, audio/video playback when valid resources exist, and metadata-only document/archive/unknown presentation. Missing or invalid assets show an unavailable state.
 
 ### Map, rewards, achievements, shop and media
 - Map: episode location IDs, map asset/coordinates, attribution, photos, opening-hours text, rating summaries and reviews; player saved/rating state is separate.
@@ -84,7 +85,7 @@ Status: Draft contract for UI acceptance. This defines the boundary between reus
 | Apps | episode app catalogue, feature states, reward progress | open app, request reward explanation/claim, open dialer/map/gallery/WebFox | feature runtime/service |
 | Dialer/call UI | call capability, eligible contacts, current call event/state, media references | place call, accept, decline, hang up, interrupt | call runtime |
 | Shop | configured offers, currency balances, regional prices, provider state | purchase, restore, expand offers | billing/economy service |
-| Chat | conversation/messages, participant presence, typing events, choices, file events, call contacts | send message, select choice, select file transfer, open attachment, open profile, place call | conversation/choice/file/call services |
+| Chat | conversation/messages, participant presence, typing events, choices, file events, call contacts | send message, select choice, select file transfer, cancel pending transfer, open attachment, open profile, place call | conversation/choice/file/call services |
 | Puzzle/daily rewards | reward cards, eligibility, reset schedule, player progress | claim reward, request reset/options | progression/economy service |
 | WebFox | episode browser capability, configured start/search data | submit search | browser/search service |
 | Map/place sheet | episode map and location data, saved places, player ratings | select place, zoom, save/unsave, rate, share | map/player/platform services |
