@@ -234,8 +234,16 @@ func _run() -> void:
 	app.call("configure_call_system", {"character_to_player": true, "player_to_character": true, "character_to_character": true}, [])
 	app.call("present_incoming_call", "+1 431 893", 40)
 	await process_frame
+	if str(app.get("current_screen")) != "chat":
+		_fail("Incoming call must be rejected without an episode-configured caller contact")
+		return
+	app.call("configure_call_system", {"character_to_player": true, "player_to_character": true, "character_to_character": true}, [
+		{"id": "eric_incoming", "character_id": "eric", "direction": "character_to_player", "number": "+1 431 893", "enabled": true, "condition_met": true, "available": true, "duration_seconds": 40}
+	])
+	app.call("present_incoming_call", "+1 431 893", 40, "", "eric")
+	await process_frame
 	if str(app.get("current_screen")) != "incoming_call":
-		_fail("Incoming call screen did not open")
+		_fail("Episode-configured caller contact did not open the incoming call screen")
 		return
 	app.call("_accept_episode_call")
 	await process_frame
