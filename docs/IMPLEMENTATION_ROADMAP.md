@@ -24,6 +24,7 @@ Complete the visual and interaction specification for every required screen:
 10. Chat.
 11. Shared navigation, currency HUD, notifications, dialogs, loading, empty, error and offline states.
 12. Universal file attachment cards and episode-conditional transfer controls across direct, secret and group chats.
+13. Episode-controlled typing indicators with separate capability and active-event state, including delayed, interrupted and participant-specific group behavior.
 
 For each screen, define:
 - Layout, dimensions, typography, colors, spacing and responsive behavior.
@@ -39,7 +40,7 @@ Do not mark a screen complete merely because it renders. Its specified interacti
 
 Implement the screens in Godot using reusable visual components and temporary assets. Validate layout at the reference resolution and additional Android aspect ratios. Test navigation, overlays, scrolling, input, touch targets, transitions and screen state behavior.
 
-Keep UI components separate from story content. Avoid introducing episode-specific logic into screen scripts.
+Keep UI components separate from story content. Avoid introducing episode-specific logic into screen scripts. Typing indicators must be driven by explicit episode configuration and events, not automatic UI timers or assumptions.
 
 ## Phase 3: UI-to-engine requirements mapping
 
@@ -54,7 +55,8 @@ Only after the UI is sufficiently complete, create a component/system matrix. Fo
 
 Examples:
 - Messenger list: conversation records, unread state, participants and latest-message preview.
-- Chat: message timeline, message types, timestamps, typing events, choices, branching outcomes, attachment metadata and conditional file-transfer permissions.
+- Chat: message timeline, message types, timestamps, episode-controlled typing capability and active typing events, choices, branching outcomes, attachment metadata and conditional file-transfer permissions.
+- Typing indicator: capability defaults to disabled; an active episode event is also required. Player messages must not automatically trigger character typing. Direct, secret and group chats share one participant-aware renderer.
 - Profile: player profile data, achievements, notifications and relationship presentation.
 - Avatar/frame/background grids: catalog definitions, ownership, unlock conditions and asset references.
 - Shop: remotely configured offers, currency presentation, purchase state and restore behavior.
