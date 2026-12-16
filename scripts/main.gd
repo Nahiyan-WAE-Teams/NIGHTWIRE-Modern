@@ -89,6 +89,7 @@ var active_character_profile: Dictionary = {
 }
 var active_media_folder: Dictionary = {"title": "Shared media", "items": []}
 var active_attachment: Dictionary = {}
+var attachment_return_screen: String = "chat"
 var attachment_audio_player: AudioStreamPlayer
 var attachment_video_player: VideoStreamPlayer
 var episode_banner_data: Dictionary = {}
@@ -438,8 +439,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func _handle_back() -> void:
 	if current_screen == "attachment_viewer":
+		var return_screen := attachment_return_screen
 		active_attachment.clear()
-		show_screen("chat")
+		show_screen(return_screen)
 		return
 	if choice_layer.get_child_count() > 0:
 		NightwireUIOverlays.close(choice_layer)
@@ -946,11 +948,7 @@ func _build_media_folder_screen(page: VBoxContainer) -> void:
 		var item_title := str(item_data.get("title", "Media"))
 		var is_video := str(item_data.get("type", "image")).to_lower() == "video"
 		var tile := _button(item_title + ("\n▶" if is_video else ""), Color("#252D40"), func():
-			var asset_path := str(item_data.get("asset", ""))
-			if not asset_path.is_empty() and ResourceLoader.exists(asset_path):
-				_toast("Media selected: " + item_title)
-			else:
-				_toast("This media item has no available episode asset yet.")
+			_open_ui_media_item(item_data, "media_folder")
 		)
 		tile.custom_minimum_size = Vector2(0, 142)
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1741,6 +1739,17 @@ func _open_episode_attachment(file_data: Dictionary) -> void:
 		_toast("This episode file is unavailable.")
 		return
 	active_attachment = file_data.duplicate(true)
+	attachment_return_screen = "chat"
+	show_screen("attachment_viewer")
+
+func _open_ui_media_item(item_data: Dictionary, return_screen: String) -> void:
+	var asset_path := str(item_data.get("asset", ""))
+	if asset_path.is_empty() or not ResourceLoader.exists(asset_path):
+		_toast("This media item has no available episode asset yet.")
+		return
+	active_attachment = item_data.duplicate(true)
+	active_attachment["transfer_event"] = {"status": "delivered"}
+	attachment_return_screen = return_screen
 	show_screen("attachment_viewer")
 
 func _build_attachment_viewer(page: VBoxContainer) -> void:
@@ -2373,7 +2382,7 @@ func _build_dedicated_feature_screen(page: VBoxContainer, screen_id: String) -> 
 				var item_title := str(item.get("title", "MEDIA"))
 				var is_video := str(item.get("type", "image")).to_lower() == "video"
 				var tile := _button(item_title + ("\n▶" if is_video else ""), Color("#283044"), func():
-					_toast("Gallery item selected: " + item_title)
+					_open_ui_media_item(item, "gallery")
 				)
 				tile.custom_minimum_size = Vector2(0, 105)
 				var asset := str(item.get("asset", ""))
