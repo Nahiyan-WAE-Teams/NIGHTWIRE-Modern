@@ -55,6 +55,7 @@
   "rewards": [
     {"id": "first_clue_reward", "claimable": true, "condition": {"op": "event_completed", "event_id": "player_greeted"}, "payload": {"currencies": {"coins": 5}}}
   ],
+  "reward_reset": {"eligible": true, "event_id": "reset_daily", "reward_ids": ["first_clue_reward"], "condition": true},
   "events": [
     {
       "id": "player_greeted",
@@ -70,6 +71,13 @@
       "condition": true,
       "effects": [
         {"type": "set_variable", "variable_id": "tip_received", "value": true}
+      ]
+    },
+    {
+      "id": "reset_daily",
+      "condition": true,
+      "effects": [
+        {"type": "reset_daily_rewards", "reward_ids": ["first_clue_reward"]}
       ]
     }
   ],

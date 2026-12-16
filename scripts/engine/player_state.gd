@@ -204,8 +204,106 @@ func record_event(event_id: String) -> bool:
 func has_completed_event(event_id: String) -> bool:
 	return (_data.get("completed_events", []) as Array).has(event_id)
 
+func get_episode_progress(episode_id: String) -> Dictionary:
+	if episode_id.is_empty():
+		return _default_episode_progress()
+	var all_progress: Dictionary = _data.get("episode_progress", {})
+	var progress: Dictionary = all_progress.get(episode_id, _default_episode_progress())
+	return _merge_episode_progress_defaults(progress)
+
+func set_episode_progress(episode_id: String, progress: Dictionary) -> Dictionary:
+	if episode_id.is_empty():
+		return _reject("invalid_episode_id", "Episode ID is required.")
+	var all_progress: Dictionary = _data.get("episode_progress", {})
+	all_progress[episode_id] = _merge_episode_progress_defaults(progress)
+	_data["episode_progress"] = all_progress
+	revision += 1
+	return _accept({"episode_id": episode_id})
+
+func set_episode_flag(episode_id: String, flag_id: String, value: bool) -> Dictionary:
+	if flag_id.is_empty():
+		return _reject("invalid_flag_id", "Flag ID is required.")
+	var progress := get_episode_progress(episode_id)
+	var flags: Dictionary = progress.get("flags", {})
+	flags[flag_id] = value
+	progress["flags"] = flags
+	return set_episode_progress(episode_id, progress)
+
+func set_episode_variable(episode_id: String, variable_id: String, value: Variant) -> Dictionary:
+	if variable_id.is_empty():
+		return _reject("invalid_variable_id", "Variable ID is required.")
+	var progress := get_episode_progress(episode_id)
+	var variables: Dictionary = progress.get("variables", {})
+	variables[variable_id] = value
+	progress["variables"] = variables
+	return set_episode_progress(episode_id, progress)
+
+func set_episode_progress_value(episode_id: String, progress_id: String, value: float) -> Dictionary:
+	if progress_id.is_empty() or value < 0.0:
+		return _reject("invalid_progress", "Progress ID and a non-negative value are required.")
+	var progress := get_episode_progress(episode_id)
+	var values: Dictionary = progress.get("progress", {})
+	values[progress_id] = value
+	progress["progress"] = values
+	return set_episode_progress(episode_id, progress)
+
+func record_episode_choice(episode_id: String, conversation_id: String, prompt_id: String, choice_id: String) -> bool:
+	if episode_id.is_empty() or conversation_id.is_empty() or prompt_id.is_empty() or choice_id.is_empty():
+		return false
+	var progress := get_episode_progress(episode_id)
+	var choices: Array = progress.get("completed_choices", [])
+	var key := conversation_id + "::" + prompt_id + "::" + choice_id
+	if choices.has(key):
+		return false
+	choices.append(key)
+	progress["completed_choices"] = choices
+	set_episode_progress(episode_id, progress)
+	return true
+
+func has_episode_choice(episode_id: String, conversation_id: String, prompt_id: String, choice_id: String) -> bool:
+	var progress := get_episode_progress(episode_id)
+	var key := conversation_id + "::" + prompt_id + "::" + choice_id
+	return (progress.get("completed_choices", []) as Array).has(key)
+
+func record_episode_event(episode_id: String, event_id: String) -> bool:
+	if episode_id.is_empty() or event_id.is_empty():
+		return false
+	var progress := get_episode_progress(episode_id)
+	var events: Array = progress.get("completed_events", [])
+	if events.has(event_id):
+		return false
+	events.append(event_id)
+	progress["completed_events"] = events
+	set_episode_progress(episode_id, progress)
+	return true
+
+func has_episode_event(episode_id: String, event_id: String) -> bool:
+	return (get_episode_progress(episode_id).get("completed_events", []) as Array).has(event_id)
+
+func clear_episode_reward_claims(episode_id: String, reward_ids: Array = []) -> Dictionary:
+	var progress := get_episode_progress(episode_id)
+	var events: Array = progress.get("completed_events", [])
+	var filtered: Array = []
+	for event_id in events:
+		var value := str(event_id)
+		var reward_id := value.trim_prefix("reward:")
+		if value.begins_with("reward:") and (reward_ids.is_empty() or reward_ids.has(reward_id)):
+			continue
+		filtered.append(event_id)
+	progress["completed_events"] = filtered
+	return set_episode_progress(episode_id, progress)
+
+func _default_episode_progress() -> Dictionary:
+	return {"flags": {}, "variables": {}, "progress": {}, "completed_choices": [], "completed_events": [], "conversation_overrides": {}, "story_state": {}, "map_state": {}}
+
+func _merge_episode_progress_defaults(value: Dictionary) -> Dictionary:
+	var result := _default_episode_progress()
+	for key in value.keys():
+		result[key] = value[key].duplicate(true) if value[key] is Dictionary or value[key] is Array else value[key]
+	return result
+
 func _normalize() -> void:
-	for key in ["profile", "currencies", "inventory", "preferences", "flags", "variables", "progress", "ratings", "conversation_state", "file_transfers"]:
+	for key in ["profile", "currencies", "inventory", "preferences", "flags", "variables", "progress", "ratings", "conversation_state", "file_transfers", "episode_progress"]:
 		if not _data.get(key, {}) is Dictionary:
 			_data[key] = {}
 	for key in ["saved_places", "completed_choices", "completed_events", "call_history"]:
@@ -228,7 +326,7 @@ func _default_state() -> Dictionary:
 		"inventory": {"owned_item_ids": [], "selected": {}},
 		"preferences": {"language": "en", "subtitles": false, "analytics_consent": false, "analytics_consent_decided": false, "analytics_allowed": false, "notifications": false},
 		"flags": {}, "variables": {}, "progress": {}, "saved_places": [], "ratings": {},
-		"completed_choices": [], "completed_events": [], "conversation_state": {}, "file_transfers": {}, "call_history": []
+		"completed_choices": [], "completed_events": [], "conversation_state": {}, "file_transfers": {}, "episode_progress": {}, "call_history": []
 	}
 
 func _choice_key(episode_id: String, conversation_id: String, prompt_id: String, choice_id: String) -> String:

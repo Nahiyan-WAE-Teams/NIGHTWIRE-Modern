@@ -6,7 +6,7 @@ const ALLOWED_EFFECTS := [
 	"set_flag", "set_variable", "set_progress", "add_currency", "grant_item",
 	"append_message", "show_notification", "start_typing", "stop_typing",
 	"schedule_event", "cancel_event", "present_call", "end_call", "unlock_feature",
-	"complete_reward", "update_file_transfer"
+	"complete_reward", "update_file_transfer", "reset_daily_rewards"
 ]
 
 func apply_all(effects: Array, runtime: Node) -> Dictionary:

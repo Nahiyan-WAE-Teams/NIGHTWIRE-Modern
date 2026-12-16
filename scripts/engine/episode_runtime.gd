@@ -21,6 +21,7 @@ var effect_executor: NightwireEffectExecutor = NightwireEffectExecutor.new()
 var scheduler: NightwireEventScheduler
 var call_system: NightwireCallSystem
 var file_transfer_system: NightwireFileTransferSystem = NightwireFileTransferSystem.new()
+var progression_system: NightwireProgressionSystem = NightwireProgressionSystem.new()
 var active_episode: Dictionary = {}
 var active_episode_id := ""
 var active_conversation_id := ""
@@ -55,14 +56,11 @@ func activate_episode(episode_data: Dictionary) -> Dictionary:
 		deactivate_episode()
 	active_episode = episode_data.duplicate(true)
 	active_episode_id = str(active_episode.get("id", ""))
-	runtime_state = {
-		"variables": {},
-		"features": active_episode.get("features", {}).duplicate(true),
-		"event_context": {},
-		"conversation_overrides": {},
-		"active_call": {},
-		"active_operations": {}
-	}
+	runtime_state = player_state.get_episode_progress(active_episode_id)
+	runtime_state["features"] = active_episode.get("features", {}).duplicate(true)
+	runtime_state["event_context"] = {}
+	runtime_state["active_call"] = {}
+	runtime_state["active_operations"] = {}
 	_processed_commands.clear()
 	_start_new_session()
 	_configure_ui_from_episode()
@@ -80,6 +78,7 @@ func deactivate_episode() -> void:
 	var old_id := active_episode_id
 	if is_instance_valid(scheduler):
 		scheduler.cancel_all()
+	_persist_runtime_progress()
 	if is_instance_valid(call_system) and call_system.is_call_active():
 		call_system.interrupt("episode_deactivated")
 	active_episode = {}
@@ -151,6 +150,9 @@ func submit_command(command: Dictionary) -> Dictionary:
 		return _reject("stale_session", "Command belongs to an expired game session.")
 	var result := command_router.route(command, self)
 	_processed_commands[command_id] = result.duplicate(true)
+	if str(result.get("status", "")) in ["accepted", "pending"]:
+		_persist_runtime_progress()
+		save_player()
 	command_resolved.emit(command_id, result)
 	return result
 
@@ -177,7 +179,7 @@ func dispatch_event(event_id: String, event_payload: Dictionary = {}) -> Diction
 	var event_data := _find_event(event_id)
 	if event_data.is_empty():
 		return _reject("event_not_found", "Event is not part of the active episode.")
-	if player_state.has_completed_event(event_id) and not bool(event_data.get("repeatable", false)):
+	if player_state.has_episode_event(active_episode_id, event_id) and not bool(event_data.get("repeatable", false)):
 		return _reject("event_already_completed", "This event has already completed.")
 	var context := _build_condition_context()
 	context["event_payload"] = event_payload.duplicate(true)
@@ -185,7 +187,13 @@ func dispatch_event(event_id: String, event_payload: Dictionary = {}) -> Diction
 		return _reject("condition_not_met", "Event conditions are not satisfied.")
 	var result := effect_executor.apply_all(event_data.get("effects", []), self)
 	if str(result.get("status", "")) == "accepted" and bool(event_data.get("complete_on_dispatch", true)):
-		player_state.record_event(event_id)
+		player_state.record_episode_event(active_episode_id, event_id)
+		var completed_events: Array = runtime_state.get("completed_events", [])
+		if not completed_events.has(event_id):
+			completed_events.append(event_id)
+		runtime_state["completed_events"] = completed_events
+		_persist_runtime_progress()
+		save_player()
 	event_dispatched.emit(event_id, result)
 	return result
 
@@ -240,6 +248,10 @@ func _route_command_internal(command: Dictionary) -> Dictionary:
 			return _command_select_cosmetic(payload)
 		"reward.claim":
 			return _command_claim_reward(payload)
+		"achievement.claim":
+			return progression_system.claim_achievement(active_episode, player_state, str(payload.get("achievement_id", "")), condition_evaluator, _build_condition_context())
+		"reward.reset.request":
+			return _command_reset_daily_rewards()
 		"event.trigger":
 			return dispatch_event(str(payload.get("event_id", "")), payload.get("event_payload", {}))
 		_:
@@ -274,7 +286,7 @@ func _command_submit_choice(command: Dictionary, payload: Dictionary) -> Diction
 	var choice := _find_choice(prompt, choice_id)
 	if prompt.is_empty() or choice.is_empty():
 		return _reject("choice_not_found", "Choice is not part of this prompt.")
-	if player_state.has_choice(active_episode_id, conversation_id, prompt_id, choice_id):
+	if player_state.has_episode_choice(active_episode_id, conversation_id, prompt_id, choice_id):
 		return _reject("duplicate_choice", "This choice was already submitted.")
 	if not condition_evaluator.evaluate(choice.get("condition", true), _build_condition_context()):
 		return _reject("condition_not_met", "Choice conditions are not satisfied.")
@@ -289,8 +301,13 @@ func _command_submit_choice(command: Dictionary, payload: Dictionary) -> Diction
 		return _reject("purchase_unavailable", "Premium choice billing is not connected; no currency was deducted.")
 	if cost_type != "free":
 		return _reject("invalid_cost_type", "Choice cost type is unsupported.")
-	if not player_state.record_choice(active_episode_id, conversation_id, prompt_id, choice_id):
+	if not player_state.record_episode_choice(active_episode_id, conversation_id, prompt_id, choice_id):
 		return _reject("duplicate_choice", "This choice was already submitted.")
+	var completed_choices: Array = runtime_state.get("completed_choices", [])
+	var selected_choice_key := conversation_id + "::" + prompt_id + "::" + choice_id
+	if not completed_choices.has(selected_choice_key):
+		completed_choices.append(selected_choice_key)
+	runtime_state["completed_choices"] = completed_choices
 	var overrides: Dictionary = runtime_state.get("conversation_overrides", {})
 	var state: Dictionary = overrides.get(conversation_id, {"messages": []})
 	var messages: Array = state.get("messages", [])
@@ -364,34 +381,38 @@ func _command_select_cosmetic(payload: Dictionary) -> Dictionary:
 
 func _command_claim_reward(payload: Dictionary) -> Dictionary:
 	var reward_id := str(payload.get("reward_id", ""))
-	for reward_value in active_episode.get("rewards", []):
-		if not reward_value is Dictionary:
-			continue
-		var reward: Dictionary = reward_value
-		if str(reward.get("id", "")) != reward_id:
-			continue
-		if not bool(reward.get("claimable", false)) or not condition_evaluator.evaluate(reward.get("condition", true), _build_condition_context()):
-			return _reject("reward_unavailable", "Reward is not currently claimable.")
-		var payload_data: Dictionary = reward.get("payload", {})
-		for currency_id in payload_data.get("currencies", {}).keys():
-			player_state.add_currency(str(currency_id), int(payload_data["currencies"][currency_id]))
-		player_state.record_event("reward:" + reward_id)
+	var result := progression_system.claim_reward(active_episode, player_state, reward_id, condition_evaluator, _build_condition_context())
+	if str(result.get("status", "")) == "accepted":
+		runtime_state = player_state.get_episode_progress(active_episode_id)
+		runtime_state["features"] = active_episode.get("features", {}).duplicate(true)
 		_dispatch_trigger("on_reward_claimed", {"reward_id": reward_id})
-		return {"status": "accepted", "data": {"reward_id": reward_id, "payload": payload_data.duplicate(true)}}
-	return _reject("reward_not_found", "Reward is not part of this episode.")
+	return result
+
+func _command_reset_daily_rewards() -> Dictionary:
+	var reset_result := progression_system.validate_daily_reset(active_episode, condition_evaluator, _build_condition_context())
+	if str(reset_result.get("status", "")) != "accepted":
+		return reset_result
+	var reset_data: Dictionary = reset_result.get("data", {})
+	return dispatch_event(str(reset_data.get("event_id", "")), {"reward_ids": reset_data.get("reward_ids", [])})
 
 func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 	var effect_type := str(effect.get("type", ""))
 	match effect_type:
 		"set_flag":
-			return player_state.set_flag(str(effect.get("flag_id", "")), bool(effect.get("value", true)))
+			var flags: Dictionary = runtime_state.get("flags", {})
+			flags[str(effect.get("flag_id", ""))] = bool(effect.get("value", true))
+			runtime_state["flags"] = flags
+			return player_state.set_episode_flag(active_episode_id, str(effect.get("flag_id", "")), bool(effect.get("value", true)))
 		"set_variable":
 			var variables: Dictionary = runtime_state.get("variables", {})
 			variables[str(effect.get("variable_id", ""))] = effect.get("value")
 			runtime_state["variables"] = variables
-			return _accept()
+			return player_state.set_episode_variable(active_episode_id, str(effect.get("variable_id", "")), effect.get("value"))
 		"set_progress":
-			return player_state.set_progress(str(effect.get("progress_id", "")), float(effect.get("value", 0.0)))
+			var progress: Dictionary = runtime_state.get("progress", {})
+			progress[str(effect.get("progress_id", ""))] = float(effect.get("value", 0.0))
+			runtime_state["progress"] = progress
+			return player_state.set_episode_progress_value(active_episode_id, str(effect.get("progress_id", "")), float(effect.get("value", 0.0)))
 		"add_currency":
 			return player_state.add_currency(str(effect.get("currency_id", "")), int(effect.get("amount", 0)))
 		"grant_item":
@@ -462,8 +483,10 @@ func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 				ui_root.call("configure_episode_features", features)
 			return _accept()
 		"complete_reward":
-			player_state.record_event("reward:" + str(effect.get("reward_id", "")))
+			player_state.record_episode_event(active_episode_id, "reward:" + str(effect.get("reward_id", "")))
 			return _accept()
+		"reset_daily_rewards":
+			return player_state.clear_episode_reward_claims(active_episode_id, effect.get("reward_ids", []))
 		_:
 			return _reject("unknown_effect", "Unsupported effect: " + effect_type)
 
@@ -501,6 +524,14 @@ func _configure_ui_from_episode() -> void:
 		ui_root.call("configure_file_sharing", active_episode.get("file_sharing", {}), active_episode.get("file_catalogue", []), transfer_events)
 	if ui_root.has_method("configure_ui_feature_content"):
 		ui_root.call("configure_ui_feature_content", active_episode.get("ui_feature_content", {}))
+
+func _persist_runtime_progress() -> void:
+	if active_episode_id.is_empty() or runtime_state.is_empty():
+		return
+	var durable_state := runtime_state.duplicate(true)
+	for transient_key in ["features", "event_context", "active_call", "active_operations"]:
+		durable_state.erase(transient_key)
+	player_state.set_episode_progress(active_episode_id, durable_state)
 
 func _build_condition_context() -> Dictionary:
 	var conversation_ids: Array = []

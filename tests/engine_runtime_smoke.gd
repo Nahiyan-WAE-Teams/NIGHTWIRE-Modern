@@ -165,6 +165,18 @@ func _run() -> void:
 	if str(reward_result.get("status", "")) != "accepted" or runtime.player_state.get_currency("coins") != 7:
 		_fail("Eligible reward did not apply its configured currency payload")
 		return
+	var duplicate_reward := runtime.submit_command({"command_id": "reward-duplicate-001", "command_type": "reward.claim", "payload": {"reward_id": "first_clue_reward"}})
+	if str(duplicate_reward.get("code", "")) != "reward_already_claimed" or runtime.player_state.get_currency("coins") != 7:
+		_fail("Reward claim must be idempotent and never grant currency twice")
+		return
+	var reset_result := runtime.submit_command({"command_id": "reward-reset-001", "command_type": "reward.reset.request", "payload": {}})
+	if str(reset_result.get("status", "")) != "accepted":
+		_fail("Episode-authorized daily reward reset was not dispatched")
+		return
+	var reward_again := runtime.submit_command({"command_id": "reward-again-001", "command_type": "reward.claim", "payload": {"reward_id": "first_clue_reward"}})
+	if str(reward_again.get("status", "")) != "accepted" or runtime.player_state.get_currency("coins") != 12:
+		_fail("Episode-authorized reset did not clear the reward claim exactly once")
+		return
 	var map_save := runtime.submit_command({"command_id": "map-save-001", "command_type": "map.place.save", "payload": {"place_id": "old_station", "saved": true}})
 	var map_rate := runtime.submit_command({"command_id": "map-rate-001", "command_type": "map.place.rate", "payload": {"place_id": "old_station", "rating": 5}})
 	if str(map_save.get("status", "")) != "accepted" or str(map_rate.get("status", "")) != "accepted":

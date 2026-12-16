@@ -33,7 +33,7 @@ func evaluate(condition: Variant, context: Dictionary) -> bool:
 	var op := str(expression.get("op", ""))
 	match op:
 		"flag_equals":
-			return (player.get("flags", {}) as Dictionary).get(str(expression.get("id", "")), null) == expression.get("value")
+			return (episode.get("flags", player.get("flags", {})) as Dictionary).get(str(expression.get("id", "")), null) == expression.get("value")
 		"variable_equals":
 			return (episode.get("variables", {}) as Dictionary).get(str(expression.get("id", "")), null) == expression.get("value")
 		"currency_at_least":
@@ -45,12 +45,12 @@ func evaluate(condition: Variant, context: Dictionary) -> bool:
 		"conversation_available":
 			return (context.get("conversation_ids", []) as Array).has(str(expression.get("conversation_id", "")))
 		"choice_selected":
-			return (player.get("completed_choices", []) as Array).has(str(expression.get("key", "")))
+			return (episode.get("completed_choices", player.get("completed_choices", [])) as Array).has(str(expression.get("key", "")))
 		"event_completed":
-			return (player.get("completed_events", []) as Array).has(str(expression.get("event_id", "")))
+			return (episode.get("completed_events", player.get("completed_events", [])) as Array).has(str(expression.get("event_id", "")))
 		"event_not_completed":
-			return not (player.get("completed_events", []) as Array).has(str(expression.get("event_id", "")))
+			return not (episode.get("completed_events", player.get("completed_events", [])) as Array).has(str(expression.get("event_id", "")))
 		"progress_at_least":
-			return float((player.get("progress", {}) as Dictionary).get(str(expression.get("progress_id", "")), 0.0)) >= float(expression.get("value", 0.0))
+			return float((episode.get("progress", player.get("progress", {})) as Dictionary).get(str(expression.get("progress_id", "")), 0.0)) >= float(expression.get("value", 0.0))
 		_:
 			return false
