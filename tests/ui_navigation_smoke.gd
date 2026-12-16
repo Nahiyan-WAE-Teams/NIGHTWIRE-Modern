@@ -111,6 +111,16 @@ func _run() -> void:
 	if str(app.get("selected_map_location_id")) != "city_archive" or not _contains_text(app.get("root_layer"), "City Archive"):
 		_fail("Selecting a map location did not update its details")
 		return
+
+	var rating_button := _find_button(app.get("root_layer"), "☆")
+	if not is_instance_valid(rating_button):
+		_fail("Map rating controls are missing")
+		return
+	rating_button.pressed.emit()
+	await process_frame
+	if int((app.get("map_user_ratings") as Dictionary).get("city_archive", 0)) != 1:
+		_fail("Selecting a map rating did not update player rating state")
+		return
 	print("EPISODE_MAP_PLACE_SELECTION_AND_ACTIONS_OK")
 
 	app.call("configure_ui_feature_content", {
@@ -215,6 +225,33 @@ func _run() -> void:
 	await process_frame
 	if not _contains_text(app.get("root_layer"), "STORY MEDIA UNAVAILABLE"):
 		_fail("Missing story media must show a clear fallback")
+		return
+
+	var like_story_button := _find_button(app.get("root_layer"), "♡  LIKE")
+	if not is_instance_valid(like_story_button):
+		_fail("Story like action is missing")
+		return
+	like_story_button.pressed.emit()
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "♥  LIKED"):
+		_fail("Story like action did not update its local state")
+		return
+	var comments_button := _find_button(app.get("root_layer"), "COMMENTS")
+	if not is_instance_valid(comments_button):
+		_fail("Story comments action is missing")
+		return
+	comments_button.pressed.emit()
+	await process_frame
+	var comments_dialog_found := false
+	for child in app.get_children():
+		if child is AcceptDialog and (child as AcceptDialog).title == "COMMENTS":
+			comments_dialog_found = true
+			if not str((child as AcceptDialog).dialog_text).contains("Interesting clue."):
+				_fail("Story comments dialog did not show episode-authored comments")
+				return
+			child.queue_free()
+	if not comments_dialog_found:
+		_fail("Story comments action did not open its dialog")
 		return
 	print("EPISODE_BANNER_AND_STORIES_OK")
 	app.call("configure_conversation", {
