@@ -52,6 +52,66 @@ func request_transfer(episode: Dictionary, player_state: NightwirePlayerState, e
 		return save_result
 	return {"status": "pending", "operation_id": operation_id, "data": transfer}
 
+func create_episode_transfer(episode: Dictionary, player_state: NightwirePlayerState, transfer_request: Dictionary, evaluator: NightwireConditionEvaluator, context: Dictionary) -> Dictionary:
+	var event_id := str(transfer_request.get("event_id", ""))
+	var event := _find_by_id(episode.get("transfer_events", []), event_id)
+	if event.is_empty():
+		return _reject("transfer_event_not_found", "Episode transfer event is not configured.")
+	var direction := str(event.get("direction", ""))
+	if not direction in ["character_to_player", "character_to_character", "character_to_group"]:
+		return _reject("transfer_direction_denied", "This episode transfer direction is unsupported.")
+	if not bool(episode.get("file_sharing", {}).get(direction, false)):
+		return _reject("transfer_permission_denied", "This transfer direction is not permitted.")
+	if not evaluator.evaluate(event.get("condition", true), context):
+		return _reject("condition_not_met", "Transfer conditions are not satisfied.")
+	var conversation_id := str(event.get("conversation_id", ""))
+	var conversation := _find_by_id(episode.get("conversations", []), conversation_id)
+	if conversation.is_empty():
+		return _reject("conversation_not_found", "Transfer conversation is not part of the episode.")
+	var participants: Array = conversation.get("participants", [])
+	var sender_id := str(event.get("sender_id", ""))
+	var recipient_id := str(event.get("recipient_id", ""))
+	if sender_id.is_empty() or not participants.has(sender_id):
+		return _reject("invalid_transfer_sender", "Transfer sender must be a conversation participant.")
+	if direction == "character_to_player":
+		if sender_id == "player" or recipient_id != "player" or not participants.has("player"):
+			return _reject("invalid_transfer_recipient", "Character-to-player transfer participants are invalid.")
+	elif direction == "character_to_character":
+		if sender_id == "player" or recipient_id.is_empty() or recipient_id == "player" or not participants.has(recipient_id):
+			return _reject("invalid_transfer_recipient", "Character-to-character transfer participants are invalid.")
+	elif direction == "character_to_group":
+		if str(conversation.get("type", "")) != "group" or sender_id == "player":
+			return _reject("group_scope_mismatch", "Character-to-group transfers require a character sender and group conversation.")
+		if not recipient_id.is_empty() and recipient_id != "group" and not participants.has(recipient_id):
+			return _reject("invalid_transfer_recipient", "Group transfer recipient is not in the conversation.")
+	var file_id := str(event.get("file_id", ""))
+	var file_data := _find_by_id(episode.get("file_catalogue", []), file_id)
+	if file_data.is_empty() or not bool(file_data.get("available", true)):
+		return _reject("file_not_available", "Transfer file is not available in this episode.")
+	var operation_id := str(transfer_request.get("operation_id", ""))
+	if operation_id.is_empty():
+		operation_id = str(episode.get("id", "episode")) + "-" + event_id + "-" + str(Time.get_ticks_usec())
+	var transfers: Dictionary = player_state.get_value("file_transfers", {})
+	if transfers.has(operation_id):
+		return {"status": "pending", "operation_id": operation_id, "duplicate": true, "data": transfers[operation_id].duplicate(true)}
+	var transfer := {
+		"operation_id": operation_id,
+		"event_id": event_id,
+		"file_id": file_id,
+		"direction": direction,
+		"conversation_id": conversation_id,
+		"sender_id": sender_id,
+		"recipient_id": recipient_id,
+		"recipient_ids": event.get("recipient_ids", []),
+		"visible_to_player": bool(event.get("visible_to_player", direction == "character_to_player")),
+		"status": "pending",
+		"requested_at_unix": Time.get_unix_time_from_system()
+	}
+	var save_result := player_state.set_file_transfer(operation_id, transfer)
+	if str(save_result.get("status", "")) != "accepted":
+		return save_result
+	return {"status": "pending", "operation_id": operation_id, "data": transfer}
+
 func cancel_transfer(player_state: NightwirePlayerState, transfer_id: String) -> Dictionary:
 	var transfer := player_state.get_file_transfer(transfer_id)
 	if transfer.is_empty():
