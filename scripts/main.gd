@@ -1315,17 +1315,6 @@ func _send_message() -> void:
 	var stamp := _current_timestamp()
 	chat_messages.append({"text": message_input.text.strip_edges(), "incoming": false, "timestamp": stamp})
 	show_screen("chat")
-	_show_typing_preview()
-
-func _show_typing_preview() -> void:
-	if current_screen != "chat":
-		return
-	typing_preview_active = true
-	show_screen("chat")
-	await get_tree().create_timer(1.6).timeout
-	typing_preview_active = false
-	if current_screen == "chat":
-		show_screen("chat")
 
 ## Episode event entry point. Call screens bypass the normal app chrome.
 func present_incoming_call(number: String, duration_seconds: int = 40, avatar_asset_path: String = "") -> void:
