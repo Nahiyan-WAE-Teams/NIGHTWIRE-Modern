@@ -1,0 +1,83 @@
+{
+  "id": "episode_smoke",
+  "title": "Runtime Smoke Episode",
+  "version": "1.0.0",
+  "schema_version": 1,
+  "minimum_engine_version": "1.0.0",
+  "features": {
+    "messenger": "unlocked",
+    "calls": "unlocked",
+    "map": "unlocked",
+    "webfox": "excluded"
+  },
+  "player_profile": {
+    "identifier": "PLAYER-TEST",
+    "fields": [
+      {"key": "status", "placeholder": "About me"}
+    ]
+  },
+  "characters": [
+    {"id": "mara", "name": "Mara", "identifier": "M-001"}
+  ],
+  "conversations": [
+    {
+      "id": "intro_chat",
+      "type": "direct",
+      "participants": ["player", "mara"],
+      "messages": [
+        {"id": "mara_hello", "sender_id": "mara", "type": "text", "text": "You made it."}
+      ],
+      "choice_prompts": [
+        {
+          "id": "intro_prompt",
+          "choices": [
+            {"id": "say_hello", "text": "Hello.", "cost_type": "free", "condition": true, "outcome_event_id": "player_greeted"},
+            {"id": "locked_answer", "text": "Not yet.", "cost_type": "free", "condition": {"op": "flag_equals", "id": "door_open", "value": true}}
+          ]
+        }
+      ]
+    }
+  ],
+  "call_capabilities": {"character_to_player": true, "player_to_character": true, "character_to_character": false},
+  "call_contacts": [
+    {"id": "mara_call", "character_id": "mara", "direction": "player_to_character", "enabled": true, "available": true, "condition": true, "number": "+100000000"}
+  ],
+  "file_sharing": {"player_to_character": true, "character_to_player": false},
+  "file_catalogue": [
+    {"id": "field_note", "filename": "field_note.pdf", "category": "document", "size_bytes": 1024, "asset": "media/field_note.pdf"}
+  ],
+  "transfer_events": [
+    {"id": "send_field_note", "file_id": "field_note", "direction": "player_to_character", "conversation_id": "intro_chat", "trigger": "player_select", "condition": true, "visible_to_player": true}
+  ],
+  "map_locations": [
+    {"id": "old_station", "name": "Old Station", "description": "A quiet platform."}
+  ],
+  "rewards": [
+    {"id": "first_clue_reward", "claimable": true, "condition": {"op": "event_completed", "event_id": "player_greeted"}, "payload": {"currencies": {"coins": 5}}}
+  ],
+  "events": [
+    {
+      "id": "player_greeted",
+      "condition": true,
+      "effects": [
+        {"type": "set_flag", "flag_id": "met_mara", "value": true},
+        {"type": "add_currency", "currency_id": "coins", "amount": 2},
+        {"type": "show_notification", "notification": {"title": "MARA", "body": "A new lead is available."}}
+      ]
+    },
+    {
+      "id": "delayed_tip",
+      "condition": true,
+      "effects": [
+        {"type": "set_variable", "variable_id": "tip_received", "value": true}
+      ]
+    }
+  ],
+  "messenger": {
+    "banner": {},
+    "stories": [],
+    "conversations": []
+  },
+  "typing_capabilities": {"mara": true},
+  "ui_feature_content": {}
+}
