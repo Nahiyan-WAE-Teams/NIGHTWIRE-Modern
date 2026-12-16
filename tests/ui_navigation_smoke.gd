@@ -725,19 +725,26 @@ func _run() -> void:
 		_fail("Opening a previously rendered attachment must revalidate revoked episode permission")
 		return
 	var attachment_categories := ["video", "audio", "document", "archive", "unknown"]
+	var category_statuses := ["delivered", "failed", "unavailable", "completed", "pending"]
+	var category_preview_asset := "res://assets/placeholders/avatar_placeholder.svg"
 	var category_catalogue: Array = []
 	var category_events: Array = []
 	var category_messages: Array = []
 	for category_index in range(attachment_categories.size()):
 		var category_id := "category_file_%d" % category_index
 		var transfer_id := "category_transfer_%d" % category_index
-		category_catalogue.append({
+		var category_file: Dictionary = {
 			"id": category_id,
 			"filename": "sample_%s.bin" % attachment_categories[category_index],
 			"category": attachment_categories[category_index],
 			"size_bytes": 2048,
 			"asset": "res://missing_category_asset_%d" % category_index
-		})
+		}
+		if attachment_categories[category_index] == "video":
+			category_file["preview_asset"] = category_preview_asset
+		if attachment_categories[category_index] == "audio":
+			category_file["duration_seconds"] = 12
+		category_catalogue.append(category_file)
 		category_events.append({
 			"id": transfer_id,
 			"file_id": category_id,
@@ -747,7 +754,7 @@ func _run() -> void:
 			"recipient_id": "player",
 			"condition_met": true,
 			"visible_to_player": true,
-			"status": "delivered"
+			"status": category_statuses[category_index]
 		})
 		category_messages.append({
 			"type": "attachment",
@@ -767,6 +774,12 @@ func _run() -> void:
 			return
 	if not _contains_text(app.get("root_layer"), "FILE UNAVAILABLE"):
 		_fail("Invalid attachment assets must show a safe unavailable state")
+		return
+	if not _contains_text(app.get("root_layer"), "TRANSFER FAILED") or not _contains_text(app.get("root_layer"), "TRANSFER REQUESTED"):
+		_fail("Failed and pending transfer states must render explicitly")
+		return
+	if not _contains_text(app.get("root_layer"), "00:12"):
+		_fail("Audio attachment duration metadata was not rendered")
 		return
 	print("ATTACHMENT_CATEGORY_METADATA_AND_SAFE_OPEN_OK")
 
