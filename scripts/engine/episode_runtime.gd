@@ -599,7 +599,7 @@ func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 				elif action_type in ["hacker.reveal_conversation", "hacker.replay_messages", "hacker.search_conversations", "hacker.contact_intelligence", "hacker.discover_evidence", "hacker.inspect_files", "hacker.investigate_identity"]:
 					var destination_id := str(result_data.get("delivery_conversation_id", ""))
 					if not destination_id.is_empty():
-						_append_hacker_message(destination_id, actor_id, "I found something. Take a look at this intelligence.", result_data)
+						_append_hacker_message(destination_id, actor_id, _format_hacker_intelligence(action_type, result_data), result_data)
 					if is_instance_valid(ui_root) and ui_root.has_method("present_hacker_intelligence"):
 						ui_root.call_deferred("present_hacker_intelligence", result_data)
 				elif action_type in ["hacker.send_message", "hacker.guide"]:
@@ -636,6 +636,43 @@ func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 		_:
 			return _reject("unknown_effect", "Unsupported effect: " + effect_type)
 
+
+func _format_hacker_intelligence(action_type: String, data: Dictionary) -> String:
+	match action_type:
+		"hacker.reveal_conversation", "hacker.replay_messages", "hacker.search_conversations":
+			var lines: PackedStringArray = ["Intercepted conversation: " + str(data.get("conversation_id", "unknown"))]
+			var messages: Array = data.get("messages", [])
+			var start_index := maxi(0, messages.size() - 20)
+			for index in range(start_index, messages.size()):
+				var message: Dictionary = messages[index]
+				var sender := str(message.get("sender_id", "Unknown"))
+				var body := str(message.get("text", message.get("filename", message.get("type", "message"))))
+				if bool(message.get("deleted", false)):
+					body = "[RECOVERED DELETED MESSAGE] " + body
+				if body.length() > 500:
+					body = body.substr(0, 500) + "…"
+				lines.append(sender + ": " + body)
+			return "\n".join(lines)
+		"hacker.contact_intelligence":
+			var contact_lines: PackedStringArray = ["Contact intelligence:"]
+			for character in data.get("characters", []):
+				contact_lines.append(str(character.get("name", "Unknown")) + " | " + str(character.get("identifier", "No identifier")) + " | " + str(character.get("status", "Unknown")))
+			return "\n".join(contact_lines)
+		"hacker.discover_evidence":
+			var evidence_lines: PackedStringArray = ["Evidence discovered:"]
+			for evidence in data.get("evidence", []):
+				evidence_lines.append(str(evidence.get("title", evidence.get("id", "Unknown evidence"))))
+			return "\n".join(evidence_lines)
+		"hacker.inspect_files":
+			var file_lines: PackedStringArray = ["File intelligence:"]
+			for file_data in data.get("files", []):
+				file_lines.append(str(file_data.get("filename", file_data.get("id", "Unknown file"))))
+			return "\n".join(file_lines)
+		"hacker.investigate_identity":
+			var identity: Dictionary = data.get("identity", {})
+			return "Identity investigation for " + str(data.get("character_id", "unknown")) + ":\nAlias: " + str(identity.get("alias", "Unknown")) + "\n" + str(identity.get("identity_clue", "No further clue available."))
+		_:
+			return "I found something. Take a look at this intelligence."
 
 func _notify_hacker_live_monitors(conversation_id: String, message: Dictionary) -> void:
 	var conversation := _find_conversation(conversation_id)
