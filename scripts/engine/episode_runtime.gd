@@ -522,7 +522,13 @@ func _validate_effect_internal(effect: Dictionary) -> Dictionary:
 		"set_progress":
 			return _reject("invalid_progress", "Progress ID and a non-negative value are required.") if str(effect.get("progress_id", "")).is_empty() or float(effect.get("value", -1.0)) < 0.0 else _accept()
 		"add_currency":
-			return _reject("invalid_currency_delta", "Currency additions must be non-negative.") if str(effect.get("currency_id", "")).is_empty() or int(effect.get("amount", -1)) < 0 else _accept()
+			var currency_amount: Variant = effect.get("amount", -1)
+			if str(effect.get("currency_id", "")).is_empty() or not (currency_amount is int or currency_amount is float):
+				return _reject("invalid_currency_delta", "Currency additions require a currency ID and a whole-number amount.")
+			var numeric_amount := float(currency_amount)
+			if not is_finite(numeric_amount) or numeric_amount < 0.0 or floorf(numeric_amount) != numeric_amount:
+				return _reject("invalid_currency_delta", "Currency additions require a non-negative whole-number amount.")
+			return _accept()
 		"grant_item":
 			return _reject("invalid_item_id", "Item ID is required.") if str(effect.get("item_id", "")).is_empty() else _accept()
 		"append_message":
