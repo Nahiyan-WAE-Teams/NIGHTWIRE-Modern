@@ -3524,8 +3524,7 @@ func _card_row(parent: VBoxContainer, title: String, trailing: String, action: C
 	row.add_child(label)
 	var b := Button.new()
 	b.text = trailing
-	b.flat = true
-	b.add_theme_color_override("font_color", WHITE if dark else Color("#737987"))
+	NightwireUITheme.style_button(b, Color("#293247") if dark else Color("#E9EAF0"), WHITE if dark else Color("#454A56"), 38.0)
 	b.pressed.connect(action)
 	row.add_child(b)
 	parent.add_child(panel)
