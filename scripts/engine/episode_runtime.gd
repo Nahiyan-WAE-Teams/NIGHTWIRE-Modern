@@ -45,6 +45,8 @@ func _ready() -> void:
 	call_system.name = "EpisodeCallSystem"
 	add_child(call_system)
 	call_system.state_changed.connect(_on_call_state_changed)
+	world_director.world_changed.connect(_on_world_changed)
+	world_director.intelligence_revealed.connect(_on_hacker_intelligence_revealed)
 	if session_id.is_empty():
 		_start_new_session()
 
@@ -67,8 +69,6 @@ func activate_episode(episode_data: Dictionary) -> Dictionary:
 	runtime_state["active_call"] = {}
 	runtime_state["active_operations"] = {}
 	world_director.configure_episode(active_episode, runtime_state)
-	world_director.world_changed.connect(_on_world_changed)
-	world_director.intelligence_revealed.connect(_on_hacker_intelligence_revealed)
 	runtime_state.merge(world_director.snapshot(), true)
 	_processed_commands.clear()
 	_dispatching_events.clear()
