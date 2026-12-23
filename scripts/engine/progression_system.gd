@@ -55,7 +55,7 @@ func _validate_payload(value: Variant) -> Dictionary:
 		return _reject("invalid_reward_payload", "Reward currencies, items, and progress must use the correct data types.")
 	for currency_id in currencies.keys():
 		var amount: Variant = currencies[currency_id]
-		if str(currency_id).strip_edges().is_empty() or not (amount is int or amount is float) or float(amount) < 0.0:
+		if str(currency_id).strip_edges().is_empty() or not amount is int or int(amount) < 0:
 			return _reject("invalid_reward_payload", "Reward currency payload is invalid.")
 	for item_id in items:
 		if not item_id is String or str(item_id).strip_edges().is_empty():
