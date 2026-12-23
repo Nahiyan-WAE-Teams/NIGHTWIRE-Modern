@@ -65,6 +65,27 @@ func _initialize() -> void:
 		_fail("An NPC without hacker permissions performed a restricted world action.")
 		return
 	print("HACKER_ACCESS_SEARCH_AND_RECOVERY_OK")
+	var contact_intel := director.execute_action({"type": "hacker.contact_intelligence"}, "unknown_hacker")
+	if str(contact_intel.get("status", "")) != "accepted" or (contact_intel.get("data", {}).get("characters", []) as Array).size() != 2:
+		_fail("Hacker contact intelligence did not return episode-scoped characters.")
+		return
+	var evidence_intel := director.execute_action({"type": "hacker.discover_evidence", "evidence_id": "clue_001"}, "unknown_hacker")
+	if str(evidence_intel.get("status", "")) != "accepted" or (evidence_intel.get("data", {}).get("evidence", []) as Array).size() != 1:
+		_fail("Hacker evidence discovery did not return the configured clue.")
+		return
+	var file_intel := director.execute_action({"type": "hacker.inspect_files"}, "unknown_hacker")
+	if str(file_intel.get("status", "")) != "accepted" or (file_intel.get("data", {}).get("files", []) as Array).size() != 1:
+		_fail("Hacker file intelligence did not return the authorized file catalogue.")
+		return
+	var identity_intel := director.execute_action({"type": "hacker.investigate_identity", "character_id": "mara"}, "unknown_hacker")
+	if str(identity_intel.get("status", "")) != "accepted" or str(identity_intel.get("data", {}).get("identity", {}).get("alias", "")) != "M-17":
+		_fail("Hacker identity investigation did not return episode-authored identity clues.")
+		return
+	var intervention := director.execute_action({"type": "hacker.intervene", "event_id": "hacker_intervention_event"}, "unknown_hacker")
+	if str(intervention.get("status", "")) != "accepted":
+		_fail("Hacker emergency intervention did not resolve its episode-authored event.")
+		return
+	print("HACKER_FULL_CAPABILITY_TOOLKIT_OK")
 
 	var snapshot := director.snapshot()
 	var restored := NightwireWorldDirector.new()
