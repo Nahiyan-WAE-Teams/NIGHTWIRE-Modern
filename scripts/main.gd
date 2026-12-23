@@ -219,15 +219,9 @@ func _open_episode_notification(notification: Dictionary) -> void:
 	var conversation_id := str(notification.get("conversation_id", "")).strip_edges()
 	if conversation_id.is_empty() or not is_instance_valid(episode_runtime):
 		return
-	for conversation_value in episode_runtime.active_episode.get("conversations", []):
-		if not conversation_value is Dictionary:
-			continue
-		if str(conversation_value.get("id", "")) != conversation_id:
-			continue
-		configure_conversation(conversation_value.duplicate(true))
-		show_screen("chat")
-		return
-	push_warning("Episode notification references an unavailable conversation: " + conversation_id)
+	var result := episode_runtime.open_conversation(conversation_id)
+	if str(result.get("status", "")) != "accepted":
+		push_warning("Episode notification could not open conversation " + conversation_id + ": " + str(result.get("message", result.get("code", "unknown error"))))
 
 func _on_runtime_file_transfer_created(transfer_data: Dictionary) -> void:
 	if not bool(transfer_data.get("visible_to_player", false)):
