@@ -30,6 +30,25 @@ func _run() -> void:
 		_fail("Valid fixture episode did not load: " + str(loaded.get("errors", loaded.get("message", ""))))
 		return
 	var episode: Dictionary = loaded.get("episode", {})
+	var package_fixture := episode.duplicate(true)
+	package_fixture["id"] = "smoke_install_fixture"
+	var package_text := JSON.stringify(package_fixture)
+	var package_install := store.install_episode_package(package_text)
+	if str(package_install.get("status", "")) != "accepted":
+		_fail("Valid episode package could not be installed atomically: " + str(package_install))
+		return
+	var installed_fixture := store.load_installed_episode("smoke_install_fixture")
+	if str(installed_fixture.get("status", "")) != "accepted" or str(installed_fixture.get("episode_id", "")) != "smoke_install_fixture":
+		_fail("Installed episode package could not be loaded from the local cache.")
+		return
+	var rejected_replacement := store.install_episode_package(package_text + " ", "0000000000000000000000000000000000000000000000000000000000000000")
+	var preserved_fixture := store.load_installed_episode("smoke_install_fixture")
+	if str(rejected_replacement.get("code", "")) != "checksum_mismatch" or str(preserved_fixture.get("status", "")) != "accepted":
+		_fail("Checksum failure damaged or replaced the last installed episode package.")
+		return
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://episodes/smoke_install_fixture/episode.json"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://episodes/smoke_install_fixture"))
+	print("EPISODE_PACKAGE_INSTALL_CACHE_AND_CHECKSUM_OK")
 	var validator := NightwireEpisodeValidator.new()
 	var invalid_episode := episode.duplicate(true)
 	invalid_episode["schema_version"] = 99
