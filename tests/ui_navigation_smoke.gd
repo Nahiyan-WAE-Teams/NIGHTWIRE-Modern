@@ -369,12 +369,14 @@ func _run() -> void:
 	print("GROUP_CHAT_RENDERER_OK")
 	app.call("configure_world_state", [
 		{"id": "unknown_hacker", "name": "UNKNOWN", "contact_visible": false, "conversation_id": "hacker_chat", "status": "online"}
-	], [])
+	], [
+		{"id": "dynamic_group", "name": "Private Group", "members": ["player", "mara"], "visible_in_messenger": true}
+	])
 	app.call("present_hacker_intelligence", {"actor_id": "unknown_hacker", "delivery_conversation_id": "hacker_chat"})
 	app.call("show_screen", "home")
 	await process_frame
-	if not _contains_text(app.get("root_layer"), "UNKNOWN") or not _contains_text(app.get("root_layer"), "New intelligence received"):
-		_fail("Episode-hidden hacker contact did not appear in Messenger after revealing intelligence.")
+	if not _contains_text(app.get("root_layer"), "UNKNOWN") or not _contains_text(app.get("root_layer"), "New intelligence received") or not _contains_text(app.get("root_layer"), "Private Group"):
+		_fail("Episode-created group or hidden hacker contact did not appear in Messenger at the correct time.")
 		return
 	print("HACKER_CONTACT_REVEAL_UI_OK")
 
