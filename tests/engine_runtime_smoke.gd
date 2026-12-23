@@ -42,6 +42,11 @@ func _run() -> void:
 		_fail("Executable episode content must be rejected")
 		return
 	invalid_episode = episode.duplicate(true)
+	invalid_episode["characters"][0]["metadata"] = {"nested": [{"script": "res://nested_payload.gd"}]}
+	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
+		_fail("Nested executable episode content must be rejected at every depth.")
+		return
+	invalid_episode = episode.duplicate(true)
 	invalid_episode["typing_capabilities"] = {"unknown_character": true}
 	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
 		_fail("Typing capabilities must reject undeclared characters.")
