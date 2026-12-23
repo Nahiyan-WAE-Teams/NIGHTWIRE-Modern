@@ -27,11 +27,18 @@
     "groups": {"create": true, "update": true, "add_member": true, "remove_member": true, "delete": true}
   },
   "npc_profiles": [
-    {"id": "unknown_hacker", "role": "hacker", "enabled": true,
+    {"id": "unknown_hacker", "role": "hacker", "enabled": true, "conversation_id": "hacker_chat",
       "abilities": {"character_management": true, "group_management": true, "conversation_access": true, "message_replay": true, "live_monitoring": true, "conversation_search": true, "message_recovery": true, "contact_intelligence": true, "evidence_discovery": true, "file_intelligence": true, "identity_investigation": true, "threat_alerts": true, "mission_guidance": true, "emergency_intervention": true},
       "access": {"conversation_ids": ["*"], "character_ids": ["*"], "deleted_messages": true}}
   ],
   "conversations": [
+    {
+      "id": "hacker_chat",
+      "type": "direct",
+      "participants": ["player", "unknown_hacker"],
+      "messages": [],
+      "choice_prompts": []
+    },
     {
       "id": "intro_chat",
       "type": "direct",
