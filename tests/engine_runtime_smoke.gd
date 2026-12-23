@@ -319,16 +319,20 @@ func _run() -> void:
 		_fail("A prompt must not accept a second, different choice after one has been committed.")
 		return
 	var premium_prompts: Array = runtime.active_episode.get("conversations", [])[0].get("choice_prompts", [])
-	var premium_choices: Array = premium_prompts[0].get("choices", [])
-	premium_choices.append({"id": "premium_shortcut", "text": "Take the shortcut", "cost_type": "premium", "currency_id": "gems", "price": 10, "condition": true})
-	premium_prompts[0]["choices"] = premium_choices
+	premium_prompts.append({
+		"id": "premium_prompt",
+		"choices": [
+			{"id": "premium_shortcut", "text": "Take the shortcut", "cost_type": "premium", "currency_id": "gems", "price": 10, "condition": true},
+			{"id": "broken_branch", "text": "Broken branch", "cost_type": "free", "condition": true, "outcome_event_id": "missing_outcome_event"}
+		]
+	})
 	var premium_conversations: Array = runtime.active_episode.get("conversations", [])
 	premium_conversations[0]["choice_prompts"] = premium_prompts
 	runtime.active_episode["conversations"] = premium_conversations
 	var poor_premium_choice := runtime.submit_command({
 		"command_id": "choice-premium-poor",
 		"command_type": "choice.submit",
-		"payload": {"conversation_id": "intro_chat", "prompt_id": "intro_prompt", "choice_id": "premium_shortcut"}
+		"payload": {"conversation_id": "intro_chat", "prompt_id": "premium_prompt", "choice_id": "premium_shortcut"}
 	})
 	if str(poor_premium_choice.get("code", "")) != "insufficient_balance":
 		_fail("Premium choice must reject insufficient currency before purchase.")
@@ -340,25 +344,20 @@ func _run() -> void:
 		"command_type": "choice.submit",
 		"payload": {"conversation_id": "intro_chat", "prompt_id": "intro_prompt", "choice_id": "premium_shortcut"}
 	})
-	if str(unavailable_premium_choice.get("code", "")) != "purchase_unavailable" or runtime.player_state.get_currency("gems") != gems_before_premium or runtime.player_state.has_episode_choice("episode_smoke", "intro_chat", "intro_prompt", "premium_shortcut"):
+	if str(unavailable_premium_choice.get("code", "")) != "purchase_unavailable" or runtime.player_state.get_currency("gems") != gems_before_premium or runtime.player_state.has_episode_choice("episode_smoke", "intro_chat", "premium_prompt", "premium_shortcut"):
 		_fail("Unconnected premium billing must not deduct currency or commit the choice.")
 		return
 	# A broken outcome reference must reject the choice before recording it.
 	var runtime_conversations: Array = runtime.active_episode.get("conversations", [])
 	var runtime_prompts: Array = runtime_conversations[0].get("choice_prompts", [])
-	var runtime_choices: Array = runtime_prompts[0].get("choices", [])
-	runtime_choices.append({"id": "broken_branch", "text": "Broken branch", "cost_type": "free", "condition": true, "outcome_event_id": "missing_outcome_event"})
-	runtime_prompts[0]["choices"] = runtime_choices
-	runtime_conversations[0]["choice_prompts"] = runtime_prompts
-	runtime.active_episode["conversations"] = runtime_conversations
 	var messages_before_broken_choice: int = (runtime.runtime_state.get("conversation_overrides", {}).get("intro_chat", {}).get("messages", []) as Array).size()
 	var broken_choice := runtime.submit_command({
 		"command_id": "choice-broken-001",
 		"command_type": "choice.submit",
-		"payload": {"conversation_id": "intro_chat", "prompt_id": "intro_prompt", "choice_id": "broken_branch"}
+		"payload": {"conversation_id": "intro_chat", "prompt_id": "premium_prompt", "choice_id": "broken_branch"}
 	})
 	var messages_after_broken_choice: int = (runtime.runtime_state.get("conversation_overrides", {}).get("intro_chat", {}).get("messages", []) as Array).size()
-	if str(broken_choice.get("status", "")) != "rejected" or runtime.player_state.has_episode_choice("episode_smoke", "intro_chat", "intro_prompt", "broken_branch") or messages_after_broken_choice != messages_before_broken_choice:
+	if str(broken_choice.get("status", "")) != "rejected" or runtime.player_state.has_episode_choice("episode_smoke", "intro_chat", "premium_prompt", "broken_branch") or messages_after_broken_choice != messages_before_broken_choice:
 		_fail("A choice with a failed outcome must not partially commit its choice or player message")
 		return
 	var variables_before_invalid_batch: Dictionary = runtime.runtime_state.get("variables", {}).duplicate(true)
