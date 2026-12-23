@@ -140,23 +140,39 @@ func open_conversation(conversation_id: String) -> Dictionary:
 	for override_message in conversation_override.get("messages", []):
 		base_messages.append(override_message.duplicate(true) if override_message is Dictionary else override_message)
 	view_model["messages"] = base_messages
+	view_model.erase("choice_prompt_id")
+	view_model.erase("choices")
 	var prompts: Array = view_model.get("choice_prompts", [])
-	if not prompts.is_empty() and prompts[0] is Dictionary:
-		view_model["choice_prompt_id"] = str(prompts[0].get("id", ""))
+	for prompt_value in prompts:
+		if not prompt_value is Dictionary:
+			continue
+		var prompt: Dictionary = prompt_value
+		var prompt_id := str(prompt.get("id", ""))
+		if prompt_id.is_empty() or player_state.has_episode_prompt_choice(active_episode_id, conversation_id, prompt_id):
+			continue
 		var choices: Array = []
-		for choice_value in prompts[0].get("choices", []):
+		for choice_value in prompt.get("choices", []):
 			if not choice_value is Dictionary:
 				continue
 			var choice: Dictionary = choice_value.duplicate(true)
 			choice["condition_met"] = condition_evaluator.evaluate(choice.get("condition", true), _build_condition_context())
 			choices.append(choice)
+		var has_available_choice := false
+		for choice in choices:
+			if bool(choice.get("condition_met", false)):
+				has_available_choice = true
+				break
+		if not has_available_choice:
+			continue
+		view_model["choice_prompt_id"] = prompt_id
 		view_model["choices"] = choices
+		break
 	if is_instance_valid(ui_root):
 		if ui_root.has_method("configure_conversation"):
 			ui_root.call("configure_conversation", view_model)
 		if ui_root.has_method("show_screen"):
 			ui_root.call("show_screen", "chat")
-	return {"status": "accepted", "conversation_id": conversation_id}
+	return {"status": "accepted", "conversation_id": conversation_id, "choice_prompt_id": str(view_model.get("choice_prompt_id", "")), "choice_count": (view_model.get("choices", []) as Array).size()}
 
 func make_command(command_type: String, payload: Dictionary = {}) -> Dictionary:
 	_command_sequence += 1
