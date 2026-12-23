@@ -395,6 +395,15 @@ func _run() -> void:
 	if str(malformed_reward.get("status", "")) != "rejected" or runtime.player_state.get_currency("coins") != 7 or runtime.player_state.owns_item("valid_item") or runtime.player_state.has_episode_event("episode_smoke", "reward:malformed_reward"):
 		_fail("Malformed reward payload partially mutated player state")
 		return
+	rewards_for_validation.append({
+		"id": "fractional_currency_reward", "claimable": true, "condition": true,
+		"payload": {"currencies": {"coins": 1.5}, "items": [], "progress": {}}
+	})
+	runtime.active_episode["rewards"] = rewards_for_validation
+	var fractional_reward := runtime.submit_command({"command_id": "reward-fractional-001", "command_type": "reward.claim", "payload": {"reward_id": "fractional_currency_reward"}})
+	if str(fractional_reward.get("status", "")) != "rejected" or runtime.player_state.get_currency("coins") != 7 or runtime.player_state.has_episode_event("episode_smoke", "reward:fractional_currency_reward"):
+		_fail("Fractional currency reward must be rejected without changing the balance.")
+		return
 	var reset_result := runtime.submit_command({"command_id": "reward-reset-001", "command_type": "reward.reset.request", "payload": {}})
 	if str(reset_result.get("status", "")) != "accepted":
 		_fail("Episode-authorized daily reward reset was not dispatched")
