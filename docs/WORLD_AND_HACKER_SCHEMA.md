@@ -56,7 +56,7 @@ All operations are individually permission-gated. The episode can grant characte
 
 ## Hacker NPC profile
 
-A hacker is declared as a normal character and receives a separate NPC profile. The profile's `conversation_id` must point to a conversation declared by the episode.
+A hacker is declared as a normal character and receives a separate NPC profile. The profile's `conversation_id` must point to a conversation declared by the episode. The hacker character must also appear in that conversation's `participants` list so runtime delivery has a valid destination.
 
 ```json
 {
