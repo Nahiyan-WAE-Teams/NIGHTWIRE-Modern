@@ -22,6 +22,7 @@ var coins := 0
 var gems := 0
 var current_screen := "splash"
 var root_layer: Control
+var active_page: Control
 var toast_layer: CanvasLayer
 var drawer_layer: CanvasLayer
 var notification_layer: CanvasLayer
@@ -164,6 +165,7 @@ func _ready() -> void:
 	get_window().content_scale_size = Vector2i(480, 1066)
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	_build_layers()
+	get_viewport().size_changed.connect(_on_viewport_size_changed)
 	splash_timer = Timer.new()
 	splash_timer.name = "SplashTimer"
 	splash_timer.one_shot = true
@@ -760,6 +762,39 @@ func _build_layers() -> void:
 	toast_layer.layer = 20
 	add_child(toast_layer)
 
+
+func _responsive_scale() -> float:
+	var viewport_width := get_viewport_rect().size.x
+	if viewport_width <= 0.0:
+		return 1.0
+	return clampf(viewport_width / 480.0, 0.80, 1.15)
+
+
+func _apply_safe_area(target: Control) -> void:
+	if not is_instance_valid(target):
+		return
+	var viewport_size := get_viewport_rect().size
+	var display_size := DisplayServer.screen_get_size()
+	var safe_area := DisplayServer.get_display_safe_area()
+	if display_size.x <= 0 or display_size.y <= 0 or safe_area.size.x <= 0 or safe_area.size.y <= 0:
+		target.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		return
+	var safe_end := safe_area.position + safe_area.size
+	var left_ratio := clampf(float(safe_area.position.x) / float(display_size.x), 0.0, 0.20)
+	var top_ratio := clampf(float(safe_area.position.y) / float(display_size.y), 0.0, 0.20)
+	var right_ratio := clampf(float(display_size.x - safe_end.x) / float(display_size.x), 0.0, 0.20)
+	var bottom_ratio := clampf(float(display_size.y - safe_end.y) / float(display_size.y), 0.0, 0.20)
+	target.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	target.offset_left = viewport_size.x * left_ratio
+	target.offset_top = viewport_size.y * top_ratio
+	target.offset_right = -viewport_size.x * right_ratio
+	target.offset_bottom = -viewport_size.y * bottom_ratio
+
+
+func _on_viewport_size_changed() -> void:
+	if is_instance_valid(active_page):
+		_apply_safe_area(active_page)
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE or event.keycode == KEY_BACK:
@@ -848,6 +883,8 @@ func show_screen(screen_name: String) -> void:
 	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	page.add_theme_constant_override("separation", 0)
 	root_layer.add_child(page)
+	active_page = page
+	_apply_safe_area(page)
 	if screen_name == "splash":
 		_build_splash(page)
 		return
@@ -896,10 +933,11 @@ func show_screen(screen_name: String) -> void:
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page.add_child(scroll)
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 19)
-	margin.add_theme_constant_override("margin_right", 19)
-	margin.add_theme_constant_override("margin_top", 16)
-	margin.add_theme_constant_override("margin_bottom", 14)
+	var ui_scale := _responsive_scale()
+	margin.add_theme_constant_override("margin_left", int(round(19.0 * ui_scale)))
+	margin.add_theme_constant_override("margin_right", int(round(19.0 * ui_scale)))
+	margin.add_theme_constant_override("margin_top", int(round(16.0 * ui_scale)))
+	margin.add_theme_constant_override("margin_bottom", int(round(14.0 * ui_scale)))
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(margin)
 	var body := VBoxContainer.new()
@@ -961,7 +999,7 @@ func _build_title(page: VBoxContainer) -> void:
 	page.add_child(subtitle)
 	_add_spinner(page)
 	var title_art_space := Control.new()
-	title_art_space.custom_minimum_size.y = 240
+	title_art_space.custom_minimum_size.y = clampf(get_viewport_rect().size.y * 0.22, 110.0, 240.0)
 	page.add_child(title_art_space)
 	var bottom := Control.new()
 	bottom.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1029,13 +1067,15 @@ func _add_spinner(parent: Control) -> void:
 
 func _build_header(page: VBoxContainer, screen_name: String) -> void:
 	var header := PanelContainer.new()
-	header.custom_minimum_size.y = 94
+	var ui_scale := _responsive_scale()
+	header.custom_minimum_size.y = 94.0 * ui_scale
 	header.add_theme_stylebox_override("panel", _flat(NAVY, 0))
 	page.add_child(header)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 8)
-	var pad := _padded_box(header, 14, 8, 14, 8)
+	row.add_theme_constant_override("separation", int(round(8.0 * ui_scale)))
+	var header_pad := int(round(14.0 * ui_scale))
+	var pad := _padded_box(header, header_pad, 8, header_pad, 8)
 	pad.add_child(row)
 	var menu_action: Callable = func(): _open_drawer()
 	var menu_text := "☰"
@@ -1043,7 +1083,7 @@ func _build_header(page: VBoxContainer, screen_name: String) -> void:
 		menu_text = "‹"
 		menu_action = func(): show_screen("profile")
 	var menu := _button(menu_text, NAVY, menu_action)
-	menu.custom_minimum_size.x = 42
+	menu.custom_minimum_size.x = 42.0 * ui_scale
 	row.add_child(menu)
 	var titles := VBoxContainer.new()
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1052,7 +1092,7 @@ func _build_header(page: VBoxContainer, screen_name: String) -> void:
 	row.add_child(titles)
 	if screen_name == "home":
 		var add_contact := _button("+", NAVY, func(): _show_add_contact_dialog())
-		add_contact.custom_minimum_size.x = 36
+		add_contact.custom_minimum_size.x = 36.0 * ui_scale
 		row.add_child(add_contact)
 	row.add_child(_currency_pill("●", str(coins), GOLD))
 	row.add_child(_currency_pill("◆", str(gems), Color("#B58BFF")))
@@ -1064,7 +1104,7 @@ func _screen_subtitle(id: String) -> String:
 	return {"home":"Your Chats and Stories", "profile":"Your profile", "customize":"Make it yours", "apps":"Your apps and tools", "settings":"Your experience", "character_profile":"Contact information"}.get(id, "WAE STUDIO")
 
 func _currency_pill(symbol: String, amount: String, tint: Color) -> Control:
-	return NightwireUIComponents.currency_pill(symbol, amount, tint)
+	return NightwireUIComponents.currency_pill(symbol, amount, tint, _responsive_scale())
 
 func _build_home(body: VBoxContainer) -> void:
 	_add_episode_banner(body)
@@ -1813,7 +1853,7 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 	stack.add_child(bottom_space)
 
 	var input_bar := PanelContainer.new()
-	input_bar.custom_minimum_size.y = 75
+	input_bar.custom_minimum_size.y = clampf(get_viewport_rect().size.y * 0.075, 62.0, 75.0)
 	input_bar.add_theme_stylebox_override("panel", _flat(WHITE, 0))
 	var input_row := HBoxContainer.new()
 	input_row.add_theme_constant_override("separation", 8)
@@ -3317,7 +3357,7 @@ func _build_shop_screen(page: VBoxContainer) -> void:
 	_build_bottom_nav(page)
 
 func _build_bottom_nav(page: VBoxContainer) -> void:
-	page.add_child(NightwireUIComponents.bottom_navigation(current_screen, func(target: String): show_screen(target), feature_state))
+	page.add_child(NightwireUIComponents.bottom_navigation(current_screen, func(target: String): show_screen(target), feature_state, get_viewport_rect().size))
 
 func _open_drawer() -> void:
 	NightwireUIDrawer.open(drawer_layer, get_viewport_rect().size.x, func(): _close_drawer(), func(message: String): _handle_drawer_action(message))
