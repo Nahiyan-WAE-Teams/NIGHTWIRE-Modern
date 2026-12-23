@@ -15,7 +15,13 @@ The episode declares its starting characters and optional groups. It also define
     },
     "actors": {
       "maya": {
-        "group_management": true
+        "groups": {
+          "create": true,
+          "update": false,
+          "add_member": true,
+          "remove_member": false,
+          "delete": false
+        }
       },
       "eric": {
         "group_management": false
@@ -104,7 +110,7 @@ A hacker is declared as a normal character and receives a separate NPC profile. 
 }
 ```
 
-The wildcard `*` means all episode entities of that category, not all entities outside the game. A narrower list can restrict access to selected conversations, characters or files. A missing/empty access list grants no access. For non-hacker characters, `world_management.actors.<character_id>` independently grants `character_management` and/or `group_management`; each permission is a boolean and defaults to denied.
+The wildcard `*` means all episode entities of that category, not all entities outside the game. A narrower list can restrict access to selected conversations, characters or files. A missing/empty access list grants no access. For non-hacker characters, `world_management.actors.<character_id>` can grant broad `character_management` / `group_management` booleans or define operation-level `characters` / `groups` maps. Operation-level maps take precedence and let an episode permit Maya to create a group while denying her permission to delete one. Missing permissions are denied.
 
 ## Hacker action vocabulary
 
