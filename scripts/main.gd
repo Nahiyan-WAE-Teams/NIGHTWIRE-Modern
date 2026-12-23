@@ -122,6 +122,7 @@ var call_capabilities: Dictionary = {}
 var episode_call_contacts: Array[Dictionary] = []
 
 func _ready() -> void:
+	get_tree().root.theme = NightwireUITheme.build_theme()
 	feature_state = NightwireUIFeatureState.new()
 	feature_state.configure_episode({})
 	# Restore player preferences and identity across launches.
