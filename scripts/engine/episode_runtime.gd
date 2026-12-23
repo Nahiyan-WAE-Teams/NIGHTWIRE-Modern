@@ -540,7 +540,10 @@ func _validate_effect_internal(effect: Dictionary) -> Dictionary:
 		"set_variable":
 			return _reject("invalid_variable_id", "Variable ID is required.") if str(effect.get("variable_id", "")).is_empty() else _accept()
 		"set_progress":
-			return _reject("invalid_progress", "Progress ID and a non-negative value are required.") if str(effect.get("progress_id", "")).is_empty() or float(effect.get("value", -1.0)) < 0.0 else _accept()
+			var progress_value: Variant = effect.get("value", -1.0)
+			if str(effect.get("progress_id", "")).is_empty() or not (progress_value is int or progress_value is float) or not is_finite(float(progress_value)) or float(progress_value) < 0.0:
+				return _reject("invalid_progress", "Progress ID and a finite, non-negative numeric value are required.")
+			return _accept()
 		"add_currency":
 			var currency_amount: Variant = effect.get("amount", -1)
 			if str(effect.get("currency_id", "")).is_empty() or not (currency_amount is int or currency_amount is float):
