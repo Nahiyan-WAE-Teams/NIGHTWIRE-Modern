@@ -11,6 +11,8 @@ signal call_requested(contact_data: Dictionary)
 signal call_state_changed(state: String, call_data: Dictionary)
 signal file_transfer_updated(transfer_id: String, status: String, details: Dictionary)
 signal file_transfer_created(transfer_data: Dictionary)
+signal world_changed(change_type: String, entity_id: String, data: Dictionary)
+signal hacker_intelligence_revealed(data: Dictionary)
 
 var player_state: NightwirePlayerState = NightwirePlayerState.new()
 var validator: NightwireEpisodeValidator = NightwireEpisodeValidator.new()
@@ -23,6 +25,7 @@ var scheduler: NightwireEventScheduler
 var call_system: NightwireCallSystem
 var file_transfer_system: NightwireFileTransferSystem = NightwireFileTransferSystem.new()
 var progression_system: NightwireProgressionSystem = NightwireProgressionSystem.new()
+var world_director: NightwireWorldDirector = NightwireWorldDirector.new()
 var active_episode: Dictionary = {}
 var active_episode_id := ""
 var active_conversation_id := ""
@@ -63,6 +66,10 @@ func activate_episode(episode_data: Dictionary) -> Dictionary:
 	runtime_state["event_context"] = {}
 	runtime_state["active_call"] = {}
 	runtime_state["active_operations"] = {}
+	world_director.configure_episode(active_episode, runtime_state)
+	world_director.world_changed.connect(_on_world_changed)
+	world_director.intelligence_revealed.connect(_on_hacker_intelligence_revealed)
+	runtime_state.merge(world_director.snapshot(), true)
 	_processed_commands.clear()
 	_dispatching_events.clear()
 	_start_new_session()
@@ -303,6 +310,14 @@ func _route_command_internal(command: Dictionary) -> Dictionary:
 			return _command_reset_daily_rewards()
 		"event.trigger":
 			return dispatch_event(str(payload.get("event_id", "")), payload.get("event_payload", {}))
+		"world.action":
+			var world_action: Dictionary = payload.get("action", {})
+			var world_actor := str(payload.get("actor_id", "player"))
+			var world_result := world_director.execute_action(world_action, world_actor, runtime_state)
+			if str(world_result.get("status", "")) == "accepted":
+				runtime_state.merge(world_director.snapshot(), true)
+				_persist_runtime_progress()
+			return world_result
 		_:
 			return _reject("unknown_command", "Unsupported command type: " + command_type)
 
@@ -563,6 +578,17 @@ func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 				file_transfer_updated.emit(transfer_id, transfer_status, transfer_details.duplicate(true))
 				_dispatch_trigger("on_file_transfer_" + transfer_status, {"transfer_id": transfer_id, "status": transfer_status})
 			return transfer_result
+		"world_action", "hacker_action":
+			var world_action: Dictionary = effect.get("action", {}).duplicate(true)
+			var actor_id := str(effect.get("actor_id", "episode"))
+			if effect_type == "hacker_action" and actor_id == "episode":
+				return _reject("hacker_actor_required", "Hacker actions must identify the episode-configured NPC actor.")
+			var world_result := world_director.execute_action(world_action, actor_id, runtime_state)
+			if str(world_result.get("status", "")) == "accepted":
+				runtime_state.merge(world_director.snapshot(), true)
+				if is_instance_valid(ui_root) and ui_root.has_method("configure_world_state"):
+					ui_root.call("configure_world_state", world_director.get_characters(), world_director.get_groups())
+			return world_result
 		"unlock_feature":
 			var features: Dictionary = runtime_state.get("features", {})
 			features[str(effect.get("feature_id", ""))] = "unlocked"
@@ -591,6 +617,8 @@ func _configure_ui_from_episode() -> void:
 		return
 	if ui_root.has_method("configure_episode_features"):
 		ui_root.call("configure_episode_features", runtime_state.get("features", {}))
+	if ui_root.has_method("configure_world_state"):
+		ui_root.call("configure_world_state", world_director.get_characters(), world_director.get_groups())
 	if ui_root.has_method("configure_player_profile"):
 		var profile: Dictionary = active_episode.get("player_profile", {}).duplicate(true)
 		profile["name"] = str(player_state.get_value("display_name", "Player"))
@@ -633,6 +661,7 @@ func _configure_ui_from_episode() -> void:
 func _persist_runtime_progress() -> void:
 	if active_episode_id.is_empty() or runtime_state.is_empty():
 		return
+	runtime_state.merge(world_director.snapshot(), true)
 	var durable_state := runtime_state.duplicate(true)
 	for transient_key in ["features", "event_context", "active_call", "active_operations"]:
 		durable_state.erase(transient_key)
@@ -702,6 +731,16 @@ func _on_scheduled_event_due(event_id: String, payload: Dictionary) -> void:
 	_persist_runtime_progress()
 	save_player()
 	dispatch_event(event_id, payload)
+
+func _on_world_changed(change_type: String, entity_id: String, data: Dictionary) -> void:
+	world_changed.emit(change_type, entity_id, data.duplicate(true))
+	if is_instance_valid(ui_root) and ui_root.has_method("on_world_changed"):
+		ui_root.call("on_world_changed", change_type, entity_id, data.duplicate(true))
+
+func _on_hacker_intelligence_revealed(data: Dictionary) -> void:
+	hacker_intelligence_revealed.emit(data.duplicate(true))
+	if is_instance_valid(ui_root) and ui_root.has_method("present_hacker_intelligence"):
+		ui_root.call("present_hacker_intelligence", data.duplicate(true))
 
 func _on_call_state_changed(state: String, call_data: Dictionary) -> void:
 	call_state_changed.emit(state, call_data.duplicate(true))
