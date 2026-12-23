@@ -1,6 +1,8 @@
 class_name NightwireEpisodePackageStore
 extends RefCounted
-## Loads already-installed, data-only episode packages. Network transport is a separate adapter.
+## Loads and atomically installs validated, data-only episode packages.
+
+const MAX_PACKAGE_BYTES := 5 * 1024 * 1024
 
 var validator: NightwireEpisodeValidator = NightwireEpisodeValidator.new()
 
@@ -12,14 +14,79 @@ func load_episode_file(path: String) -> Dictionary:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		return _failure("read_error", "Episode package could not be opened.")
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	var parser := JSON.new()
+	var parse_error := parser.parse(file.get_as_text())
 	file.close()
-	if not parsed is Dictionary:
-		return _failure("invalid_json", "Episode package must be a JSON object.")
-	var validation := validator.validate_episode(parsed)
+	if parse_error != OK or not parser.data is Dictionary:
+		return _failure("invalid_json", "Episode package must be a valid JSON object.")
+	var episode: Dictionary = parser.data
+	var validation := validator.validate_episode(episode)
 	if not bool(validation.get("ok", false)):
 		return {"status": "rejected", "code": "invalid_episode", "errors": validation.get("errors", [])}
-	return {"status": "accepted", "episode": parsed, "episode_id": str(parsed.get("id", "")), "source_path": path}
+	return {"status": "accepted", "episode": episode, "episode_id": str(episode.get("id", "")), "source_path": path}
+
+## Validate before writing, verify the release digest, then replace the installed
+## package with a same-directory rename. The previous package is restored if
+## activation of the staged file fails.
+func install_episode_package(package_text: String, expected_sha256: String = "") -> Dictionary:
+	var package_bytes := package_text.to_utf8_buffer()
+	if package_bytes.is_empty() or package_bytes.size() > MAX_PACKAGE_BYTES:
+		return _failure("package_size_invalid", "Episode package is empty or exceeds the 5 MiB limit.")
+	var digest_context := HashingContext.new()
+	if digest_context.start(HashingContext.HASH_SHA256) != OK or digest_context.update(package_bytes) != OK:
+		return _failure("checksum_unavailable", "Episode package checksum could not be calculated.")
+	var digest := digest_context.finish().hex_encode()
+	var expected := expected_sha256.to_lower().trim_prefix("sha256:")
+	if not expected.is_empty() and (expected.length() != 64 or digest != expected):
+		return _failure("checksum_mismatch", "Episode package checksum does not match the release manifest.")
+	var parser := JSON.new()
+	if parser.parse(package_text) != OK or not parser.data is Dictionary:
+		return _failure("invalid_json", "Episode package must be a valid JSON object.")
+	var episode: Dictionary = parser.data
+	var validation := validator.validate_episode(episode)
+	if not bool(validation.get("ok", false)):
+		return {"status": "rejected", "code": "invalid_episode", "errors": validation.get("errors", [])}
+	var episode_id := str(episode.get("id", ""))
+	if not _valid_id(episode_id):
+		return _failure("invalid_episode_id", "Episode ID is invalid.")
+	var directory := "user://episodes/" + episode_id
+	var directory_error := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))
+	if directory_error != OK and directory_error != ERR_ALREADY_EXISTS:
+		return _failure("install_directory_error", "Episode installation directory could not be created.")
+	var final_path := directory + "/episode.json"
+	var staged_path := directory + "/episode.json.tmp"
+	var backup_path := directory + "/episode.json.bak"
+	var staged_absolute := ProjectSettings.globalize_path(staged_path)
+	var final_absolute := ProjectSettings.globalize_path(final_path)
+	var backup_absolute := ProjectSettings.globalize_path(backup_path)
+	if FileAccess.file_exists(staged_path):
+		DirAccess.remove_absolute(staged_absolute)
+	var staged_file := FileAccess.open(staged_path, FileAccess.WRITE)
+	if staged_file == null:
+		return _failure("install_write_error", "Episode package could not be staged.")
+	staged_file.store_buffer(package_bytes)
+	staged_file.flush()
+	staged_file.close()
+	if not FileAccess.file_exists(staged_path) or FileAccess.get_sha256(staged_path) != digest:
+		DirAccess.remove_absolute(staged_absolute)
+		return _failure("staged_verification_failed", "Staged episode package failed checksum verification.")
+	if FileAccess.file_exists(backup_path):
+		DirAccess.remove_absolute(backup_absolute)
+	var had_previous := FileAccess.file_exists(final_path)
+	if had_previous:
+		var backup_error := DirAccess.rename_absolute(final_absolute, backup_absolute)
+		if backup_error != OK:
+			DirAccess.remove_absolute(staged_absolute)
+			return _failure("backup_error", "Existing episode package could not be preserved.")
+	var install_error := DirAccess.rename_absolute(staged_absolute, final_absolute)
+	if install_error != OK:
+		if had_previous:
+			DirAccess.rename_absolute(backup_absolute, final_absolute)
+		DirAccess.remove_absolute(staged_absolute)
+		return _failure("install_commit_error", "Episode package could not be activated; the previous version was preserved.")
+	if FileAccess.file_exists(backup_path):
+		DirAccess.remove_absolute(backup_absolute)
+	return {"status": "accepted", "episode_id": episode_id, "sha256": digest, "path": final_path}
 
 func load_installed_episode(episode_id: String) -> Dictionary:
 	if not _valid_id(episode_id):
@@ -39,14 +106,15 @@ func load_manifest_file(path: String) -> Dictionary:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		return _failure("manifest_read_error", "Release manifest could not be opened.")
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	var parser := JSON.new()
+	var parse_error := parser.parse(file.get_as_text())
 	file.close()
-	if not parsed is Dictionary:
-		return _failure("manifest_invalid_json", "Release manifest must be a JSON object.")
-	var validation := validator.validate_manifest(parsed)
+	if parse_error != OK or not parser.data is Dictionary:
+		return _failure("manifest_invalid_json", "Release manifest must be a valid JSON object.")
+	var validation := validator.validate_manifest(parser.data)
 	if not bool(validation.get("ok", false)):
 		return {"status": "rejected", "code": "invalid_manifest", "errors": validation.get("errors", [])}
-	return {"status": "accepted", "manifest": parsed}
+	return {"status": "accepted", "manifest": parser.data}
 
 func _valid_id(value: String) -> bool:
 	if value.is_empty() or value.length() > 64:
