@@ -866,6 +866,32 @@ func _run() -> void:
 		_fail("Stopping one participant typing event must preserve the other active participant")
 		return
 	app.call("stop_episode_typing_event", "dan")
+	app.call("configure_typing_capabilities", {
+		"eric": {"typing_test_chat": true},
+		"dan": {"another_chat": true}
+	})
+	app.call("present_episode_typing_event", {
+		"participant_id": "eric",
+		"participant_name": "Eric",
+		"conversation_id": "typing_test_chat",
+		"active": true,
+		"delay_seconds": 0.0,
+		"duration_seconds": 0.0
+	})
+	app.call("present_episode_typing_event", {
+		"participant_id": "dan",
+		"participant_name": "Dan",
+		"conversation_id": "typing_test_chat",
+		"active": true,
+		"delay_seconds": 0.0,
+		"duration_seconds": 0.0
+	})
+	await create_timer(0.05).timeout
+	var scoped_typing: Dictionary = app.get("active_typing_participants")
+	if scoped_typing.size() != 1 or not scoped_typing.has("eric"):
+		_fail("Conversation-scoped typing permissions must allow Eric here and deny Dan here.")
+		return
+	app.call("stop_episode_typing_event", "eric")
 	print("EPISODE_TYPING_EVENTS_OK")
 
 	# Attachment rendering is driven by an episode file catalogue + an eligible transfer event.
