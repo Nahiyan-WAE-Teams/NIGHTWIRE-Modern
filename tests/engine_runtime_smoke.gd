@@ -469,6 +469,10 @@ func _run() -> void:
 	if str(invalid_reward_progress.get("status", "")) != "rejected":
 		_fail("Reward payload validation must reject non-finite progress values.")
 		return
+	var invalid_reward_currency := runtime.progression_system.call("_validate_payload", {"currencies": {"coins": INF}, "items": [], "progress": {}})
+	if str(invalid_reward_currency.get("status", "")) != "rejected":
+		_fail("Reward payload validation must reject non-finite currency values.")
+		return
 	var reset_result := runtime.submit_command({"command_id": "reward-reset-001", "command_type": "reward.reset.request", "payload": {}})
 	if str(reset_result.get("status", "")) != "accepted":
 		_fail("Episode-authorized daily reward reset was not dispatched")
