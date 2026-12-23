@@ -420,6 +420,46 @@ func _hacker_conversation_action(action: Dictionary, actor_id: String, context: 
 	world_changed.emit("hacker.intelligence_revealed", conversation_id, result_data.duplicate(true))
 	return _accept(result_data)
 
+
+## Called whenever a new fictional message is committed to a conversation.
+## Only NPCs explicitly granted live_monitoring and matching episode scopes receive it.
+func capture_live_message(conversation_id: String, message: Dictionary, participants: Array) -> Array:
+	var deliveries: Array = []
+	if conversation_id.is_empty() or message.is_empty():
+		return deliveries
+	for actor_id_value in _npc_profiles.keys():
+		var actor_id := str(actor_id_value)
+		var npc: Dictionary = _npc_profiles[actor_id]
+		if str(npc.get("role", "")) != "hacker" or not bool(npc.get("enabled", false)):
+			continue
+		if not bool(npc.get("abilities", {}).get("live_monitoring", false)):
+			continue
+		var access: Dictionary = npc.get("access", {})
+		var allowed_conversations: Array = access.get("conversation_ids", [])
+		if not allowed_conversations.has("*") and not allowed_conversations.has(conversation_id):
+			continue
+		var allowed_characters: Array = access.get("character_ids", [])
+		var in_scope := true
+		if not allowed_characters.has("*"):
+			for participant_value in participants:
+				var participant_id := str(participant_value)
+				if participant_id != "player" and not allowed_characters.has(participant_id):
+					in_scope = false
+					break
+		if not in_scope or conversation_id == str(npc.get("conversation_id", "")):
+			continue
+		var data := {
+			"actor_id": actor_id,
+			"delivery_conversation_id": str(npc.get("conversation_id", "")),
+			"conversation_id": conversation_id,
+			"live": true,
+			"message": message.duplicate(true)
+		}
+		_revealed_intelligence.append(data.duplicate(true))
+		deliveries.append(data)
+		intelligence_revealed.emit(data.duplicate(true))
+	return deliveries
+
 func _valid_id(value: String) -> bool:
 	if value.is_empty() or value.length() > 64:
 		return false
