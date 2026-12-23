@@ -91,10 +91,10 @@ static func _animate_button_press(button: Button, tint: Color) -> void:
 	press_tween.tween_property(button, "scale", Vector2(0.975, 0.975), 0.10)
 	var ripple := Panel.new()
 	ripple.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ripple.z_index = -1
+	ripple.z_index = 1
 	ripple.position = button.size * 0.5 - Vector2(6, 6)
 	ripple.size = Vector2(12, 12)
-	ripple.modulate = Color(1, 1, 1, 0.28)
+	ripple.modulate = Color(1, 1, 1, 0.16)
 	ripple.add_theme_stylebox_override("panel", panel_style(tint.lightened(0.34), 999))
 	button.add_child(ripple)
 	var diameter := maxf(button.size.x, button.size.y) * 2.2
