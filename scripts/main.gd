@@ -803,6 +803,19 @@ func _on_viewport_size_changed() -> void:
 	if is_instance_valid(active_page):
 		_apply_safe_area(active_page)
 
+
+func _popup_dialog_responsive(dialog: AcceptDialog, preferred_size: Vector2i) -> void:
+	# Godot popup sizes are logical viewport units. Clamp them so fixed design
+	# dimensions cannot push dialogs beyond compact Android screens.
+	var available := get_viewport_rect().size - Vector2(32.0, 48.0)
+	var safe_width := maxf(220.0, available.x)
+	var safe_height := maxf(180.0, available.y)
+	var popup_size := Vector2i(
+		int(round(minf(float(preferred_size.x), safe_width))),
+		int(round(minf(float(preferred_size.y), safe_height)))
+	)
+	dialog.popup_centered(popup_size)
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE or event.keycode == KEY_BACK:
@@ -1610,7 +1623,7 @@ func _show_cosmetic_unlock_dialog(item: Dictionary, category: String) -> void:
 	add_child(dialog)
 	dialog.confirmed.connect(func(): dialog.queue_free())
 	dialog.canceled.connect(func(): dialog.queue_free())
-	dialog.popup_centered(Vector2i(340, 190))
+	_popup_dialog_responsive(dialog, Vector2i(340, 190))
 
 func _add_bio_editor_row(parent: VBoxContainer, key: String, placeholder: String) -> void:
 	var current_value := str(profile_bio.get(key, ""))
@@ -1636,7 +1649,7 @@ func _edit_bio_field(key: String, placeholder: String) -> void:
 	)
 	dialog.canceled.connect(func(): dialog.queue_free())
 	add_child(dialog)
-	dialog.popup_centered(Vector2i(340, 180))
+	_popup_dialog_responsive(dialog, Vector2i(340, 180))
 
 func _build_apps(body: VBoxContainer) -> void:
 	_add_episode_banner(body)
@@ -3416,7 +3429,7 @@ func _show_add_contact_dialog() -> void:
 			_toast("Contact request preview for " + value + ". Contact service will be connected later.")
 	)
 	dialog.canceled.connect(func(): dialog.queue_free())
-	dialog.popup_centered(Vector2i(340, 190))
+	_popup_dialog_responsive(dialog, Vector2i(340, 190))
 
 func _show_save_load_dialog() -> void:
 	var dialog := AcceptDialog.new()
@@ -3445,7 +3458,7 @@ func _show_save_load_dialog() -> void:
 	add_child(dialog)
 	dialog.confirmed.connect(func(): dialog.queue_free())
 	dialog.close_requested.connect(func(): dialog.queue_free())
-	dialog.popup_centered(Vector2i(390, 280))
+	_popup_dialog_responsive(dialog, Vector2i(390, 280))
 
 func _show_reward_chest_dialog() -> void:
 	_show_info_dialog("REWARD CHEST", "Your reward chest will appear here when an episode or event grants one. No reward is claimed in this UI preview.")
@@ -3480,7 +3493,7 @@ func _show_reward_reset_confirmation(reset_value: Variant) -> void:
 			_toast("No episode is active, so reward state was not changed.")
 	)
 	dialog.canceled.connect(func(): dialog.queue_free())
-	dialog.popup_centered(Vector2i(350, 210))
+	_popup_dialog_responsive(dialog, Vector2i(350, 210))
 
 func _show_info_dialog(title: String, message: String) -> void:
 	var dialog := AcceptDialog.new()
@@ -3489,7 +3502,7 @@ func _show_info_dialog(title: String, message: String) -> void:
 	add_child(dialog)
 	dialog.confirmed.connect(func(): dialog.queue_free())
 	dialog.canceled.connect(func(): dialog.queue_free())
-	dialog.popup_centered(Vector2i(340, 190))
+	_popup_dialog_responsive(dialog, Vector2i(340, 190))
 
 func _show_destructive_confirmation(action: String) -> void:
 	var dialog := ConfirmationDialog.new()
@@ -3503,7 +3516,7 @@ func _show_destructive_confirmation(action: String) -> void:
 		_toast(action + " is reserved for the game-storage phase.")
 	)
 	dialog.canceled.connect(func(): dialog.queue_free())
-	dialog.popup_centered(Vector2i(350, 190))
+	_popup_dialog_responsive(dialog, Vector2i(350, 190))
 
 func _show_language_selector() -> void:
 	var dialog := AcceptDialog.new()
@@ -3521,7 +3534,7 @@ func _show_language_selector() -> void:
 		dialog.queue_free()
 	)
 	dialog.canceled.connect(func(): dialog.queue_free())
-	dialog.popup_centered(Vector2i(320, 180))
+	_popup_dialog_responsive(dialog, Vector2i(320, 180))
 
 func _show_notification_permission_dialog() -> void:
 	var dialog := ConfirmationDialog.new()
@@ -3539,7 +3552,7 @@ func _show_notification_permission_dialog() -> void:
 		_toast("Achievement notification preference saved.")
 	)
 	dialog.canceled.connect(func(): dialog.queue_free())
-	dialog.popup_centered(Vector2i(360, 230))
+	_popup_dialog_responsive(dialog, Vector2i(360, 230))
 
 func _show_subtitle_toggle() -> void:
 	var dialog := ConfirmationDialog.new()
@@ -3556,7 +3569,7 @@ func _show_subtitle_toggle() -> void:
 		_toast("Subtitle preference saved. Episode playback will respect this setting.")
 	)
 	dialog.canceled.connect(func(): dialog.queue_free())
-	dialog.popup_centered(Vector2i(320, 170))
+	_popup_dialog_responsive(dialog, Vector2i(320, 170))
 
 func _close_drawer() -> void:
 	NightwireUIDrawer.close(drawer_layer, get_viewport_rect().size.x)
