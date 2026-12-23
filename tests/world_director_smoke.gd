@@ -36,6 +36,13 @@ func _initialize() -> void:
 	if str(update_group.get("data", {}).get("name", "")) != "Private Investigation":
 		_fail("Episode-authorized group rename failed.")
 		return
+	var character_managed_group := director.execute_action({
+		"type": "group.create",
+		"group": {"id": "mara_group", "name": "Mara Group", "members": ["player", "mara"]}
+	}, "mara")
+	if str(character_managed_group.get("status", "")) != "accepted":
+		_fail("Episode-specific permissions did not allow Mara to create her group.")
+		return
 	print("WORLD_GROUP_LIFECYCLE_OK")
 
 	var create_character := director.execute_action({"type": "character.create", "character": {"id": "new_contact", "name": "New Contact"}}, "unknown_hacker")
@@ -60,7 +67,7 @@ func _initialize() -> void:
 	if str(search.get("status", "")) != "accepted" or (search.get("data", {}).get("messages", []) as Array).size() != 1:
 		_fail("Hacker conversation search returned an unexpected result.")
 		return
-	var unauthorized := director.execute_action({"type": "group.delete", "group_id": "secret_room"}, "mara")
+	var unauthorized := director.execute_action({"type": "group.delete", "group_id": "secret_room"}, "unprivileged_character")
 	if str(unauthorized.get("status", "")) != "rejected":
 		_fail("An NPC without hacker permissions performed a restricted world action.")
 		return
