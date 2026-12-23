@@ -109,6 +109,7 @@ var episode_messenger_conversations: Array[Dictionary] = []
 var world_characters: Array[Dictionary] = []
 var world_groups: Array[Dictionary] = []
 var world_generated_conversation_ids: Array[String] = []
+var revealed_hacker_conversations: Array[Dictionary] = []
 var active_story: Dictionary = {}
 var ui_feature_content: Dictionary = {}
 var file_sharing_capabilities: Dictionary = {}
@@ -352,6 +353,7 @@ func configure_messenger_content(banner_data: Dictionary, stories_data: Array, c
 	episode_stories.clear()
 	messenger_conversations.clear()
 	episode_messenger_conversations.clear()
+	revealed_hacker_conversations.clear()
 	for story_value in stories_data:
 		if story_value is Dictionary:
 			episode_stories.append(story_value.duplicate(true))
