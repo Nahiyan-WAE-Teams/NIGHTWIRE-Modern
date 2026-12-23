@@ -27,6 +27,7 @@ func validate_episode(data: Dictionary) -> Dictionary:
 	_validate_entities(data.get("characters", []), "character", errors)
 	_validate_conversations(data.get("conversations", []), errors)
 	_validate_events(data.get("events", []), errors)
+	_validate_typing_capabilities(data, errors)
 	_validate_world_config(data, errors)
 	_validate_media_references(data.get("media", []), errors)
 	return {"ok": errors.is_empty(), "errors": errors, "episode_id": str(data.get("id", ""))}
@@ -157,6 +158,35 @@ func _validate_events(value: Variant, errors: Array[String]) -> void:
 		if not event.get("effects", []) is Array:
 			errors.append("Event " + event_id + " effects must be an array.")
 
+
+func _validate_typing_capabilities(data: Dictionary, errors: Array[String]) -> void:
+	var capabilities: Variant = data.get("typing_capabilities", {})
+	if not capabilities is Dictionary:
+		errors.append("typing_capabilities must be an object.")
+		return
+	var character_ids: Dictionary = {}
+	for character_value in data.get("characters", []):
+		if character_value is Dictionary:
+			character_ids[str(character_value.get("id", ""))] = true
+	var conversation_ids: Dictionary = {}
+	for conversation_value in data.get("conversations", []):
+		if conversation_value is Dictionary:
+			conversation_ids[str(conversation_value.get("id", ""))] = true
+	for participant_value in capabilities:
+		var participant_id := str(participant_value)
+		if not character_ids.has(participant_id):
+			errors.append("Typing capability references unknown character: " + participant_id)
+			continue
+		var permission: Variant = capabilities[participant_value]
+		if permission is bool:
+			continue
+		if not permission is Dictionary:
+			errors.append("Typing capability for " + participant_id + " must be a boolean or conversation map.")
+			continue
+		for conversation_value in permission:
+			var conversation_id := str(conversation_value)
+			if not conversation_ids.has(conversation_id) or not permission[conversation_value] is bool:
+				errors.append("Typing capability for " + participant_id + " contains an invalid conversation permission: " + conversation_id)
 
 func _validate_world_config(data: Dictionary, errors: Array[String]) -> void:
 	var groups: Variant = data.get("groups", [])
