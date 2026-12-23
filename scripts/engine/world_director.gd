@@ -110,8 +110,19 @@ func execute_action(action: Dictionary, actor_id: String = "episode", context: D
 			return _delete_group(str(action.get("group_id", "")))
 		"hacker.reveal_conversation", "hacker.replay_messages", "hacker.search_conversations":
 			return _hacker_conversation_action(action, actor_id, context)
-		"hacker.send_message", "hacker.notify":
-			if not _hacker_has_ability(actor_id, "mission_guidance" if action_type == "hacker.send_message" else "threat_alerts"):
+		"hacker.contact_intelligence":
+			return _hacker_contact_intelligence(action, actor_id)
+		"hacker.discover_evidence":
+			return _hacker_discover_evidence(action, actor_id)
+		"hacker.inspect_files":
+			return _hacker_inspect_files(action, actor_id)
+		"hacker.investigate_identity":
+			return _hacker_investigate_identity(action, actor_id)
+		"hacker.intervene":
+			return _hacker_intervene(action, actor_id)
+		"hacker.send_message", "hacker.guide", "hacker.notify":
+			var required_ability := "threat_alerts" if action_type == "hacker.notify" else "mission_guidance"
+			if not _hacker_has_ability(actor_id, required_ability):
 				return _reject("hacker_ability_denied", "The hacker does not have this episode-enabled ability.")
 			var npc: Dictionary = _npc_profiles.get(actor_id, {})
 			var action_data: Dictionary = action.duplicate(true)
@@ -256,6 +267,94 @@ func _delete_group(group_id: String) -> Dictionary:
 	_groups[group_id] = group
 	world_changed.emit("group.deleted", group_id, {"id": group_id})
 	return _accept({"group_id": group_id})
+
+
+func _hacker_contact_intelligence(action: Dictionary, actor_id: String) -> Dictionary:
+	if not _hacker_has_ability(actor_id, "contact_intelligence"):
+		return _reject("hacker_ability_denied", "Contact intelligence is not enabled.")
+	var access: Dictionary = _npc_profiles[actor_id].get("access", {})
+	var allowed: Array = access.get("character_ids", [])
+	var requested_id := str(action.get("character_id", ""))
+	var results: Array = []
+	for character in get_characters():
+		var character_id := str(character.get("id", ""))
+		if not allowed.has("*") and not allowed.has(character_id):
+			continue
+		if not requested_id.is_empty() and requested_id != character_id:
+			continue
+		results.append({
+			"id": character_id,
+			"name": str(character.get("name", "")),
+			"identifier": str(character.get("identifier", "")),
+			"status": str(character.get("status", "")),
+			"subtitle": str(character.get("subtitle", ""))
+		})
+	if not requested_id.is_empty() and results.is_empty():
+		return _reject("hacker_access_denied", "The requested character is outside the hacker's scope.")
+	var data := {"actor_id": actor_id, "delivery_conversation_id": str(_npc_profiles[actor_id].get("conversation_id", "")), "characters": results}
+	_revealed_intelligence.append(data.duplicate(true))
+	intelligence_revealed.emit(data.duplicate(true))
+	return _accept(data)
+
+func _hacker_discover_evidence(action: Dictionary, actor_id: String) -> Dictionary:
+	if not _hacker_has_ability(actor_id, "evidence_discovery"):
+		return _reject("hacker_ability_denied", "Evidence discovery is not enabled.")
+	var evidence: Variant = _episode.get("evidence", _episode.get("evidence_items", []))
+	if not evidence is Array:
+		return _reject("evidence_unavailable", "This episode has no evidence catalogue.")
+	var requested_id := str(action.get("evidence_id", ""))
+	var found: Array = []
+	for item in evidence:
+		if not item is Dictionary or not bool(item.get("visible_to_hacker", true)):
+			continue
+		if requested_id.is_empty() or str(item.get("id", "")) == requested_id:
+			found.append(item.duplicate(true))
+	var data := {"actor_id": actor_id, "delivery_conversation_id": str(_npc_profiles[actor_id].get("conversation_id", "")), "evidence": found}
+	_revealed_intelligence.append(data.duplicate(true))
+	intelligence_revealed.emit(data.duplicate(true))
+	return _accept(data)
+
+func _hacker_inspect_files(action: Dictionary, actor_id: String) -> Dictionary:
+	if not _hacker_has_ability(actor_id, "file_intelligence"):
+		return _reject("hacker_ability_denied", "File intelligence is not enabled.")
+	var access: Dictionary = _npc_profiles[actor_id].get("access", {})
+	var allowed_files: Array = access.get("file_ids", [])
+	if allowed_files.is_empty():
+		return _reject("hacker_access_denied", "This hacker has no episode-authorized file scope.")
+	var catalogue: Array = []
+	for file_value in _episode.get("file_catalogue", []):
+		if file_value is Dictionary and (allowed_files.has("*") or allowed_files.has(str(file_value.get("id", "")))):
+			catalogue.append(file_value.duplicate(true))
+	var data := {"actor_id": actor_id, "delivery_conversation_id": str(_npc_profiles[actor_id].get("conversation_id", "")), "files": catalogue}
+	_revealed_intelligence.append(data.duplicate(true))
+	intelligence_revealed.emit(data.duplicate(true))
+	return _accept(data)
+
+func _hacker_investigate_identity(action: Dictionary, actor_id: String) -> Dictionary:
+	if not _hacker_has_ability(actor_id, "identity_investigation"):
+		return _reject("hacker_ability_denied", "Identity investigation is not enabled.")
+	var character_id := str(action.get("character_id", ""))
+	var access: Dictionary = _npc_profiles[actor_id].get("access", {})
+	var allowed: Array = access.get("character_ids", [])
+	if not allowed.has("*") and not allowed.has(character_id):
+		return _reject("hacker_access_denied", "This character is outside the hacker's identity-investigation scope.")
+	var character: Dictionary = _characters.get(character_id, {})
+	if character.is_empty() or bool(character.get("removed", false)):
+		return _reject("character_not_found", "The target character is unavailable.")
+	var identity_data: Dictionary = character.get("identity_intelligence", {})
+	var data := {"actor_id": actor_id, "delivery_conversation_id": str(_npc_profiles[actor_id].get("conversation_id", "")), "character_id": character_id, "identity": identity_data.duplicate(true)}
+	_revealed_intelligence.append(data.duplicate(true))
+	intelligence_revealed.emit(data.duplicate(true))
+	return _accept(data)
+
+func _hacker_intervene(action: Dictionary, actor_id: String) -> Dictionary:
+	if not _hacker_has_ability(actor_id, "emergency_intervention"):
+		return _reject("hacker_ability_denied", "Emergency intervention is not enabled.")
+	var event_id := str(action.get("event_id", ""))
+	for event_value in _episode.get("events", []):
+		if event_value is Dictionary and str(event_value.get("id", "")) == event_id:
+			return _accept({"actor_id": actor_id, "event_id": event_id})
+	return _reject("event_not_found", "The intervention event is not defined by this episode.")
 
 func _hacker_conversation_action(action: Dictionary, actor_id: String, context: Dictionary) -> Dictionary:
 	var ability := "conversation_access"
