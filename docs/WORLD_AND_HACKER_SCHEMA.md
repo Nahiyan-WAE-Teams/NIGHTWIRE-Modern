@@ -176,3 +176,8 @@ A granted ability does not bypass access scope. Live monitoring requires its sep
 - The hacker can inspect dynamic conversations only when the episode access scope allows them.
 - The UI never mutates authoritative world state directly.
 - All hacker surveillance and intelligence are fictional game mechanics operating only on NIGHTWIRE episode data.
+
+
+## Typing permissions
+
+Typing capabilities are episode-authored under `typing_capabilities`. Each character ID maps either to a boolean (global permission) or to a conversation-ID map of booleans (conversation-scoped permission). Missing entries deny typing. An active `start_typing` effect is still required; capability alone never creates an indicator.
