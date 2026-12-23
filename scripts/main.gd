@@ -214,7 +214,8 @@ func _on_runtime_notification_requested(data: Dictionary) -> void:
 	)
 
 func _open_episode_notification(notification: Dictionary) -> void:
-	NightwireUIOverlays.close(notification_layer)
+	for child in notification_layer.get_children():
+		child.queue_free()
 	var conversation_id := str(notification.get("conversation_id", "")).strip_edges()
 	if conversation_id.is_empty() or not is_instance_valid(episode_runtime):
 		return
