@@ -476,6 +476,14 @@ func _run() -> void:
 	if str(invalid_replacement_call.get("code", "")) != "invalid_response_mode" or str(runtime.call_system.active_call.get("call_id", "")) != preserved_call_id or str(runtime.call_system.active_call.get("state", "")) != "outgoing_ringing":
 		_fail("An invalid replacement call must not interrupt an existing valid call.")
 		return
+	var invalid_incoming_replacement := runtime.call_system.receive_incoming({"direction": "character_to_player", "ring_timeout_seconds": -1.0})
+	if str(invalid_incoming_replacement.get("code", "")) != "invalid_call_timing" or str(runtime.call_system.active_call.get("call_id", "")) != preserved_call_id or str(runtime.call_system.active_call.get("state", "")) != "outgoing_ringing":
+		_fail("An incoming call with invalid timing must not interrupt an existing valid call.")
+		return
+	var string_timing_call := runtime.call_system.receive_incoming({"direction": "character_to_player", "ring_timeout_seconds": "5"})
+	if str(string_timing_call.get("code", "")) != "invalid_call_timing" or str(runtime.call_system.active_call.get("call_id", "")) != preserved_call_id:
+		_fail("String call timing must be rejected without replacing the active call.")
+		return
 	runtime.call_system.hangup()
 	print("EPISODE_CALL_STATE_MACHINE_OK")
 
