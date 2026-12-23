@@ -164,6 +164,7 @@ func _ready() -> void:
 		_seed_engine_player_state()
 	get_window().content_scale_size = Vector2i(480, 1066)
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	_build_layers()
 	get_viewport().size_changed.connect(_on_viewport_size_changed)
 	splash_timer = Timer.new()
@@ -764,10 +765,14 @@ func _build_layers() -> void:
 
 
 func _responsive_scale() -> float:
-	var viewport_width := get_viewport_rect().size.x
-	if viewport_width <= 0.0:
+	var viewport_size := get_viewport_rect().size
+	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
 		return 1.0
-	return clampf(viewport_width / 480.0, 0.80, 1.15)
+	# Scale shared spacing against the tighter axis so compact devices
+	# never enlarge controls beyond the available design space.
+	var width_scale := viewport_size.x / 480.0
+	var height_scale := viewport_size.y / 1066.0
+	return clampf(minf(width_scale, height_scale), 0.80, 1.15)
 
 
 func _apply_safe_area(target: Control) -> void:
@@ -794,6 +799,13 @@ func _apply_safe_area(target: Control) -> void:
 func _on_viewport_size_changed() -> void:
 	if is_instance_valid(active_page):
 		_apply_safe_area(active_page)
+	# Keep floating layers aligned to the live viewport after rotation,
+	# split-screen changes, or Android system inset changes.
+	for layer in [drawer_layer, notification_layer, choice_layer, toast_layer]:
+		if is_instance_valid(layer):
+			for child in layer.get_children():
+				if child is Control and child.get_anchors_preset() == Control.PRESET_FULL_RECT:
+					child.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
