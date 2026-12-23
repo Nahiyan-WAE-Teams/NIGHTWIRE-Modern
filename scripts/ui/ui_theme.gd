@@ -46,6 +46,21 @@ static func make_button(value: String, color: Color, action: Callable, text_colo
 	return button
 
 
+static func build_theme() -> Theme:
+	var theme := Theme.new()
+	theme.set_stylebox("normal", "Button", panel_style(CARD, 999))
+	theme.set_stylebox("hover", "Button", panel_style(CARD.lightened(0.07), 999))
+	theme.set_stylebox("pressed", "Button", panel_style(CARD.darkened(0.10), 999))
+	theme.set_stylebox("disabled", "Button", panel_style(Color("#252B38"), 999))
+	theme.set_stylebox("focus", "Button", panel_style(CARD.lightened(0.10), 999))
+	theme.set_color("font_color", "Button", WHITE)
+	theme.set_color("font_hover_color", "Button", WHITE)
+	theme.set_color("font_pressed_color", "Button", WHITE)
+	theme.set_color("font_disabled_color", "Button", MUTED)
+	theme.set_font_size("font_size", "Button", 13)
+	return theme
+
+
 static func style_button(button: Button, color: Color, text_color: Color = WHITE, min_height: float = 44.0, animate: bool = true) -> void:
 	button.flat = false
 	button.custom_minimum_size.y = maxf(button.custom_minimum_size.y, min_height)
