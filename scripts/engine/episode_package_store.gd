@@ -116,6 +116,42 @@ func load_manifest_file(path: String) -> Dictionary:
 		return {"status": "rejected", "code": "invalid_manifest", "errors": validation.get("errors", [])}
 	return {"status": "accepted", "manifest": parser.data}
 
+
+## Return only published episodes compatible with this client. The manifest is
+## treated as untrusted data and is revalidated at the catalogue boundary.
+func get_released_catalogue(manifest_data: Dictionary, engine_version: String) -> Dictionary:
+	var manifest_validation := validator.validate_manifest(manifest_data)
+	if not bool(manifest_validation.get("ok", false)):
+		return {"status": "rejected", "code": "invalid_manifest", "errors": manifest_validation.get("errors", [])}
+	if not _valid_semver(engine_version):
+		return _failure("invalid_engine_version", "The running engine version is invalid.")
+	var available: Array[Dictionary] = []
+	for entry_value in manifest_data.get("episodes", []):
+		var entry: Dictionary = entry_value
+		if not bool(entry.get("released", false)):
+			continue
+		if _compare_versions(engine_version, str(entry.get("minimum_engine_version", "0.0.0"))) < 0:
+			continue
+		available.append(entry.duplicate(true))
+	return {"status": "accepted", "episodes": available, "count": available.size()}
+
+func _valid_semver(value: String) -> bool:
+	var regex := RegEx.new()
+	regex.compile("^[0-9]+\\.[0-9]+\\.[0-9]+$")
+	return regex.search(value) != null
+
+func _compare_versions(left: String, right: String) -> int:
+	var left_parts := left.split(".")
+	var right_parts := right.split(".")
+	for index in range(3):
+		var a := int(left_parts[index])
+		var b := int(right_parts[index])
+		if a < b:
+			return -1
+		if a > b:
+			return 1
+	return 0
+
 func _valid_id(value: String) -> bool:
 	if value.is_empty() or value.length() > 64:
 		return false
