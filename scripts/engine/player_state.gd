@@ -309,6 +309,44 @@ func _merge_episode_progress_defaults(value: Dictionary) -> Dictionary:
 	var result := _default_episode_progress()
 	for key in value.keys():
 		result[key] = value[key].duplicate(true) if value[key] is Dictionary or value[key] is Array else value[key]
+	for key in ["flags", "variables", "progress", "conversation_overrides", "story_state", "scheduled_events"]:
+		if not result.get(key, {}) is Dictionary:
+			result[key] = {}
+	for key in ["completed_choices", "completed_events"]:
+		if not result.get(key, []) is Array:
+			result[key] = []
+	var map_state: Variant = result.get("map_state", {})
+	if not map_state is Dictionary:
+		map_state = {}
+	if not map_state.get("saved_places", []) is Array:
+		map_state["saved_places"] = []
+	if not map_state.get("ratings", {}) is Dictionary:
+		map_state["ratings"] = {}
+	result["map_state"] = map_state
+	var conversation_overrides: Dictionary = result["conversation_overrides"]
+	for conversation_id in conversation_overrides.keys():
+		var conversation_value: Variant = conversation_overrides[conversation_id]
+		if not conversation_value is Dictionary:
+			conversation_overrides.erase(conversation_id)
+			continue
+		if not conversation_value.get("messages", []) is Array:
+			conversation_value["messages"] = []
+		conversation_overrides[conversation_id] = conversation_value
+	var scheduled_events: Dictionary = result["scheduled_events"]
+	for event_id in scheduled_events.keys():
+		var scheduled_value: Variant = scheduled_events[event_id]
+		if not scheduled_value is Dictionary:
+			scheduled_events.erase(event_id)
+			continue
+		var due_at: Variant = scheduled_value.get("due_at_unix", null)
+		if not (due_at is int or due_at is float) or not is_finite(float(due_at)) or float(due_at) < 0.0:
+			scheduled_events.erase(event_id)
+			continue
+		if not scheduled_value.get("payload", {}) is Dictionary:
+			scheduled_value["payload"] = {}
+		scheduled_events[event_id] = scheduled_value
+	result["conversation_overrides"] = conversation_overrides
+	result["scheduled_events"] = scheduled_events
 	return result
 
 func _normalize() -> void:
@@ -318,6 +356,12 @@ func _normalize() -> void:
 	for key in ["saved_places", "completed_choices", "completed_events", "call_history"]:
 		if not _data.get(key, []) is Array:
 			_data[key] = []
+	var normalized_episode_progress: Dictionary = {}
+	for episode_id in _data["episode_progress"].keys():
+		var episode_value: Variant = _data["episode_progress"][episode_id]
+		if episode_value is Dictionary:
+			normalized_episode_progress[str(episode_id)] = _merge_episode_progress_defaults(episode_value)
+	_data["episode_progress"] = normalized_episode_progress
 	var inventory: Dictionary = _data["inventory"]
 	if not inventory.get("owned_item_ids", []) is Array:
 		inventory["owned_item_ids"] = []
