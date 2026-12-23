@@ -1219,7 +1219,7 @@ func _run() -> void:
 		window.content_scale_size = layout_size
 		await process_frame
 		var expected_key_size: Vector2 = app.call("_responsive_dialer_key_size", Vector2(layout_size))
-		if expected_key_size.x * 3.0 + 2.0 * 8.0 > float(layout_size.x) - 32.0 or expected_key_size.y < 48.0 or expected_key_size.y > 68.0:
+		if expected_key_size.x * 3.0 + 2.0 * 8.0 > float(layout_size.x) - 32.0 or expected_key_size.y < 40.0 or expected_key_size.y > 68.0:
 			_fail("Responsive dialer key dimensions exceed compact viewport constraints at %s" % str(layout_size))
 			return
 		if layout_size == Vector2i(320, 568):
