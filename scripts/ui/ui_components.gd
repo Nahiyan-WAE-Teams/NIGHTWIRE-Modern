@@ -60,10 +60,7 @@ static func bottom_navigation(current_screen: String, navigate: Callable, featur
 		var button := Button.new()
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		button.flat = true
-		button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-		button.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
-		button.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
+		NightwireUITheme.style_button(button, Color("#293247") if active else Color(0, 0, 0, 0), Color("#FFFFFF"), 44.0)
 		button.pressed.connect(func(): navigate.call(target))
 
 		var content := VBoxContainer.new()
