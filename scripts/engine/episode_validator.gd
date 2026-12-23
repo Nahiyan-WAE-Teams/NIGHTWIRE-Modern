@@ -27,6 +27,7 @@ func validate_episode(data: Dictionary) -> Dictionary:
 	_validate_events(data.get("events", []), errors)
 	_validate_typing_capabilities(data, errors)
 	_validate_world_config(data, errors)
+	_validate_cross_references(data, errors)
 	_validate_media_references(data.get("media", []), errors)
 	return {"ok": errors.is_empty(), "errors": errors, "episode_id": str(data.get("id", ""))}
 
@@ -320,6 +321,124 @@ func _validate_world_config(data: Dictionary, errors: Array[String]) -> void:
 			errors.append("NPC " + npc_id + " access.deleted_messages must be a boolean.")
 		if npc.has("enabled") and not npc["enabled"] is bool:
 			errors.append("NPC " + npc_id + " enabled must be a boolean.")
+
+
+func _collect_entity_ids(value: Variant, label: String, errors: Array[String]) -> Dictionary:
+	var ids: Dictionary = {}
+	if not value is Array:
+		return ids
+	for item_value in value:
+		if not item_value is Dictionary:
+			continue
+		var entity_id := str(item_value.get("id", ""))
+		if not entity_id.is_empty():
+			ids[entity_id] = true
+	return ids
+
+
+func _validate_cross_references(data: Dictionary, errors: Array[String]) -> void:
+	var character_ids := _collect_entity_ids(data.get("characters", []), "character", errors)
+	var conversation_ids := _collect_entity_ids(data.get("conversations", []), "conversation", errors)
+	var event_ids := _collect_entity_ids(data.get("events", []), "event", errors)
+	var file_ids := _collect_entity_ids(data.get("file_catalogue", []), "file", errors)
+	var media_ids := _collect_entity_ids(data.get("media", []), "media", errors)
+	var valid_senders := character_ids.duplicate()
+	valid_senders["player"] = true
+
+	var conversations: Variant = data.get("conversations", [])
+	if conversations is Array:
+		for conversation_value in conversations:
+			if not conversation_value is Dictionary:
+				continue
+			var conversation: Dictionary = conversation_value
+			var conversation_id := str(conversation.get("id", ""))
+			var participants: Variant = conversation.get("participants", [])
+			var participant_ids: Dictionary = {}
+			if participants is Array:
+				for participant_value in participants:
+					var participant_id := str(participant_value)
+					if participant_ids.has(participant_id):
+						errors.append("Conversation " + conversation_id + " contains duplicate participant " + participant_id + ".")
+					participant_ids[participant_id] = true
+					if not valid_senders.has(participant_id):
+						errors.append("Conversation " + conversation_id + " references unknown participant " + participant_id + ".")
+			var messages: Variant = conversation.get("messages", [])
+			if messages is Array:
+				var message_ids: Dictionary = {}
+				for message_value in messages:
+					if not message_value is Dictionary:
+						continue
+					var message: Dictionary = message_value
+					var message_id := str(message.get("id", ""))
+					if not message_id.is_empty():
+						if message_ids.has(message_id):
+							errors.append("Conversation " + conversation_id + " contains duplicate message ID " + message_id + ".")
+						message_ids[message_id] = true
+					var sender_id := str(message.get("sender_id", ""))
+					if not sender_id.is_empty() and not participant_ids.has(sender_id):
+						errors.append("Message " + message_id + " sender " + sender_id + " is not a participant in " + conversation_id + ".")
+					var media_id := str(message.get("media_id", ""))
+					if not media_id.is_empty() and not media_ids.has(media_id):
+						errors.append("Message " + message_id + " references unknown media " + media_id + ".")
+			var prompts: Variant = conversation.get("choice_prompts", [])
+			if prompts is Array:
+				for prompt_value in prompts:
+					if not prompt_value is Dictionary:
+						continue
+					for choice_value in prompt_value.get("choices", []):
+						if not choice_value is Dictionary:
+							continue
+						var choice: Dictionary = choice_value
+					var outcome_event_id := str(choice.get("outcome_event_id", ""))
+					if not outcome_event_id.is_empty() and not event_ids.has(outcome_event_id):
+							errors.append("Choice " + str(choice.get("id", "")) + " references unknown outcome event " + outcome_event_id + ".")
+
+	var call_contacts: Variant = data.get("call_contacts", [])
+	if call_contacts is Array:
+		for contact_value in call_contacts:
+			if not contact_value is Dictionary:
+				continue
+			var character_id := str(contact_value.get("character_id", ""))
+			if not character_id.is_empty() and not character_ids.has(character_id):
+				errors.append("Call contact " + str(contact_value.get("id", "")) + " references unknown character " + character_id + ".")
+
+	var transfer_events: Variant = data.get("transfer_events", [])
+	if transfer_events is Array:
+		for transfer_value in transfer_events:
+			if not transfer_value is Dictionary:
+				continue
+			var transfer: Dictionary = transfer_value
+			var transfer_id := str(transfer.get("id", ""))
+			var file_id := str(transfer.get("file_id", ""))
+			var conversation_id := str(transfer.get("conversation_id", ""))
+			if not file_ids.has(file_id):
+				errors.append("Transfer event " + transfer_id + " references unknown file " + file_id + ".")
+			if not conversation_ids.has(conversation_id):
+				errors.append("Transfer event " + transfer_id + " references unknown conversation " + conversation_id + ".")
+			for actor_key in ["sender_id", "recipient_id"]:
+				var actor_id := str(transfer.get(actor_key, ""))
+				if not actor_id.is_empty() and not valid_senders.has(actor_id):
+					errors.append("Transfer event " + transfer_id + " references unknown " + actor_key + " " + actor_id + ".")
+
+	var npc_profiles: Variant = data.get("npc_profiles", [])
+	if npc_profiles is Array:
+		for npc_value in npc_profiles:
+			if not npc_value is Dictionary:
+				continue
+			var npc: Dictionary = npc_value
+			var npc_id := str(npc.get("id", ""))
+			var access: Variant = npc.get("access", {})
+			if not access is Dictionary:
+				continue
+			for access_key in ["conversation_ids", "character_ids", "file_ids"]:
+				var references: Variant = access.get(access_key, [])
+				if not references is Array:
+					continue
+				var known_ids: Dictionary = conversation_ids if access_key == "conversation_ids" else (file_ids if access_key == "file_ids" else character_ids)
+				for reference_value in references:
+					var reference_id := str(reference_value)
+					if reference_id != "*" and not known_ids.has(reference_id):
+						errors.append("NPC " + npc_id + " access." + access_key + " references unknown ID " + reference_id + ".")
 
 func _validate_media_references(value: Variant, errors: Array[String]) -> void:
 	if value == null:
