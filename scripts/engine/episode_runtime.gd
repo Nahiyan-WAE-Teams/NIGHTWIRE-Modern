@@ -252,6 +252,8 @@ func dispatch_event(event_id: String, event_payload: Dictionary = {}) -> Diction
 	return result
 
 func schedule_event(event_id: String, delay_seconds: float, payload: Dictionary = {}) -> bool:
+	if not is_finite(delay_seconds) or delay_seconds < 0.0:
+		return false
 	if _find_event(event_id).is_empty() or not is_instance_valid(scheduler):
 		return false
 	var scheduled_events: Dictionary = runtime_state.get("scheduled_events", {})
@@ -558,7 +560,12 @@ func _validate_effect_internal(effect: Dictionary) -> Dictionary:
 				return _reject("invalid_message", "Episode messages require a non-empty message object.")
 			return _accept()
 		"schedule_event":
-			return _reject("event_not_found", "Scheduled event is not part of the active episode.") if _find_event(str(effect.get("event_id", ""))).is_empty() else _accept()
+			var delay_value: Variant = effect.get("delay_seconds", 0.0)
+			if not (delay_value is int or delay_value is float) or not is_finite(float(delay_value)) or float(delay_value) < 0.0:
+				return _reject("invalid_event_delay", "Scheduled event delay must be a finite, non-negative number.")
+			if _find_event(str(effect.get("event_id", ""))).is_empty():
+				return _reject("event_not_found", "Scheduled event is not part of the active episode.")
+			return _accept()
 		"present_call":
 			var call_value: Variant = effect.get("call", {})
 			if not call_value is Dictionary:
