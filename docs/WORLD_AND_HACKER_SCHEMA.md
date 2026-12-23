@@ -13,6 +13,14 @@ The episode declares its starting characters and optional groups. It also define
       "character_management": false,
       "group_management": false
     },
+    "actors": {
+      "maya": {
+        "group_management": true
+      },
+      "eric": {
+        "group_management": false
+      }
+    },
     "characters": {
       "create": true,
       "update": true,
@@ -38,7 +46,7 @@ The episode declares its starting characters and optional groups. It also define
 }
 ```
 
-All operations are individually permission-gated. Missing permissions are denied. The engine stores changes as episode-scoped save overlays. It never edits the installed episode package.
+All operations are individually permission-gated. The episode can grant character_management or group_management to specific character IDs under world_management.actors, independently of the hacker profile. Missing permissions are denied. The engine stores changes as episode-scoped save overlays. It never edits the installed episode package.
 
 ## Hacker NPC profile
 
@@ -96,7 +104,7 @@ A hacker is declared as a normal character and receives a separate NPC profile. 
 }
 ```
 
-The wildcard `*` means all episode entities of that category, not all entities outside the game. A narrower list can restrict access to selected conversations, characters or files. A missing/empty access list grants no access.
+The wildcard `*` means all episode entities of that category, not all entities outside the game. A narrower list can restrict access to selected conversations, characters or files. A missing/empty access list grants no access. For non-hacker characters, `world_management.actors.<character_id>` independently grants `character_management` and/or `group_management`; each permission is a boolean and defaults to denied.
 
 ## Hacker action vocabulary
 
@@ -117,7 +125,7 @@ The wildcard `*` means all episode entities of that category, not all entities o
 | Character mutations | `character_management` | Create, update or remove characters |
 | Group mutations | `group_management` | Create, update, manage members or delete groups |
 
-A granted ability does not bypass access scope. Live monitoring requires its separate ability. Deleted-message recovery requires both the ability and the access flag. Emergency intervention can only dispatch an existing episode event. No action can execute episode-supplied code.
+A granted ability does not bypass access scope. Live monitoring requires its separate ability and captures newly committed messages only for the conversations and character scopes granted to that hacker. Captured messages are delivered into the hacker's episode-defined conversation. Deleted-message recovery requires both the ability and the access flag. Emergency intervention can only dispatch an existing episode event. No action can execute episode-supplied code.
 
 ## Declarative event example
 
