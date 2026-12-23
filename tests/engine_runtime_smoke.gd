@@ -409,6 +409,15 @@ func _run() -> void:
 	if str(fractional_reward.get("status", "")) != "rejected" or runtime.player_state.get_currency("coins") != 7 or runtime.player_state.has_episode_event("episode_smoke", "reward:fractional_currency_reward"):
 		_fail("Fractional currency reward must be rejected without changing the balance.")
 		return
+	var currency_before_invalid_effect := runtime.player_state.get_currency("coins")
+	var invalid_currency_effect := runtime._validate_effect_internal({"type": "add_currency", "currency_id": "coins", "amount": 1.5})
+	if str(invalid_currency_effect.get("status", "")) != "rejected" or runtime.player_state.get_currency("coins") != currency_before_invalid_effect:
+		_fail("Fractional episode currency effects must be rejected before state mutation.")
+		return
+	var invalid_currency_type := runtime._validate_effect_internal({"type": "add_currency", "currency_id": "coins", "amount": "5"})
+	if str(invalid_currency_type.get("status", "")) != "rejected":
+		_fail("String currency amounts must be rejected instead of silently coerced.")
+		return
 	var reset_result := runtime.submit_command({"command_id": "reward-reset-001", "command_type": "reward.reset.request", "payload": {}})
 	if str(reset_result.get("status", "")) != "accepted":
 		_fail("Episode-authorized daily reward reset was not dispatched")
