@@ -1228,6 +1228,7 @@ func _run() -> void:
 				long_choice_list.append({"id": "choice_%d" % choice_index, "text": "Response option %d" % choice_index, "cost_type": "free"})
 			NightwireUIOverlays.show_episode_choice_sheet(app.get("choice_layer"), long_choice_list, func(_choice: Dictionary): return true)
 			await create_timer(0.35).timeout
+			await process_frame
 			var choice_layer := app.get("choice_layer") as CanvasLayer
 			var choice_sheet := choice_layer.get_child(1) as Control
 			var choice_margin := choice_sheet.get_child(0) as MarginContainer
@@ -1236,7 +1237,7 @@ func _run() -> void:
 			var choice_viewport := app.get_viewport().get_visible_rect().size
 			var sheet_rect := choice_sheet.get_global_rect()
 			if choice_scroll.size.y <= 0.0 or sheet_rect.position.y < -2.0 or sheet_rect.end.y > choice_viewport.y + 2.0:
-				_fail("Long episode choice sheet must remain scrollable and inside a compact viewport")
+				_fail("Long episode choice sheet bounds invalid: scroll=%s sheet=%s viewport=%s" % [str(choice_scroll.size), str(sheet_rect), str(choice_viewport)])
 				return
 			if (choice_scroll.get_child(0) as VBoxContainer).get_child_count() != 10:
 				_fail("Responsive choice sheet lost episode-authored options")
