@@ -799,13 +799,6 @@ func _apply_safe_area(target: Control) -> void:
 func _on_viewport_size_changed() -> void:
 	if is_instance_valid(active_page):
 		_apply_safe_area(active_page)
-	# Keep floating layers aligned to the live viewport after rotation,
-	# split-screen changes, or Android system inset changes.
-	for layer in [drawer_layer, notification_layer, choice_layer, toast_layer]:
-		if is_instance_valid(layer):
-			for child in layer.get_children():
-				if child is Control and child.get_anchors_preset() == Control.PRESET_FULL_RECT:
-					child.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
