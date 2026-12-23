@@ -765,7 +765,10 @@ func _build_layers() -> void:
 
 
 func _responsive_scale() -> float:
-	var viewport_size := get_viewport_rect().size
+	return _responsive_scale_for(get_viewport_rect().size)
+
+
+func _responsive_scale_for(viewport_size: Vector2) -> float:
 	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
 		return 1.0
 	# Scale shared spacing against the tighter axis so compact devices

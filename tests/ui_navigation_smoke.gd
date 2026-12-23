@@ -78,6 +78,27 @@ func _run() -> void:
 	root.add_child(app)
 	await process_frame
 
+	# Exercise responsive spacing against representative Android logical viewports.
+	var viewport_cases: Array[Vector2] = [
+		Vector2(320, 568),
+		Vector2(360, 640),
+		Vector2(360, 800),
+		Vector2(393, 873),
+		Vector2(432, 960),
+		Vector2(480, 1066),
+		Vector2(720, 1280),
+		Vector2(1080, 2400)
+	]
+	for viewport_case in viewport_cases:
+		var scale := float(app.call("_responsive_scale_for", viewport_case))
+		if scale < 0.80 or scale > 1.15 or is_nan(scale) or is_inf(scale):
+			_fail("Responsive UI scale is outside safe bounds for viewport %s: %s" % [viewport_case, scale])
+			return
+	if not is_equal_approx(float(app.call("_responsive_scale_for", Vector2(480, 1066))), 1.0):
+		_fail("Reference viewport must retain a 1.0 UI scale")
+		return
+	print("ANDROID_RESPONSIVE_VIEWPORT_SCALE_OK")
+
 	app.call("configure_episode_features", {
 		"puzzle": "included_locked",
 		"webfox": "unlocked",
