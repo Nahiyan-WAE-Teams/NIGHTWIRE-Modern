@@ -533,6 +533,17 @@ func _run() -> void:
 	print("CHARACTER_TO_PLAYER_FILE_TRANSFER_OK")
 	print("REWARDS_MAP_CALL_AND_FILE_PERMISSIONS_OK")
 
+	var invalid_schedule_batch := runtime.effect_executor.apply_all([
+		{"type": "set_variable", "variable_id": "must_not_schedule", "value": true},
+		{"type": "schedule_event", "event_id": "delayed_tip", "delay_seconds": "0.05"}
+	], runtime)
+	if str(invalid_schedule_batch.get("status", "")) != "rejected" or runtime.runtime_state.get("variables", {}).has("must_not_schedule") or (runtime.runtime_state.get("scheduled_events", {}) as Dictionary).has("delayed_tip"):
+		_fail("Invalid scheduled-event timing partially committed an effect batch.")
+		return
+	if runtime.schedule_event("delayed_tip", -1.0) or (runtime.runtime_state.get("scheduled_events", {}) as Dictionary).has("delayed_tip"):
+		_fail("Runtime accepted a negative scheduled-event delay.")
+		return
+
 	if not runtime.schedule_event("delayed_tip", 0.05):
 		_fail("Runtime did not schedule a valid episode event")
 		return
