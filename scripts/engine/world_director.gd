@@ -40,14 +40,14 @@ func configure_episode(episode: Dictionary, saved_state: Dictionary = {}) -> voi
 			_groups[str(group.get("id", ""))] = group.duplicate(true)
 	var character_overrides: Dictionary = saved_state.get("world_characters", {})
 	for character_id in character_overrides:
-		var override_value: Variant = character_overrides[character_id]
-		if override_value is Dictionary:
-			_characters[str(character_id)] = override_value.duplicate(true)
+		var character_override: Variant = character_overrides[character_id]
+		if character_override is Dictionary:
+			_characters[str(character_id)] = character_override.duplicate(true)
 	var group_overrides: Dictionary = saved_state.get("world_groups", {})
 	for group_id in group_overrides:
-		var override_value: Variant = group_overrides[group_id]
-		if override_value is Dictionary:
-			_groups[str(group_id)] = override_value.duplicate(true)
+		var group_override: Variant = group_overrides[group_id]
+		if group_override is Dictionary:
+			_groups[str(group_id)] = group_override.duplicate(true)
 	_revealed_intelligence = saved_state.get("hacker_intelligence", []).duplicate(true)
 
 func snapshot() -> Dictionary:
@@ -125,11 +125,13 @@ func _authorized(actor_id: String, ability: String, rule_group: String, operatio
 		return false
 	if actor_id == "episode":
 		return true
+	if actor_id == "player":
+		return bool(_rules.get("player", {}).get(ability, false))
 	return _hacker_has_ability(actor_id, ability)
 
 func _hacker_has_ability(actor_id: String, ability: String) -> bool:
 	var npc: Dictionary = _npc_profiles.get(actor_id, {})
-	if str(npc.get("role", "")) != "hacker":
+	if str(npc.get("role", "")) != "hacker" or not bool(npc.get("enabled", false)):
 		return false
 	var abilities: Dictionary = npc.get("abilities", {})
 	return bool(abilities.get(ability, false))
@@ -281,7 +283,11 @@ func _hacker_conversation_action(action: Dictionary, actor_id: String, context: 
 	return _accept(result_data)
 
 func _valid_id(value: String) -> bool:
-	return not value.is_empty() and value.length() <= 64 and value.is_valid_identifier()
+	if value.is_empty() or value.length() > 64:
+		return false
+	var regex := RegEx.new()
+	regex.compile("^[a-zA-Z0-9][a-zA-Z0-9_.-]*$")
+	return regex.search(value) != null
 
 func _accept(data: Dictionary = {}) -> Dictionary:
 	return {"status": "accepted", "data": data.duplicate(true)}
