@@ -303,6 +303,21 @@ func _run() -> void:
 	if str(locked_choice.get("code", "")) != "condition_not_met":
 		_fail("Choice with unmet condition was not rejected")
 		return
+	var alternate_prompts: Array = runtime.active_episode.get("conversations", [])[0].get("choice_prompts", [])
+	var alternate_choices: Array = alternate_prompts[0].get("choices", [])
+	alternate_choices.append({"id": "alternate_answer", "text": "Ask another question", "cost_type": "free", "condition": true})
+	alternate_prompts[0]["choices"] = alternate_choices
+	var alternate_conversations: Array = runtime.active_episode.get("conversations", [])
+	alternate_conversations[0]["choice_prompts"] = alternate_prompts
+	runtime.active_episode["conversations"] = alternate_conversations
+	var second_prompt_selection := runtime.submit_command({
+		"command_id": "choice-second-selection",
+		"command_type": "choice.submit",
+		"payload": {"conversation_id": "intro_chat", "prompt_id": "intro_prompt", "choice_id": "alternate_answer"}
+	})
+	if str(second_prompt_selection.get("code", "")) != "prompt_already_answered":
+		_fail("A prompt must not accept a second, different choice after one has been committed.")
+		return
 	var premium_prompts: Array = runtime.active_episode.get("conversations", [])[0].get("choice_prompts", [])
 	var premium_choices: Array = premium_prompts[0].get("choices", [])
 	premium_choices.append({"id": "premium_shortcut", "text": "Take the shortcut", "cost_type": "premium", "currency_id": "gems", "price": 10, "condition": true})
