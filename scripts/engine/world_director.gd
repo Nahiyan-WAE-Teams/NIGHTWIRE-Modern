@@ -274,8 +274,18 @@ func _hacker_conversation_action(action: Dictionary, actor_id: String, context: 
 	var conversation: Dictionary = {}
 	for conversation_value in _episode.get("conversations", []):
 		if conversation_value is Dictionary and str(conversation_value.get("id", "")) == conversation_id:
-			conversation = conversation_value
+			conversation = conversation_value.duplicate(true)
 			break
+	if conversation.is_empty():
+		for group_value in _groups.values():
+			if group_value is Dictionary and str(group_value.get("conversation_id", "")) == conversation_id and not bool(group_value.get("deleted", false)):
+				conversation = {"id": conversation_id, "type": "group", "participants": group_value.get("members", []), "messages": []}
+				break
+	if conversation.is_empty():
+		for character_value in _characters.values():
+			if character_value is Dictionary and str(character_value.get("conversation_id", "")) == conversation_id and not bool(character_value.get("removed", false)):
+				conversation = {"id": conversation_id, "type": "direct", "participants": ["player", str(character_value.get("id", ""))], "messages": []}
+				break
 	if conversation.is_empty():
 		return _reject("conversation_not_found", "Conversation does not exist in this episode.")
 	var messages: Array = conversation.get("messages", []).duplicate(true)
