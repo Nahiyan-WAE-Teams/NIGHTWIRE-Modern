@@ -162,6 +162,8 @@ func _create_character(value: Variant) -> Dictionary:
 	if _characters.has(character_id) and not bool(_characters[character_id].get("removed", false)):
 		return _reject("character_exists", "That character already exists.")
 	character.erase("removed")
+	if bool(character.get("contact_visible", false)) and str(character.get("conversation_id", "")).is_empty():
+		character["conversation_id"] = "dm_" + character_id
 	_characters[character_id] = character
 	world_changed.emit("character.created", character_id, character.duplicate(true))
 	return _accept(character)
@@ -208,6 +210,8 @@ func _create_group(value: Variant) -> Dictionary:
 		if member_id != "player" and (not _characters.has(member_id) or bool(_characters[member_id].get("removed", false))):
 			return _reject("group_member_not_found", "Group contains an unavailable character: " + member_id)
 	group.erase("deleted")
+	if str(group.get("conversation_id", "")).is_empty():
+		group["conversation_id"] = "group_" + group_id
 	_groups[group_id] = group
 	world_changed.emit("group.created", group_id, group.duplicate(true))
 	return _accept(group)
