@@ -105,6 +105,7 @@ var attachment_video_player: VideoStreamPlayer
 var episode_banner_data: Dictionary = {}
 var episode_stories: Array[Dictionary] = []
 var messenger_conversations: Array[Dictionary] = []
+var episode_messenger_conversations: Array[Dictionary] = []
 var world_characters: Array[Dictionary] = []
 var world_groups: Array[Dictionary] = []
 var world_generated_conversation_ids: Array[String] = []
@@ -350,19 +351,22 @@ func configure_messenger_content(banner_data: Dictionary, stories_data: Array, c
 	episode_banner_data = banner_data.duplicate(true)
 	episode_stories.clear()
 	messenger_conversations.clear()
+	episode_messenger_conversations.clear()
 	for story_value in stories_data:
 		if story_value is Dictionary:
 			episode_stories.append(story_value.duplicate(true))
 	for conversation_value in conversations_data:
 		if conversation_value is Dictionary:
-			messenger_conversations.append(conversation_value.duplicate(true))
+			var conversation_copy: Dictionary = conversation_value.duplicate(true)
+			messenger_conversations.append(conversation_copy)
+			episode_messenger_conversations.append(conversation_copy.duplicate(true))
 
 
 ## Episode-authored characters and groups become reusable messenger entries.
 func configure_world_state(characters_data: Array, groups_data: Array) -> void:
-	for index in range(messenger_conversations.size() - 1, -1, -1):
-		if world_generated_conversation_ids.has(str(messenger_conversations[index].get("id", ""))):
-			messenger_conversations.remove_at(index)
+	messenger_conversations.clear()
+	for base_conversation in episode_messenger_conversations:
+		messenger_conversations.append(base_conversation.duplicate(true))
 	world_characters.clear()
 	world_groups.clear()
 	world_generated_conversation_ids.clear()
@@ -414,7 +418,6 @@ func _add_world_messenger_entry(conversation: Dictionary) -> void:
 	for index in range(messenger_conversations.size()):
 		if str(messenger_conversations[index].get("id", "")) == conversation_id:
 			messenger_conversations[index] = conversation.duplicate(true)
-			world_generated_conversation_ids.append(conversation_id)
 			return
 	messenger_conversations.append(conversation.duplicate(true))
 	world_generated_conversation_ids.append(conversation_id)
