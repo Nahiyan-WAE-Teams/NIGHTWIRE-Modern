@@ -79,6 +79,43 @@ func _run() -> void:
 	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
 		_fail("Conversation-scoped typing permissions must be boolean.")
 		return
+
+	invalid_episode = episode.duplicate(true)
+	invalid_episode["conversations"][0]["participants"].append("missing_character")
+	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
+		_fail("Conversation participants must reference declared characters or the player.")
+		return
+	invalid_episode = episode.duplicate(true)
+	invalid_episode["conversations"][0]["messages"][0]["sender_id"] = "unknown_sender"
+	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
+		_fail("Message senders must be participants in their conversation.")
+		return
+	invalid_episode = episode.duplicate(true)
+	invalid_episode["conversations"][0]["choice_prompts"][0]["choices"][0]["outcome_event_id"] = "missing_event"
+	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
+		_fail("Choice outcomes must reference declared episode events.")
+		return
+	invalid_episode = episode.duplicate(true)
+	invalid_episode["call_contacts"][0]["character_id"] = "missing_character"
+	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
+		_fail("Call contacts must reference declared characters.")
+		return
+	invalid_episode = episode.duplicate(true)
+	invalid_episode["transfer_events"][0]["file_id"] = "missing_file"
+	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
+		_fail("File transfer events must reference declared files.")
+		return
+	invalid_episode = episode.duplicate(true)
+	invalid_episode["transfer_events"][0]["conversation_id"] = "missing_chat"
+	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
+		_fail("File transfer events must reference declared conversations.")
+		return
+	invalid_episode = episode.duplicate(true)
+	invalid_episode["npc_profiles"][0]["access"]["conversation_ids"] = ["missing_chat"]
+	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
+		_fail("NPC access lists must reference declared conversations, characters, and files.")
+		return
+	print("EPISODE_CROSS_REFERENCE_VALIDATION_OK")
 	var manifest_result := validator.validate_manifest({
 		"manifest_version": 1,
 		"episodes": [{"id": "episode_smoke", "version": "1.0.0", "released": true, "schema_version": 1, "package": "episodes/episode_smoke"}]
