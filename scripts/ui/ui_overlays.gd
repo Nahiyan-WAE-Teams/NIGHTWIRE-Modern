@@ -76,7 +76,7 @@ static func show_choice_sheet(layer: CanvasLayer, choices: Array, choose_action:
 	body.add_child(NightwireUITheme.make_label("CHOOSE YOUR RESPONSE", 12, Color("#B8A0E8"), true))
 	var sheet_height := _responsive_sheet_height(layer)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size.y = maxf(96.0, sheet_height - 86.0)
+	scroll.custom_minimum_size.y = maxf(48.0, sheet_height - 104.0)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(scroll)
 	var options := VBoxContainer.new()
@@ -127,7 +127,7 @@ static func show_episode_choice_sheet(layer: CanvasLayer, choices: Array, choose
 	body.add_child(NightwireUITheme.make_label("CHOOSE YOUR RESPONSE", 12, Color("#B8A0E8"), true))
 	var sheet_height := _responsive_sheet_height(layer)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size.y = maxf(96.0, sheet_height - 86.0)
+	scroll.custom_minimum_size.y = maxf(48.0, sheet_height - 104.0)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(scroll)
 	var options := VBoxContainer.new()
