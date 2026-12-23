@@ -2795,14 +2795,18 @@ func _scroll_chat_to_bottom() -> void:
 
 func _build_dialer_screen(page: VBoxContainer) -> void:
 	var header := PanelContainer.new()
+	header.custom_minimum_size.y = 56
 	header.add_theme_stylebox_override("panel", _flat(NAVY, 0))
-	var hb := _padded_box(header, 16, 14, 16, 14)
 	var call_head_row := HBoxContainer.new()
-	hb.add_child(call_head_row)
+	call_head_row.add_theme_constant_override("separation", 8)
+	call_head_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	header.add_child(call_head_row)
 	var call_back := _button("‹", NAVY, func(): show_screen("apps"))
-	call_back.custom_minimum_size.x = 40
+	call_back.custom_minimum_size = Vector2(40, 44)
 	call_head_row.add_child(call_back)
-	call_head_row.add_child(_label("Apps / Call", 17, WHITE, true))
+	var call_title := _label("Apps / Call", 17, WHITE, true)
+	call_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	call_head_row.add_child(call_title)
 	page.add_child(header)
 	call_number = LineEdit.new()
 	call_number.placeholder_text = "Enter phone number"
