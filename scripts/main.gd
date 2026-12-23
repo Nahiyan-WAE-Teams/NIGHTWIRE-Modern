@@ -105,6 +105,9 @@ var attachment_video_player: VideoStreamPlayer
 var episode_banner_data: Dictionary = {}
 var episode_stories: Array[Dictionary] = []
 var messenger_conversations: Array[Dictionary] = []
+var world_characters: Array[Dictionary] = []
+var world_groups: Array[Dictionary] = []
+var world_generated_conversation_ids: Array[String] = []
 var active_story: Dictionary = {}
 var ui_feature_content: Dictionary = {}
 var file_sharing_capabilities: Dictionary = {}
@@ -353,6 +356,103 @@ func configure_messenger_content(banner_data: Dictionary, stories_data: Array, c
 	for conversation_value in conversations_data:
 		if conversation_value is Dictionary:
 			messenger_conversations.append(conversation_value.duplicate(true))
+
+
+## Episode-authored characters and groups become reusable messenger entries.
+func configure_world_state(characters_data: Array, groups_data: Array) -> void:
+	world_characters.clear()
+	world_groups.clear()
+	world_generated_conversation_ids.clear()
+	for character_value in characters_data:
+		if character_value is Dictionary:
+			world_characters.append(character_value.duplicate(true))
+	for group_value in groups_data:
+		if group_value is Dictionary:
+			world_groups.append(group_value.duplicate(true))
+	for character in world_characters:
+		if not bool(character.get("contact_visible", false)):
+			continue
+		var conversation_id := str(character.get("conversation_id", "dm_" + str(character.get("id", ""))))
+		if conversation_id.is_empty():
+			continue
+		_add_world_messenger_entry({
+			"id": conversation_id,
+			"type": "direct",
+			"name": str(character.get("name", "Unknown contact")),
+			"identifier": str(character.get("identifier", "")),
+			"status": str(character.get("status", "offline")),
+			"avatar_asset": str(character.get("avatar_asset", "")),
+			"participants": ["player", str(character.get("id", ""))],
+			"messages": [],
+			"preview": str(character.get("last_message_preview", ""))
+		})
+	for group in world_groups:
+		if not bool(group.get("visible_in_messenger", true)):
+			continue
+		var group_conversation_id := str(group.get("conversation_id", "group_" + str(group.get("id", ""))))
+		if group_conversation_id.is_empty():
+			continue
+		var members: Array = group.get("members", []).duplicate(true)
+		_add_world_messenger_entry({
+			"id": group_conversation_id,
+			"type": "group",
+			"group": true,
+			"name": str(group.get("name", "Group chat")),
+			"participants": members,
+			"participant_summary": str(group.get("participant_summary", "%d members" % members.size())),
+			"messages": [],
+			"preview": str(group.get("last_message_preview", ""))
+		})
+	if current_screen == "home":
+		show_screen("home")
+
+func _add_world_messenger_entry(conversation: Dictionary) -> void:
+	var conversation_id := str(conversation.get("id", ""))
+	for index in range(messenger_conversations.size()):
+		if str(messenger_conversations[index].get("id", "")) == conversation_id:
+			messenger_conversations[index] = conversation.duplicate(true)
+			world_generated_conversation_ids.append(conversation_id)
+			return
+	messenger_conversations.append(conversation.duplicate(true))
+	world_generated_conversation_ids.append(conversation_id)
+
+func on_world_changed(_change_type: String, _entity_id: String, _data: Dictionary) -> void:
+	if is_instance_valid(episode_runtime):
+		configure_world_state(episode_runtime.world_director.get_characters(), episode_runtime.world_director.get_groups())
+
+func present_hacker_intelligence(data: Dictionary) -> void:
+	var conversation_id := str(data.get("delivery_conversation_id", ""))
+	if conversation_id.is_empty():
+		return
+	var hacker_name := "UNKNOWN"
+	for character in world_characters:
+		if str(character.get("id", "")) == str(data.get("actor_id", "")):
+			hacker_name = str(character.get("name", "UNKNOWN"))
+			break
+	var found := false
+	for index in range(messenger_conversations.size()):
+		if str(messenger_conversations[index].get("id", "")) == conversation_id:
+			messenger_conversations[index]["preview"] = "New intelligence received"
+			messenger_conversations[index]["unread"] = true
+			found = true
+			break
+	if not found:
+		_add_world_messenger_entry({
+			"id": conversation_id,
+			"type": "direct",
+			"name": hacker_name,
+			"status": "online",
+			"participants": ["player", str(data.get("actor_id", ""))],
+			"messages": [],
+			"preview": "New intelligence received",
+			"unread": true
+		})
+	if current_screen == "chat" and str(active_conversation.get("id", "")) == conversation_id and is_instance_valid(episode_runtime):
+		episode_runtime.open_conversation(conversation_id)
+	else:
+		_toast(hacker_name + " sent you new intelligence.")
+		if current_screen == "home":
+			show_screen("home")
 
 ## Typing is event-driven. A player message never starts typing by itself.
 func configure_typing_capabilities(capabilities: Dictionary) -> void:
@@ -986,8 +1086,12 @@ func _build_home(body: VBoxContainer) -> void:
 		row_button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 		row_button.add_theme_stylebox_override("hover", _flat(Color("#F3F4F7"), 0))
 		row_button.pressed.connect(func():
-			configure_conversation(conversation_copy)
-			show_screen("chat")
+			var conversation_id := str(conversation_copy.get("id", ""))
+			if is_instance_valid(episode_runtime) and not episode_runtime.active_episode_id.is_empty():
+				episode_runtime.open_conversation(conversation_id)
+			else:
+				configure_conversation(conversation_copy)
+				show_screen("chat")
 		)
 		var row_content := HBoxContainer.new()
 		row_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
