@@ -323,6 +323,14 @@ func _validate_world_config(data: Dictionary, errors: Array[String]) -> void:
 					break
 			if not _valid_id(hacker_conversation_id) or not hacker_conversation_found:
 				errors.append("Hacker NPC " + npc_id + " requires a valid episode conversation_id.")
+			else:
+				for conversation_value in data.get("conversations", []):
+					if not conversation_value is Dictionary or str(conversation_value.get("id", "")) != hacker_conversation_id:
+						continue
+					var hacker_participants: Variant = conversation_value.get("participants", [])
+					if not hacker_participants is Array or not hacker_participants.has(npc_id):
+						errors.append("Hacker NPC " + npc_id + " must be a participant in its configured conversation.")
+					break
 		var abilities: Variant = npc.get("abilities", {})
 		var access: Variant = npc.get("access", {})
 		if not abilities is Dictionary or not access is Dictionary:
