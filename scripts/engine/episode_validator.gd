@@ -65,11 +65,28 @@ func validate_manifest(data: Dictionary) -> Dictionary:
 			errors.append("Duplicate manifest episode ID: " + episode_id)
 		else:
 			seen[episode_id] = true
-		if not entry.has("version") or not entry.has("released") or not entry.has("schema_version"):
-			errors.append("Manifest entry " + episode_id + " is missing version/released/schema_version.")
-		if entry.has("package") and not _valid_relative_path(str(entry.get("package", ""))):
-			errors.append("Manifest package path is unsafe for " + episode_id + ".")
+		var version := str(entry.get("version", ""))
+		if not _valid_semver(version):
+			errors.append("Manifest entry " + episode_id + " has an invalid semantic version.")
+		if not entry.get("released") is bool:
+			errors.append("Manifest entry " + episode_id + " must declare released as a boolean.")
+		if int(entry.get("schema_version", 0)) != SUPPORTED_SCHEMA_VERSION:
+			errors.append("Manifest entry " + episode_id + " uses an unsupported episode schema.")
+		var package_path := str(entry.get("package", ""))
+		if not _valid_relative_path(package_path):
+			errors.append("Manifest package path is missing or unsafe for " + episode_id + ".")
+		var checksum := str(entry.get("checksum", "")).to_lower().trim_prefix("sha256:")
+		if checksum.length() != 64 or not checksum.is_valid_hex_number(false):
+			errors.append("Manifest entry " + episode_id + " has an invalid SHA-256 checksum.")
+		var minimum_engine := str(entry.get("minimum_engine_version", ""))
+		if not _valid_semver(minimum_engine):
+			errors.append("Manifest entry " + episode_id + " has an invalid minimum engine version.")
 	return {"ok": errors.is_empty(), "errors": errors}
+
+func _valid_semver(value: String) -> bool:
+	var regex := RegEx.new()
+	regex.compile("^[0-9]+\\.[0-9]+\\.[0-9]+$")
+	return regex.search(value) != null
 
 func _validate_feature_states(value: Variant, errors: Array[String]) -> void:
 	if value == null:
