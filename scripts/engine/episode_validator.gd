@@ -177,6 +177,25 @@ func _validate_world_config(data: Dictionary, errors: Array[String]) -> void:
 	var world_rules: Variant = data.get("world_management", {})
 	if not world_rules is Dictionary:
 		errors.append("world_management must be an object.")
+	else:
+		var actor_rules: Variant = world_rules.get("actors", {})
+		if not actor_rules is Dictionary:
+			errors.append("world_management.actors must be an object.")
+		else:
+			for actor_id_value in actor_rules:
+				var actor_id := str(actor_id_value)
+				var actor_found := false
+				for character_value in data.get("characters", []):
+					if character_value is Dictionary and str(character_value.get("id", "")) == actor_id:
+						actor_found = true
+						break
+				var permissions: Variant = actor_rules[actor_id_value]
+				if not _valid_id(actor_id) or not actor_found or not permissions is Dictionary:
+					errors.append("world_management actor " + actor_id + " must reference a character and contain permission flags.")
+					continue
+				for permission_id in permissions:
+					if not str(permission_id) in ["character_management", "group_management"] or not permissions[permission_id] is bool:
+						errors.append("Invalid world-management permission for actor " + actor_id + ": " + str(permission_id))
 	var npc_profiles: Variant = data.get("npc_profiles", [])
 	if not npc_profiles is Array:
 		errors.append("npc_profiles must be an array.")
