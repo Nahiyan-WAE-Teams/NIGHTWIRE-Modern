@@ -418,6 +418,26 @@ func _validate_cross_references(data: Dictionary, errors: Array[String]) -> void
 						if not outcome_event_id.is_empty() and not event_ids.has(outcome_event_id):
 							errors.append("Choice " + str(choice.get("id", "")) + " references unknown outcome event " + outcome_event_id + ".")
 
+	var events: Variant = data.get("events", [])
+	if events is Array:
+		for event_value in events:
+			if not event_value is Dictionary:
+				continue
+			var event: Dictionary = event_value
+			for effect_value in event.get("effects", []):
+				if not effect_value is Dictionary:
+					continue
+				var effect: Dictionary = effect_value
+				if str(effect.get("type", "")) != "show_notification":
+					continue
+				var notification: Variant = effect.get("notification", {})
+				if not notification is Dictionary:
+					errors.append("Notification in event " + str(event.get("id", "")) + " must be an object.")
+					continue
+				var notification_conversation_id := str(notification.get("conversation_id", ""))
+				if not notification_conversation_id.is_empty() and not conversation_ids.has(notification_conversation_id):
+					errors.append("Notification in event " + str(event.get("id", "")) + " references unknown conversation " + notification_conversation_id + ".")
+
 	var call_contacts: Variant = data.get("call_contacts", [])
 	if call_contacts is Array:
 		for contact_value in call_contacts:
