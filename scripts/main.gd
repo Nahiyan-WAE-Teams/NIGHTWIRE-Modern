@@ -360,6 +360,9 @@ func configure_messenger_content(banner_data: Dictionary, stories_data: Array, c
 
 ## Episode-authored characters and groups become reusable messenger entries.
 func configure_world_state(characters_data: Array, groups_data: Array) -> void:
+	for index in range(messenger_conversations.size() - 1, -1, -1):
+		if world_generated_conversation_ids.has(str(messenger_conversations[index].get("id", ""))):
+			messenger_conversations.remove_at(index)
 	world_characters.clear()
 	world_groups.clear()
 	world_generated_conversation_ids.clear()
