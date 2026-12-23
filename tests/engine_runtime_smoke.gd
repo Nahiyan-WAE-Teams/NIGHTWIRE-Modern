@@ -192,6 +192,22 @@ func _run() -> void:
 	if str(broken_choice.get("status", "")) != "rejected" or runtime.player_state.has_episode_choice("episode_smoke", "intro_chat", "intro_prompt", "broken_branch") or messages_after_broken_choice != messages_before_broken_choice:
 		_fail("A choice with a failed outcome must not partially commit its choice or player message")
 		return
+	var variables_before_invalid_batch: Dictionary = runtime.runtime_state.get("variables", {}).duplicate(true)
+	var invalid_batch := runtime.effect_executor.apply_all([
+		{"type": "set_variable", "variable_id": "must_not_commit", "value": true},
+		{"type": "append_message", "conversation_id": "missing_chat", "message": {"text": "This must never appear."}}
+	], runtime)
+	if str(invalid_batch.get("status", "")) != "rejected" or runtime.runtime_state.get("variables", {}).has("must_not_commit") or runtime.runtime_state.get("variables", {}) != variables_before_invalid_batch:
+		_fail("Effect batch preflight allowed an earlier mutation before a later invalid target.")
+		return
+	var unknown_effect_batch := runtime.effect_executor.apply_all([
+		{"type": "set_variable", "variable_id": "unknown_must_not_commit", "value": true},
+		{"type": "not_an_effect"}
+	], runtime)
+	if str(unknown_effect_batch.get("status", "")) != "rejected" or runtime.runtime_state.get("variables", {}).has("unknown_must_not_commit"):
+		_fail("Unknown trailing effect partially committed an event batch.")
+		return
+	print("EVENT_EFFECT_BATCH_PREFLIGHT_ATOMICITY_OK")
 	print("RUNTIME_COMMANDS_AND_CHOICE_BRANCHING_OK")
 
 	var reward_result := runtime.submit_command({"command_id": "reward-001", "command_type": "reward.claim", "payload": {"reward_id": "first_clue_reward"}})
