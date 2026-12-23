@@ -375,6 +375,8 @@ func _command_submit_choice(command: Dictionary, payload: Dictionary) -> Diction
 		return _reject("choice_not_found", "Choice is not part of this prompt.")
 	if player_state.has_episode_choice(active_episode_id, conversation_id, prompt_id, choice_id):
 		return _reject("duplicate_choice", "This choice was already submitted.")
+	if player_state.has_episode_prompt_choice(active_episode_id, conversation_id, prompt_id):
+		return _reject("prompt_already_answered", "A choice has already been submitted for this prompt.")
 	if not condition_evaluator.evaluate(choice.get("condition", true), _build_condition_context()):
 		return _reject("condition_not_met", "Choice conditions are not satisfied.")
 	var cost_type := str(choice.get("cost_type", "free"))
