@@ -43,6 +43,10 @@ func _initialize() -> void:
 	if str(character_managed_group.get("status", "")) != "accepted":
 		_fail("Episode-specific permissions did not allow Mara to create her group.")
 		return
+	var mara_delete_denied := director.execute_action({"type": "group.delete", "group_id": "secret_room"}, "mara")
+	if str(mara_delete_denied.get("status", "")) != "rejected":
+		_fail("Mara's episode permissions allowed a group deletion that was not granted.")
+		return
 	print("WORLD_GROUP_LIFECYCLE_OK")
 
 	var create_character := director.execute_action({"type": "character.create", "character": {"id": "new_contact", "name": "New Contact"}}, "unknown_hacker")
