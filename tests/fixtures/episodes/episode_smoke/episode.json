@@ -56,6 +56,11 @@
       "add_member": true,
       "remove_member": true,
       "delete": true
+    },
+    "actors": {
+      "mara": {
+        "group_management": true
+      }
     }
   },
   "npc_profiles": [
