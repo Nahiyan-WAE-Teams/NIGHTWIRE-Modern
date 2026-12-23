@@ -62,7 +62,7 @@ func _validate_payload(value: Variant) -> Dictionary:
 			return _reject("invalid_reward_payload", "Reward item payload is invalid.")
 	for progress_id in progress.keys():
 		var progress_value: Variant = progress[progress_id]
-		if str(progress_id).strip_edges().is_empty() or not (progress_value is int or progress_value is float) or float(progress_value) < 0.0:
+		if str(progress_id).strip_edges().is_empty() or not (progress_value is int or progress_value is float) or not is_finite(float(progress_value)) or float(progress_value) < 0.0:
 			return _reject("invalid_reward_payload", "Reward progress payload is invalid.")
 	return {"status": "accepted"}
 
