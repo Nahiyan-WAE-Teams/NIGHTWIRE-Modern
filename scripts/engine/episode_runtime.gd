@@ -646,6 +646,8 @@ func _notify_hacker_live_monitors(conversation_id: String, message: Dictionary) 
 		message,
 		conversation.get("participants", [])
 	)
+	if not deliveries.is_empty():
+		runtime_state.merge(world_director.snapshot(), true)
 	for intelligence in deliveries:
 		var destination_id := str(intelligence.get("delivery_conversation_id", ""))
 		var sender_id := str(message.get("sender_id", "Unknown"))
