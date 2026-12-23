@@ -447,7 +447,7 @@ func present_hacker_intelligence(data: Dictionary) -> void:
 			found = true
 			break
 	if not found:
-		_add_world_messenger_entry({
+		var revealed_contact := {
 			"id": conversation_id,
 			"type": "direct",
 			"name": hacker_name,
@@ -456,7 +456,9 @@ func present_hacker_intelligence(data: Dictionary) -> void:
 			"messages": [],
 			"preview": "New intelligence received",
 			"unread": true
-		})
+		}
+		revealed_hacker_conversations.append(revealed_contact.duplicate(true))
+		_add_world_messenger_entry(revealed_contact)
 	if current_screen == "chat" and str(active_conversation.get("id", "")) == conversation_id and is_instance_valid(episode_runtime):
 		episode_runtime.open_conversation(conversation_id)
 	else:
