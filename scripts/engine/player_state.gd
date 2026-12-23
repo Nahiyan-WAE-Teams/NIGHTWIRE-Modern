@@ -167,7 +167,7 @@ func get_flag(flag_id: String, fallback: bool = false) -> bool:
 	return bool((_data.get("flags", {}) as Dictionary).get(flag_id, fallback))
 
 func set_progress(progress_id: String, value: float) -> Dictionary:
-	if progress_id.is_empty() or value < 0.0:
+	if progress_id.is_empty() or not is_finite(value) or value < 0.0:
 		return _reject("invalid_progress", "Progress ID and a non-negative value are required.")
 	var progress: Dictionary = _data.get("progress", {})
 	progress[progress_id] = value
