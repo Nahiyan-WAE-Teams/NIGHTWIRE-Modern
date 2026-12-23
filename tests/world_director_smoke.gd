@@ -170,6 +170,10 @@ func _initialize() -> void:
 	if (hacker_chat_state.get("messages", []) as Array).size() != 2:
 		_fail("Hacker intelligence was not delivered into the episode-defined hacker conversation.")
 		return
+	var delivered_hacker_messages: Array = hacker_chat_state.get("messages", [])
+	if not str(delivered_hacker_messages[1].get("text", "")).contains("You made it."):
+		_fail("Recovered conversation content was not rendered as readable hacker chat text.")
+		return
 	if (runtime.runtime_state.get("hacker_intelligence", []) as Array).size() != 2:
 		_fail("Runtime did not persist the hacker's revealed intelligence.")
 		return
