@@ -239,7 +239,7 @@ func set_episode_variable(episode_id: String, variable_id: String, value: Varian
 	return set_episode_progress(episode_id, progress)
 
 func set_episode_progress_value(episode_id: String, progress_id: String, value: float) -> Dictionary:
-	if progress_id.is_empty() or value < 0.0:
+	if progress_id.is_empty() or not is_finite(value) or value < 0.0:
 		return _reject("invalid_progress", "Progress ID and a non-negative value are required.")
 	var progress := get_episode_progress(episode_id)
 	var values: Dictionary = progress.get("progress", {})
