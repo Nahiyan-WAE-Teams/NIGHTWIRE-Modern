@@ -53,6 +53,14 @@ func _initialize() -> void:
 	if str(remove_character.get("status", "")) != "accepted":
 		_fail("Hacker could not remove a character.")
 		return
+	var reused_character_id := director.execute_action({"type": "character.create", "character": {"id": "new_contact", "name": "Reused Contact"}}, "unknown_hacker")
+	if str(reused_character_id.get("code", "")) != "character_id_reserved":
+		_fail("Removed character IDs must remain reserved as world tombstones.")
+		return
+	var duplicate_members := director.execute_action({"type": "group.create", "group": {"id": "duplicate_members", "name": "Duplicate Members", "members": ["player", "player"]}}, "unknown_hacker")
+	if str(duplicate_members.get("code", "")) != "duplicate_group_member":
+		_fail("Group creation must reject duplicate member IDs.")
+		return
 	print("WORLD_CHARACTER_LIFECYCLE_OK")
 
 	var reveal := director.execute_action({"type": "hacker.reveal_conversation", "conversation_id": "intro_chat", "event_id": "test_reveal"}, "unknown_hacker")
