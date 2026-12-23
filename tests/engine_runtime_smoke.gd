@@ -25,6 +25,19 @@ func _fail(message: String) -> void:
 
 func _run() -> void:
 	var store := NightwireEpisodePackageStore.new()
+	var release_client := NightwireEpisodeReleaseClient.new()
+	root.add_child(release_client)
+	if str(release_client.configure("http://untrusted.example", "1.0.0").get("code", "")) != "unsafe_endpoint":
+		_fail("Episode release client accepted a non-HTTPS endpoint.")
+		return
+	if str(release_client.configure("https://release.example.invalid", "1.0.0").get("status", "")) != "accepted":
+		_fail("Episode release client rejected a valid configurable HTTPS endpoint.")
+		return
+	if str(release_client.refresh_catalogue().get("status", "")) != "pending":
+		_fail("Configured episode release client did not start a catalogue request.")
+		return
+	release_client._http.cancel_request()
+	release_client.queue_free()
 	var loaded := store.load_episode_file("res://tests/fixtures/episodes/episode_smoke/episode.json")
 	if str(loaded.get("status", "")) != "accepted":
 		_fail("Valid fixture episode did not load: " + str(loaded.get("errors", loaded.get("message", ""))))
