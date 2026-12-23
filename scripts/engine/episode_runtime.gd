@@ -588,17 +588,24 @@ func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 				runtime_state.merge(world_director.snapshot(), true)
 				var action_type := str(world_action.get("type", ""))
 				var result_data: Dictionary = world_result.get("data", {})
-				if action_type in ["hacker.reveal_conversation", "hacker.replay_messages", "hacker.search_conversations"]:
+				if action_type == "hacker.intervene":
+					var intervention_result := dispatch_event(str(result_data.get("event_id", "")), {"initiated_by": actor_id})
+					if str(intervention_result.get("status", "")) != "accepted":
+						return intervention_result
+				elif action_type in ["hacker.reveal_conversation", "hacker.replay_messages", "hacker.search_conversations", "hacker.contact_intelligence", "hacker.discover_evidence", "hacker.inspect_files", "hacker.investigate_identity"]:
 					var destination_id := str(result_data.get("delivery_conversation_id", ""))
 					if not destination_id.is_empty():
-						_append_hacker_message(destination_id, actor_id, "I found something. Take a look at this conversation.", result_data)
+						_append_hacker_message(destination_id, actor_id, "I found something. Take a look at this intelligence.", result_data)
 					if is_instance_valid(ui_root) and ui_root.has_method("present_hacker_intelligence"):
 						ui_root.call_deferred("present_hacker_intelligence", result_data)
-				elif action_type == "hacker.send_message":
+				elif action_type in ["hacker.send_message", "hacker.guide"]:
 					var action_data: Dictionary = result_data.get("action", {})
 					var message_value: Variant = action_data.get("message", {})
 					var message_text := str(message_value.get("text", "") if message_value is Dictionary else message_value)
-					_append_hacker_message(str(action_data.get("conversation_id", "")), actor_id, message_text, {})
+					var destination_id := str(action_data.get("conversation_id", result_data.get("delivery_conversation_id", "")))
+					_append_hacker_message(destination_id, actor_id, message_text, {})
+					if is_instance_valid(ui_root) and ui_root.has_method("present_hacker_intelligence"):
+						ui_root.call_deferred("present_hacker_intelligence", {"actor_id": actor_id, "delivery_conversation_id": destination_id})
 				elif action_type == "hacker.notify":
 					notification_requested.emit(result_data.get("action", {}).get("notification", {}))
 			return world_result
