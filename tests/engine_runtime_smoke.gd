@@ -207,6 +207,23 @@ func _run() -> void:
 	if str(unknown_effect_batch.get("status", "")) != "rejected" or runtime.runtime_state.get("variables", {}).has("unknown_must_not_commit"):
 		_fail("Unknown trailing effect partially committed an event batch.")
 		return
+	var broken_event: Dictionary = {
+		"id": "broken_effect_batch",
+		"trigger": "manual",
+		"effects": [
+			{"type": "set_variable", "variable_id": "event_must_not_commit", "value": true},
+			{"type": "append_message", "conversation_id": "missing_chat", "message": {"text": "This must never appear."}}
+		]
+	}
+	var events_before_broken_batch: Array = runtime.active_episode.get("events", []).duplicate(true)
+	var test_events: Array = runtime.active_episode.get("events", [])
+	test_events.append(broken_event)
+	runtime.active_episode["events"] = test_events
+	var broken_event_result := runtime.dispatch_event("broken_effect_batch")
+	if str(broken_event_result.get("status", "")) != "rejected" or runtime.runtime_state.get("variables", {}).has("event_must_not_commit") or runtime.player_state.has_episode_event("episode_smoke", "broken_effect_batch"):
+		_fail("Rejected event batch mutated state or was incorrectly marked complete.")
+		return
+	runtime.active_episode["events"] = events_before_broken_batch
 	print("EVENT_EFFECT_BATCH_PREFLIGHT_ATOMICITY_OK")
 	print("RUNTIME_COMMANDS_AND_CHOICE_BRANCHING_OK")
 
@@ -346,6 +363,10 @@ func _run() -> void:
 		return
 	if not second_runtime.player_state.has_episode_event("episode_smoke", "player_greeted") or not bool(second_runtime.runtime_state.get("flags", {}).get("met_mara", false)):
 		_fail("Episode progress did not survive runtime recreation")
+		return
+	var restored_messages: Array = second_runtime.runtime_state.get("conversation_overrides", {}).get("intro_chat", {}).get("messages", [])
+	if restored_messages.is_empty() or str(restored_messages[0].get("text", "")) != "I am here.":
+		_fail("Conversation messages did not survive runtime recreation.")
 		return
 	await create_timer(0.22).timeout
 	if not bool(second_runtime.runtime_state.get("variables", {}).get("rehydrated_tip", false)):
