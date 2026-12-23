@@ -399,6 +399,22 @@ func _run() -> void:
 		return
 	print("PLAYER_SAVE_LOAD_OK")
 
+	var recovery_path := "user://engine_smoke/recovery_test.json"
+	if str(save_service.save_json(recovery_path, {"generation": 1}).get("status", "")) != "accepted" or str(save_service.save_json(recovery_path, {"generation": 2}).get("status", "")) != "accepted":
+		_fail("Save service could not create successive recovery generations.")
+		return
+	var corrupt_file := FileAccess.open(recovery_path, FileAccess.WRITE)
+	if corrupt_file == null:
+		_fail("Could not prepare the corrupted-primary recovery test.")
+		return
+	corrupt_file.store_string("{broken-json")
+	corrupt_file.close()
+	var recovered_save := save_service.load_json(recovery_path)
+	if str(recovered_save.get("status", "")) != "accepted" or int(recovered_save.get("data", {}).get("generation", 0)) != 1 or not str(recovered_save.get("path", "")).ends_with(".bak"):
+		_fail("Corrupted primary save did not recover the previous valid generation.")
+		return
+	print("SAVE_BACKUP_RECOVERY_OK")
+
 	runtime.deactivate_episode()
 	runtime.free()
 	watchdog.stop()
