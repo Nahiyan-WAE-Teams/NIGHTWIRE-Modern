@@ -301,6 +301,18 @@ func _run() -> void:
 		return
 	print("EPISODE_EVENT_SCHEDULER_OK")
 
+	if not runtime.schedule_event("rehydrated_tip", 0.05):
+		_fail("Runtime did not schedule an event for cancellation testing")
+		return
+	if not runtime.cancel_event("rehydrated_tip") or (runtime.runtime_state.get("scheduled_events", {}) as Dictionary).has("rehydrated_tip"):
+		_fail("Cancelling a scheduled event did not remove its persisted schedule")
+		return
+	await create_timer(0.08).timeout
+	if bool(runtime.runtime_state.get("variables", {}).get("rehydrated_tip", false)):
+		_fail("A cancelled delayed event still dispatched")
+		return
+	print("EPISODE_EVENT_CANCELLATION_OK")
+
 	var persisted_episode_state: Dictionary = runtime.player_state.get_episode_progress("episode_smoke")
 	if not bool(persisted_episode_state.get("flags", {}).get("met_mara", false)) or not bool(persisted_episode_state.get("variables", {}).get("tip_received", false)) or not (persisted_episode_state.get("completed_events", []) as Array).has("player_greeted"):
 		_fail("Episode-specific flags, variables and event completion were not persisted")
