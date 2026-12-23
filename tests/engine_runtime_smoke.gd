@@ -467,6 +467,16 @@ func _run() -> void:
 	if str(runtime.call_system.active_call.get("state", "")) != "ended":
 		_fail("Voicemail call lifecycle did not finish after its configured duration")
 		return
+	var preserved_call := runtime.call_system.start_outgoing({"direction": "player_to_character", "enabled": true, "available": true, "response_mode": "unavailable"})
+	if str(preserved_call.get("status", "")) != "pending":
+		_fail("Call manager did not start a valid baseline call.")
+		return
+	var preserved_call_id := str(runtime.call_system.active_call.get("call_id", ""))
+	var invalid_replacement_call := runtime.call_system.start_outgoing({"direction": "player_to_character", "enabled": true, "available": true, "response_mode": "unsupported"})
+	if str(invalid_replacement_call.get("code", "")) != "invalid_response_mode" or str(runtime.call_system.active_call.get("call_id", "")) != preserved_call_id or str(runtime.call_system.active_call.get("state", "")) != "outgoing_ringing":
+		_fail("An invalid replacement call must not interrupt an existing valid call.")
+		return
+	runtime.call_system.hangup()
 	print("EPISODE_CALL_STATE_MACHINE_OK")
 
 	var transfer_result := runtime.submit_command({"command_id": "transfer-001", "command_type": "file.transfer.request", "payload": {"event_id": "send_field_note", "conversation_id": "intro_chat"}})
