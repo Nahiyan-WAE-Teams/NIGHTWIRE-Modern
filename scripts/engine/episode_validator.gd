@@ -389,8 +389,8 @@ func _validate_cross_references(data: Dictionary, errors: Array[String]) -> void
 						if not choice_value is Dictionary:
 							continue
 						var choice: Dictionary = choice_value
-					var outcome_event_id := str(choice.get("outcome_event_id", ""))
-					if not outcome_event_id.is_empty() and not event_ids.has(outcome_event_id):
+						var outcome_event_id := str(choice.get("outcome_event_id", ""))
+						if not outcome_event_id.is_empty() and not event_ids.has(outcome_event_id):
 							errors.append("Choice " + str(choice.get("id", "")) + " references unknown outcome event " + outcome_event_id + ".")
 
 	var call_contacts: Variant = data.get("call_contacts", [])
