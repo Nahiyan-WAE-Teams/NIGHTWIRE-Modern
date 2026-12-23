@@ -13,92 +13,271 @@
   "player_profile": {
     "identifier": "PLAYER-TEST",
     "fields": [
-      {"key": "status", "placeholder": "About me"}
+      {
+        "key": "status",
+        "placeholder": "About me"
+      }
     ]
   },
   "characters": [
-    {"id": "mara", "name": "Mara", "identifier": "M-001"},
-    {"id": "unknown_hacker", "name": "UNKNOWN", "identifier": "U-000", "role": "mysterious_informant"}
+    {
+      "id": "mara",
+      "name": "Mara",
+      "identifier": "M-001",
+      "identity_intelligence": {
+        "alias": "M-17",
+        "known_aliases": [
+          "Mara"
+        ],
+        "identity_clue": "Her old account was registered under another name."
+      }
+    },
+    {
+      "id": "unknown_hacker",
+      "name": "UNKNOWN",
+      "identifier": "U-000",
+      "role": "mysterious_informant"
+    }
   ],
   "groups": [],
   "world_management": {
-    "player": {"character_management": false, "group_management": false},
-    "characters": {"create": true, "update": true, "remove": true},
-    "groups": {"create": true, "update": true, "add_member": true, "remove_member": true, "delete": true}
+    "player": {
+      "character_management": false,
+      "group_management": false
+    },
+    "characters": {
+      "create": true,
+      "update": true,
+      "remove": true
+    },
+    "groups": {
+      "create": true,
+      "update": true,
+      "add_member": true,
+      "remove_member": true,
+      "delete": true
+    }
   },
   "npc_profiles": [
-    {"id": "unknown_hacker", "role": "hacker", "enabled": true, "conversation_id": "hacker_chat",
-      "abilities": {"character_management": true, "group_management": true, "conversation_access": true, "message_replay": true, "live_monitoring": true, "conversation_search": true, "message_recovery": true, "contact_intelligence": true, "evidence_discovery": true, "file_intelligence": true, "identity_investigation": true, "threat_alerts": true, "mission_guidance": true, "emergency_intervention": true},
-      "access": {"conversation_ids": ["*"], "character_ids": ["*"], "deleted_messages": true}}
+    {
+      "id": "unknown_hacker",
+      "role": "hacker",
+      "enabled": true,
+      "conversation_id": "hacker_chat",
+      "abilities": {
+        "character_management": true,
+        "group_management": true,
+        "conversation_access": true,
+        "message_replay": true,
+        "live_monitoring": true,
+        "conversation_search": true,
+        "message_recovery": true,
+        "contact_intelligence": true,
+        "evidence_discovery": true,
+        "file_intelligence": true,
+        "identity_investigation": true,
+        "threat_alerts": true,
+        "mission_guidance": true,
+        "emergency_intervention": true
+      },
+      "access": {
+        "conversation_ids": [
+          "*"
+        ],
+        "character_ids": [
+          "*"
+        ],
+        "deleted_messages": true,
+        "file_ids": [
+          "*"
+        ]
+      }
+    }
   ],
   "conversations": [
     {
       "id": "hacker_chat",
       "type": "direct",
-      "participants": ["player", "unknown_hacker"],
+      "participants": [
+        "player",
+        "unknown_hacker"
+      ],
       "messages": [],
       "choice_prompts": []
     },
     {
       "id": "intro_chat",
       "type": "direct",
-      "participants": ["player", "mara"],
+      "participants": [
+        "player",
+        "mara"
+      ],
       "messages": [
-        {"id": "mara_hello", "sender_id": "mara", "type": "text", "text": "You made it."},
-        {"id": "mara_deleted", "sender_id": "mara", "type": "text", "text": "I never sent this.", "deleted": true}
+        {
+          "id": "mara_hello",
+          "sender_id": "mara",
+          "type": "text",
+          "text": "You made it."
+        },
+        {
+          "id": "mara_deleted",
+          "sender_id": "mara",
+          "type": "text",
+          "text": "I never sent this.",
+          "deleted": true
+        }
       ],
       "choice_prompts": [
         {
           "id": "intro_prompt",
           "choices": [
-            {"id": "say_hello", "text": "Hello.", "cost_type": "free", "condition": true, "outcome_event_id": "player_greeted"},
-            {"id": "locked_answer", "text": "Not yet.", "cost_type": "free", "condition": {"op": "flag_equals", "id": "door_open", "value": true}}
+            {
+              "id": "say_hello",
+              "text": "Hello.",
+              "cost_type": "free",
+              "condition": true,
+              "outcome_event_id": "player_greeted"
+            },
+            {
+              "id": "locked_answer",
+              "text": "Not yet.",
+              "cost_type": "free",
+              "condition": {
+                "op": "flag_equals",
+                "id": "door_open",
+                "value": true
+              }
+            }
           ]
         }
       ]
     }
   ],
-  "call_capabilities": {"character_to_player": true, "player_to_character": true, "character_to_character": false},
+  "call_capabilities": {
+    "character_to_player": true,
+    "player_to_character": true,
+    "character_to_character": false
+  },
   "call_contacts": [
-    {"id": "mara_call", "character_id": "mara", "direction": "player_to_character", "enabled": true, "available": true, "condition": true, "number": "+100000000"}
+    {
+      "id": "mara_call",
+      "character_id": "mara",
+      "direction": "player_to_character",
+      "enabled": true,
+      "available": true,
+      "condition": true,
+      "number": "+100000000"
+    }
   ],
-  "file_sharing": {"player_to_character": true, "character_to_player": true},
+  "file_sharing": {
+    "player_to_character": true,
+    "character_to_player": true
+  },
   "file_catalogue": [
-    {"id": "field_note", "filename": "field_note.pdf", "category": "document", "size_bytes": 1024, "asset": "media/field_note.pdf"}
+    {
+      "id": "field_note",
+      "filename": "field_note.pdf",
+      "category": "document",
+      "size_bytes": 1024,
+      "asset": "media/field_note.pdf"
+    }
   ],
   "transfer_events": [
-    {"id": "send_field_note", "file_id": "field_note", "direction": "player_to_character", "conversation_id": "intro_chat", "trigger": "player_select", "condition": true, "visible_to_player": true},
-    {"id": "mara_sends_note", "file_id": "field_note", "direction": "character_to_player", "conversation_id": "intro_chat", "sender_id": "mara", "recipient_id": "player", "trigger": "episode_event", "condition": true, "visible_to_player": true}
+    {
+      "id": "send_field_note",
+      "file_id": "field_note",
+      "direction": "player_to_character",
+      "conversation_id": "intro_chat",
+      "trigger": "player_select",
+      "condition": true,
+      "visible_to_player": true
+    },
+    {
+      "id": "mara_sends_note",
+      "file_id": "field_note",
+      "direction": "character_to_player",
+      "conversation_id": "intro_chat",
+      "sender_id": "mara",
+      "recipient_id": "player",
+      "trigger": "episode_event",
+      "condition": true,
+      "visible_to_player": true
+    }
   ],
   "map_locations": [
-    {"id": "old_station", "name": "Old Station", "description": "A quiet platform."}
+    {
+      "id": "old_station",
+      "name": "Old Station",
+      "description": "A quiet platform."
+    }
   ],
   "rewards": [
-    {"id": "first_clue_reward", "claimable": true, "condition": {"op": "event_completed", "event_id": "player_greeted"}, "payload": {"currencies": {"coins": 5}}}
+    {
+      "id": "first_clue_reward",
+      "claimable": true,
+      "condition": {
+        "op": "event_completed",
+        "event_id": "player_greeted"
+      },
+      "payload": {
+        "currencies": {
+          "coins": 5
+        }
+      }
+    }
   ],
-  "reward_reset": {"eligible": true, "event_id": "reset_daily", "reward_ids": ["first_clue_reward"], "condition": true},
+  "reward_reset": {
+    "eligible": true,
+    "event_id": "reset_daily",
+    "reward_ids": [
+      "first_clue_reward"
+    ],
+    "condition": true
+  },
   "events": [
     {
       "id": "player_greeted",
       "condition": true,
       "effects": [
-        {"type": "set_flag", "flag_id": "met_mara", "value": true},
-        {"type": "add_currency", "currency_id": "coins", "amount": 2},
-        {"type": "show_notification", "notification": {"title": "MARA", "body": "A new lead is available."}}
+        {
+          "type": "set_flag",
+          "flag_id": "met_mara",
+          "value": true
+        },
+        {
+          "type": "add_currency",
+          "currency_id": "coins",
+          "amount": 2
+        },
+        {
+          "type": "show_notification",
+          "notification": {
+            "title": "MARA",
+            "body": "A new lead is available."
+          }
+        }
       ]
     },
     {
       "id": "delayed_tip",
       "condition": true,
       "effects": [
-        {"type": "set_variable", "variable_id": "tip_received", "value": true}
+        {
+          "type": "set_variable",
+          "variable_id": "tip_received",
+          "value": true
+        }
       ]
     },
     {
       "id": "rehydrated_tip",
       "condition": true,
       "effects": [
-        {"type": "set_variable", "variable_id": "rehydrated_tip", "value": true}
+        {
+          "type": "set_variable",
+          "variable_id": "rehydrated_tip",
+          "value": true
+        }
       ]
     },
     {
@@ -106,22 +285,50 @@
       "repeatable": true,
       "condition": true,
       "effects": [
-        {"type": "reset_daily_rewards", "reward_ids": ["first_clue_reward"]}
+        {
+          "type": "reset_daily_rewards",
+          "reward_ids": [
+            "first_clue_reward"
+          ]
+        }
       ]
     },
     {
       "id": "mara_sends_file",
       "condition": true,
       "effects": [
-        {"type": "create_file_transfer", "transfer": {"event_id": "mara_sends_note", "operation_id": "mara-note-001"}}
+        {
+          "type": "create_file_transfer",
+          "transfer": {
+            "event_id": "mara_sends_note",
+            "operation_id": "mara-note-001"
+          }
+        }
       ]
     },
     {
       "id": "call_accepted_event",
-      "trigger": {"type": "on_call_accepted"},
+      "trigger": {
+        "type": "on_call_accepted"
+      },
       "condition": true,
       "effects": [
-        {"type": "set_variable", "variable_id": "call_accepted", "value": true}
+        {
+          "type": "set_variable",
+          "variable_id": "call_accepted",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "hacker_intervention_event",
+      "condition": true,
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "hacker_intervened",
+          "value": true
+        }
       ]
     }
   ],
@@ -130,6 +337,15 @@
     "stories": [],
     "conversations": []
   },
-  "typing_capabilities": {"mara": true},
-  "ui_feature_content": {}
+  "typing_capabilities": {
+    "mara": true
+  },
+  "ui_feature_content": {},
+  "evidence": [
+    {
+      "id": "clue_001",
+      "title": "Recovered account record",
+      "visible_to_hacker": true
+    }
+  ]
 }
