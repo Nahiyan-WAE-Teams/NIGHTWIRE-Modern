@@ -64,6 +64,10 @@ func _initialize() -> void:
 	if str(unauthorized.get("status", "")) != "rejected":
 		_fail("An NPC without hacker permissions performed a restricted world action.")
 		return
+	var live_deliveries := director.capture_live_message("intro_chat", {"id": "live_001", "sender_id": "mara", "type": "text", "text": "Do not trust the station records."}, ["player", "mara"])
+	if live_deliveries.size() != 1 or str(live_deliveries[0].get("delivery_conversation_id", "")) != "hacker_chat":
+		_fail("Episode-enabled live monitoring did not deliver a new conversation message to the hacker.")
+		return
 	print("HACKER_ACCESS_SEARCH_AND_RECOVERY_OK")
 	var contact_intel := director.execute_action({"type": "hacker.contact_intelligence"}, "unknown_hacker")
 	if str(contact_intel.get("status", "")) != "accepted" or (contact_intel.get("data", {}).get("characters", []) as Array).size() != 2:
@@ -133,14 +137,21 @@ func _initialize() -> void:
 	if str(runtime.open_conversation("group_runtime_group").get("status", "")) != "accepted":
 		_fail("Runtime could not open a dynamically created group conversation.")
 		return
+	if str(runtime.submit_command({"command_id": "live-monitor-001", "command_type": "message.send", "payload": {"conversation_id": "group_runtime_group", "text": "Someone is following us."}}).get("status", "")) != "accepted":
+		_fail("Player message could not be sent into the dynamic group.")
+		return
+	var live_hacker_messages: Array = runtime.runtime_state.get("conversation_overrides", {}).get("hacker_chat", {}).get("messages", [])
+	if live_hacker_messages.size() != 1 or not str(live_hacker_messages[0].get("text", "")).contains("Someone is following us."):
+		_fail("Live monitoring did not surface the player's message in the hacker conversation.")
+		return
 	if str(runtime.dispatch_event("runtime_hacker_reveal").get("status", "")) != "accepted":
 		_fail("Episode hacker action did not dispatch through the effect executor.")
 		return
 	var hacker_chat_state: Dictionary = runtime.runtime_state.get("conversation_overrides", {}).get("hacker_chat", {})
-	if (hacker_chat_state.get("messages", []) as Array).size() != 1:
+	if (hacker_chat_state.get("messages", []) as Array).size() != 2:
 		_fail("Hacker intelligence was not delivered into the episode-defined hacker conversation.")
 		return
-	if (runtime.runtime_state.get("hacker_intelligence", []) as Array).size() != 1:
+	if (runtime.runtime_state.get("hacker_intelligence", []) as Array).size() != 2:
 		_fail("Runtime did not persist the hacker's revealed intelligence.")
 		return
 	runtime.deactivate_episode()
