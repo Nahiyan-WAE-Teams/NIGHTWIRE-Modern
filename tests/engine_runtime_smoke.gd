@@ -465,11 +465,11 @@ func _run() -> void:
 	if str(runtime.player_state.set_episode_progress_value("episode_smoke", "invalid_progress", INF).get("status", "")) != "rejected":
 		_fail("Player state must reject non-finite episode progress values.")
 		return
-	var invalid_reward_progress := runtime.progression_system.call("_validate_payload", {"currencies": {}, "items": [], "progress": {"clue_progress": INF}})
+	var invalid_reward_progress: Dictionary = runtime.progression_system.call("_validate_payload", {"currencies": {}, "items": [], "progress": {"clue_progress": INF}})
 	if str(invalid_reward_progress.get("status", "")) != "rejected":
 		_fail("Reward payload validation must reject non-finite progress values.")
 		return
-	var invalid_reward_currency := runtime.progression_system.call("_validate_payload", {"currencies": {"coins": INF}, "items": [], "progress": {}})
+	var invalid_reward_currency: Dictionary = runtime.progression_system.call("_validate_payload", {"currencies": {"coins": INF}, "items": [], "progress": {}})
 	if str(invalid_reward_currency.get("status", "")) != "rejected":
 		_fail("Reward payload validation must reject non-finite currency values.")
 		return
