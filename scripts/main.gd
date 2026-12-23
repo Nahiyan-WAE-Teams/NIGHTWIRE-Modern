@@ -471,6 +471,12 @@ func configure_typing_capabilities(capabilities: Dictionary) -> void:
 	typing_capabilities = capabilities.duplicate(true)
 	_clear_all_episode_typing_events()
 
+func _typing_is_allowed(participant_id: String, conversation_id: String) -> bool:
+	var capability: Variant = typing_capabilities.get(participant_id, false)
+	if capability is Dictionary:
+		return bool(capability.get(conversation_id, false))
+	return bool(capability)
+
 func present_episode_typing_event(event_data: Dictionary) -> void:
 	var participant_id := str(event_data.get("participant_id", ""))
 	var conversation_id := str(event_data.get("conversation_id", ""))
@@ -478,7 +484,7 @@ func present_episode_typing_event(event_data: Dictionary) -> void:
 		return
 	if conversation_id != str(active_conversation.get("id", "")):
 		return
-	if not bool(typing_capabilities.get(participant_id, false)) or not bool(event_data.get("active", false)):
+	if not _typing_is_allowed(participant_id, conversation_id) or not bool(event_data.get("active", false)):
 		return
 	var token := int(typing_event_tokens.get(participant_id, 0)) + 1
 	typing_event_tokens[participant_id] = token
