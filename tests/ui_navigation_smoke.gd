@@ -1216,6 +1216,27 @@ func _run() -> void:
 		if expected_key_size.x * 3.0 + 2.0 * 8.0 > float(layout_size.x) - 32.0 or expected_key_size.y < 48.0 or expected_key_size.y > 68.0:
 			_fail("Responsive dialer key dimensions exceed compact viewport constraints at %s" % str(layout_size))
 			return
+		if layout_size == Vector2i(320, 568):
+			var long_choice_list: Array[Dictionary] = []
+			for choice_index in range(10):
+				long_choice_list.append({"id": "choice_%d" % choice_index, "text": "Response option %d" % choice_index, "cost_type": "free"})
+			NightwireUIOverlays.show_episode_choice_sheet(app.get("choice_layer"), long_choice_list, func(_choice: Dictionary): return true)
+			await create_timer(0.35).timeout
+			var choice_layer := app.get("choice_layer") as CanvasLayer
+			var choice_sheet := choice_layer.get_child(1) as Control
+			var choice_margin := choice_sheet.get_child(0) as MarginContainer
+			var choice_body := choice_margin.get_child(0) as VBoxContainer
+			var choice_scroll := choice_body.get_child(1) as ScrollContainer
+			var choice_viewport := app.get_viewport().get_visible_rect().size
+			var sheet_rect := choice_sheet.get_global_rect()
+			if choice_scroll.size.y <= 0.0 or sheet_rect.position.y < -2.0 or sheet_rect.end.y > choice_viewport.y + 2.0:
+				_fail("Long episode choice sheet must remain scrollable and inside a compact viewport")
+				return
+			if (choice_scroll.get_child(0) as VBoxContainer).get_child_count() != 10:
+				_fail("Responsive choice sheet lost episode-authored options")
+				return
+			NightwireUIOverlays.close(choice_layer)
+			await create_timer(0.35).timeout
 		for layout_screen in ["home", "chat", "profile", "apps", "shop", "call"]:
 			app.call("show_screen", layout_screen)
 			await process_frame
