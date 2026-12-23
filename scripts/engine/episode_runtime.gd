@@ -711,6 +711,12 @@ func _find_conversation(conversation_id: String) -> Dictionary:
 	for conversation_value in active_episode.get("conversations", []):
 		if conversation_value is Dictionary and str(conversation_value.get("id", "")) == conversation_id:
 			return conversation_value.duplicate(true)
+	for group_value in world_director.get_groups():
+		if str(group_value.get("conversation_id", "")) == conversation_id:
+			return {"id": conversation_id, "type": "group", "group": true, "name": str(group_value.get("name", "Group")), "participants": group_value.get("members", []).duplicate(true), "messages": [], "choice_prompts": []}
+	for character_value in world_director.get_characters():
+		if str(character_value.get("conversation_id", "")) == conversation_id:
+			return {"id": conversation_id, "type": "direct", "name": str(character_value.get("name", "Contact")), "participants": ["player", str(character_value.get("id", ""))], "messages": [], "choice_prompts": []}
 	return {}
 
 func _find_choice_prompt(conversation: Dictionary, prompt_id: String) -> Dictionary:
