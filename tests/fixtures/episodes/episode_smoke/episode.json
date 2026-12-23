@@ -345,7 +345,12 @@
     "conversations": []
   },
   "typing_capabilities": {
-    "mara": true
+    "mara": {
+      "intro_chat": true
+    },
+    "unknown_hacker": {
+      "hacker_chat": false
+    }
   },
   "ui_feature_content": {},
   "evidence": [
