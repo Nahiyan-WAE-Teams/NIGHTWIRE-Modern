@@ -491,6 +491,49 @@ func _command_reset_daily_rewards() -> Dictionary:
 	var reset_data: Dictionary = reset_result.get("data", {})
 	return dispatch_event(str(reset_data.get("event_id", "")), {"reward_ids": reset_data.get("reward_ids", [])})
 
+func _validate_effect_internal(effect: Dictionary) -> Dictionary:
+	var effect_type := str(effect.get("type", ""))
+	match effect_type:
+		"set_flag":
+			return _reject("invalid_flag_id", "Flag ID is required.") if str(effect.get("flag_id", "")).is_empty() else _accept()
+		"set_variable":
+			return _reject("invalid_variable_id", "Variable ID is required.") if str(effect.get("variable_id", "")).is_empty() else _accept()
+		"set_progress":
+			return _reject("invalid_progress", "Progress ID and a non-negative value are required.") if str(effect.get("progress_id", "")).is_empty() or float(effect.get("value", -1.0)) < 0.0 else _accept()
+		"add_currency":
+			return _reject("invalid_currency_delta", "Currency additions must be non-negative.") if str(effect.get("currency_id", "")).is_empty() or int(effect.get("amount", -1)) < 0 else _accept()
+		"grant_item":
+			return _reject("invalid_item_id", "Item ID is required.") if str(effect.get("item_id", "")).is_empty() else _accept()
+		"append_message":
+			var conversation_id := str(effect.get("conversation_id", active_conversation_id))
+			var message_value: Variant = effect.get("message", {})
+			if _find_conversation(conversation_id).is_empty():
+				return _reject("conversation_not_found", "Message destination is not part of the active episode.")
+			if not message_value is Dictionary or str(message_value.get("text", "")).strip_edges().is_empty():
+				return _reject("invalid_message", "Episode messages require a non-empty message object.")
+			return _accept()
+		"schedule_event":
+			return _reject("event_not_found", "Scheduled event is not part of the active episode.") if _find_event(str(effect.get("event_id", ""))).is_empty() else _accept()
+		"present_call":
+			var call_value: Variant = effect.get("call", {})
+			if not call_value is Dictionary:
+				return _reject("invalid_call", "Call payload must be an object.")
+			var direction := str(call_value.get("direction", "character_to_player"))
+			if direction == "character_to_player" and bool(active_episode.get("call_capabilities", {}).get("character_to_player", false)):
+				return _accept()
+			if direction == "character_to_character" and bool(active_episode.get("call_capabilities", {}).get("character_to_character", false)):
+				return _accept()
+			return _reject("call_permission_denied", "Episode call direction is invalid or not enabled.")
+		"world_action", "hacker_action":
+			var action_value: Variant = effect.get("action", {})
+			if not action_value is Dictionary or str(action_value.get("type", "")).is_empty():
+				return _reject("invalid_world_action", "World action requires a typed action object.")
+			if effect_type == "hacker_action" and str(effect.get("actor_id", "episode")) == "episode":
+				return _reject("hacker_actor_required", "Hacker actions must identify the episode-configured NPC actor.")
+			return _accept()
+		_:
+			return _accept()
+
 func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 	var effect_type := str(effect.get("type", ""))
 	match effect_type:
