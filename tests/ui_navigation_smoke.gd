@@ -1208,7 +1208,13 @@ func _run() -> void:
 	# Exercise compact, reference and tall portrait logical sizes, including the dialer.
 	var window := app.get_window()
 	var original_scale_size := window.content_scale_size
-	app.call("configure_episode_features", {"calls": "unlocked"})
+	app.call("configure_episode_features", {
+		"puzzle": "unlocked", "webfox": "unlocked", "map": "unlocked",
+		"gallery": "unlocked", "character_profiles": "unlocked",
+		"media_folders": "unlocked", "calls": "unlocked",
+		"achievements": "unlocked", "stories": "unlocked"
+	})
+	app.set("active_attachment", {"filename": "responsive_test.bin", "category": "unknown", "asset": "", "transfer_event": {"status": "delivered"}})
 	for layout_size in [Vector2i(320, 568), Vector2i(360, 640), Vector2i(360, 800), Vector2i(480, 1066), Vector2i(432, 960)]:
 		window.content_scale_size = layout_size
 		await process_frame
@@ -1237,7 +1243,7 @@ func _run() -> void:
 				return
 			NightwireUIOverlays.close(choice_layer)
 			await create_timer(0.35).timeout
-		for layout_screen in ["home", "chat", "profile", "apps", "shop", "call"]:
+		for layout_screen in ["splash", "title", "consent", "home", "chat", "profile", "customize", "apps", "settings", "shop", "call", "puzzle", "webfox", "map", "achievements", "story", "gallery", "character_profile", "media_folder", "attachment_viewer", "incoming_call", "active_call", "outgoing_call", "scripted_call", "voicemail"]:
 			app.call("show_screen", layout_screen)
 			await process_frame
 			var viewport_size := app.get_viewport().get_visible_rect().size
