@@ -265,6 +265,15 @@ func has_episode_choice(episode_id: String, conversation_id: String, prompt_id: 
 	var key := conversation_id + "::" + prompt_id + "::" + choice_id
 	return (progress.get("completed_choices", []) as Array).has(key)
 
+func has_episode_prompt_choice(episode_id: String, conversation_id: String, prompt_id: String) -> bool:
+	if episode_id.is_empty() or conversation_id.is_empty() or prompt_id.is_empty():
+		return false
+	var prefix := conversation_id + "::" + prompt_id + "::"
+	for choice_key in get_episode_progress(episode_id).get("completed_choices", []):
+		if str(choice_key).begins_with(prefix):
+			return true
+	return false
+
 func record_episode_event(episode_id: String, event_id: String) -> bool:
 	if episode_id.is_empty() or event_id.is_empty():
 		return false
