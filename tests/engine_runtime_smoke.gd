@@ -179,6 +179,11 @@ func _run() -> void:
 	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
 		_fail("NPC access lists must reference declared conversations, characters, and files.")
 		return
+	invalid_episode = episode.duplicate(true)
+	invalid_episode["events"][0]["effects"][2]["notification"]["conversation_id"] = "missing_chat"
+	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
+		_fail("Notification navigation targets must reference declared conversations.")
+		return
 	print("EPISODE_CROSS_REFERENCE_VALIDATION_OK")
 	var manifest_result := validator.validate_manifest({
 		"manifest_version": 1,
