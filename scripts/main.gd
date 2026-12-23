@@ -205,12 +205,28 @@ func activate_installed_episode(episode_id: String) -> Dictionary:
 	return episode_runtime.activate_installed_episode(episode_id)
 
 func _on_runtime_notification_requested(data: Dictionary) -> void:
+	var notification := data.duplicate(true)
 	NightwireUIOverlays.show_push_notification(
 		notification_layer,
-		str(data.get("title", "NIGHTWIRE")),
-		str(data.get("body", data.get("text", ""))),
-		func(): pass
+		str(notification.get("title", "NIGHTWIRE")),
+		str(notification.get("body", notification.get("text", ""))),
+		func(): _open_episode_notification(notification)
 	)
+
+func _open_episode_notification(notification: Dictionary) -> void:
+	NightwireUIOverlays.close(notification_layer)
+	var conversation_id := str(notification.get("conversation_id", "")).strip_edges()
+	if conversation_id.is_empty() or not is_instance_valid(episode_runtime):
+		return
+	for conversation_value in episode_runtime.active_episode.get("conversations", []):
+		if not conversation_value is Dictionary:
+			continue
+		if str(conversation_value.get("id", "")) != conversation_id:
+			continue
+		configure_conversation(conversation_value.duplicate(true))
+		show_screen("chat")
+		return
+	push_warning("Episode notification references an unavailable conversation: " + conversation_id)
 
 func _on_runtime_file_transfer_created(transfer_data: Dictionary) -> void:
 	if not bool(transfer_data.get("visible_to_player", false)):
