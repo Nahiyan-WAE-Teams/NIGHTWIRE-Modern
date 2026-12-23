@@ -93,8 +93,8 @@ func _initialize() -> void:
 	if restored.get_groups().size() != director.get_groups().size() or restored.get_characters().size() != director.get_characters().size():
 		_fail("Dynamic character/group state did not restore from saved episode state.")
 		return
-	if (restored.snapshot().get("hacker_intelligence", []) as Array).size() != 2:
-		_fail("Hacker intelligence history did not persist.")
+	if (restored.snapshot().get("hacker_intelligence", []) as Array).size() < 6:
+		_fail("Hacker intelligence history did not persist all revealed intelligence records.")
 		return
 	print("WORLD_STATE_PERSISTENCE_OK")
 
