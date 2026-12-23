@@ -91,6 +91,16 @@ func _run() -> void:
 		_fail("Unsupported episode schema version must be rejected")
 		return
 	invalid_episode = episode.duplicate(true)
+	var hacker_profile: Dictionary = invalid_episode.get("npc_profiles", [])[0]
+	var hacker_id := str(hacker_profile.get("id", ""))
+	var hacker_chat_id := str(hacker_profile.get("conversation_id", ""))
+	for conversation_value in invalid_episode.get("conversations", []):
+		if conversation_value is Dictionary and str(conversation_value.get("id", "")) == hacker_chat_id:
+			conversation_value["participants"].erase(hacker_id)
+	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
+		_fail("Hacker profile must be a participant in its configured delivery conversation.")
+		return
+	invalid_episode = episode.duplicate(true)
 	invalid_episode["scripts"] = ["res://bad.gd"]
 	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
 		_fail("Executable episode content must be rejected")
