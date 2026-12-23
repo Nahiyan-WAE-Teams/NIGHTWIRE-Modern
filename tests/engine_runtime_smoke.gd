@@ -24,6 +24,27 @@ func _fail(message: String) -> void:
 	quit(1)
 
 func _run() -> void:
+	var damaged_player_state := NightwirePlayerState.new({
+		"episode_progress": {
+			"invalid_episode_state": "not-an-object",
+			"episode_smoke": {
+				"flags": [],
+				"completed_choices": {},
+				"conversation_overrides": {"intro_chat": "not-an-object"},
+				"map_state": [],
+				"scheduled_events": {
+					"invalid_delay": {"due_at_unix": "tomorrow", "payload": []},
+					"valid_delay": {"due_at_unix": 123.0, "payload": "not-an-object"}
+				}
+			}
+		}
+	})
+	var normalized_episode_state := damaged_player_state.get_episode_progress("episode_smoke")
+	var normalized_schedules: Dictionary = normalized_episode_state.get("scheduled_events", {})
+	if damaged_player_state.get_episode_progress("invalid_episode_state").get("flags", null) == null or not normalized_episode_state.get("flags", {}) is Dictionary or not normalized_episode_state.get("completed_choices", []) is Array or not normalized_episode_state.get("map_state", {}).get("saved_places", []) is Array or normalized_episode_state.get("conversation_overrides", {}).has("intro_chat") or normalized_schedules.has("invalid_delay") or not normalized_schedules.get("valid_delay", {}).get("payload", {}) is Dictionary:
+		_fail("Malformed nested save data was not normalized safely before episode use.")
+		return
+	print("NESTED_EPISODE_SAVE_NORMALIZATION_OK")
 	var store := NightwireEpisodePackageStore.new()
 	var release_client := NightwireEpisodeReleaseClient.new()
 	root.add_child(release_client)
