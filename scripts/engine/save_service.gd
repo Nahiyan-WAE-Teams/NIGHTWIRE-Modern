@@ -36,8 +36,8 @@ func save_json(path: String, data: Dictionary) -> Dictionary:
 		if FileAccess.file_exists(backup_path):
 			DirAccess.rename_absolute(absolute_backup, absolute_path)
 		return _failure("commit_error", "Could not commit the new save.")
-	if FileAccess.file_exists(backup_path):
-		DirAccess.remove_absolute(absolute_backup)
+	# Keep the previous committed save as the recovery generation. It is
+	# replaced only when the next save has been written and committed.
 	return {"status": "accepted", "path": path}
 
 func load_json(path: String) -> Dictionary:
@@ -52,8 +52,15 @@ func load_json(path: String) -> Dictionary:
 		return _failure("read_error", "Could not open save file.")
 	var parsed: Variant = JSON.parse_string(file.get_as_text())
 	file.close()
+	if not parsed is Dictionary and selected_path == path and FileAccess.file_exists(path + ".bak"):
+		selected_path = path + ".bak"
+		file = FileAccess.open(selected_path, FileAccess.READ)
+		if file == null:
+			return _failure("read_error", "Could not open the recovery save file.")
+		parsed = JSON.parse_string(file.get_as_text())
+		file.close()
 	if not parsed is Dictionary:
-		return _failure("invalid_json", "Save file is not a valid JSON object.")
+		return _failure("invalid_json", "Primary and recovery save files are invalid.")
 	return {"status": "accepted", "data": parsed, "path": selected_path}
 
 func save_player_state(state: NightwirePlayerState, path: String = "user://saves/player_state.json") -> Dictionary:
