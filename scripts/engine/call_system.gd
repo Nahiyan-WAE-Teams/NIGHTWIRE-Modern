@@ -18,6 +18,8 @@ func _ready() -> void:
 func start_outgoing(contact: Dictionary) -> Dictionary:
 	if str(contact.get("direction", "player_to_character")) != "player_to_character" or not bool(contact.get("enabled", false)) or not bool(contact.get("available", false)):
 		return _reject("call_unavailable", "This contact is not available for calls.")
+	if not _has_valid_timing(contact, ["ring_duration_seconds", "voicemail_duration_seconds", "duration_seconds"]):
+		return _reject("invalid_call_timing", "Call timing values must be finite, non-negative numbers.")
 	var response_mode := str(contact.get("response_mode", "unavailable"))
 	if not response_mode in ["unavailable", "voicemail", "scripted_answer"]:
 		return _reject("invalid_response_mode", "Call response mode is unsupported.")
@@ -38,6 +40,8 @@ func start_outgoing(contact: Dictionary) -> Dictionary:
 func receive_incoming(call_data: Dictionary) -> Dictionary:
 	if str(call_data.get("direction", "character_to_player")) != "character_to_player":
 		return _reject("invalid_call_direction", "Incoming call direction is invalid.")
+	if not _has_valid_timing(call_data, ["ring_timeout_seconds", "duration_seconds"]):
+		return _reject("invalid_call_timing", "Call timing values must be finite, non-negative numbers.")
 	if is_call_active():
 		interrupt("incoming_call_replaced_active_call")
 	_sequence += 1
@@ -127,6 +131,18 @@ func _emit_state(state: String) -> void:
 	active_call["previous_state"] = str(active_call.get("state", "idle"))
 	active_call["state"] = state
 	state_changed.emit(state, snapshot())
+
+func _has_valid_timing(data: Dictionary, keys: Array) -> bool:
+	for key in keys:
+		if not data.has(key):
+			continue
+		var value: Variant = data[key]
+		if not (value is int or value is float):
+			return false
+		var seconds := float(value)
+		if not is_finite(seconds) or seconds < 0.0:
+			return false
+	return true
 
 func _reject(code: String, message: String) -> Dictionary:
 	return {"status": "rejected", "code": code, "message": message}
