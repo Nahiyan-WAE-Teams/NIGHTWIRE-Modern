@@ -154,10 +154,20 @@ func _authorized(actor_id: String, ability: String, rule_group: String, operatio
 		return true
 	if actor_id == "player":
 		return bool(_rules.get("player", {}).get(ability, false))
-	if _npc_profiles.has(actor_id):
-		return _hacker_has_ability(actor_id, ability)
 	var actor_rules: Dictionary = _rules.get("actors", {})
 	var configured_actor: Variant = actor_rules.get(actor_id, {})
+	var operation_configured := false
+	var operation_allowed := false
+	if configured_actor is Dictionary and configured_actor.has(rule_group):
+		var actor_operations: Variant = configured_actor.get(rule_group, {})
+		if not actor_operations is Dictionary:
+			return false
+		operation_configured = true
+		operation_allowed = bool(actor_operations.get(operation, false))
+	if _npc_profiles.has(actor_id):
+		return _hacker_has_ability(actor_id, ability) and (not operation_configured or operation_allowed)
+	if operation_configured:
+		return operation_allowed
 	return configured_actor is Dictionary and bool(configured_actor.get(ability, false))
 
 func _hacker_has_ability(actor_id: String, ability: String) -> bool:
