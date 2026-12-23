@@ -20,9 +20,7 @@ func validate_episode(data: Dictionary) -> Dictionary:
 		errors.append("Unsupported episode schema version.")
 	if str(data.get("version", "")).is_empty() or str(data.get("title", "")).strip_edges().is_empty():
 		errors.append("Episode title and version are required.")
-	for key in FORBIDDEN_EXECUTABLE_KEYS:
-		if data.has(key):
-			errors.append("Executable episode field is forbidden: " + key)
+	_validate_no_executable_content(data, "$", errors)
 	_validate_feature_states(data.get("features", {}), errors)
 	_validate_entities(data.get("characters", []), "character", errors)
 	_validate_conversations(data.get("conversations", []), errors)
@@ -31,6 +29,18 @@ func validate_episode(data: Dictionary) -> Dictionary:
 	_validate_world_config(data, errors)
 	_validate_media_references(data.get("media", []), errors)
 	return {"ok": errors.is_empty(), "errors": errors, "episode_id": str(data.get("id", ""))}
+
+
+func _validate_no_executable_content(value: Variant, path: String, errors: Array[String]) -> void:
+	if value is Dictionary:
+		for key in value:
+			var key_name := str(key).to_lower()
+			if key_name in FORBIDDEN_EXECUTABLE_KEYS:
+				errors.append("Executable episode field is forbidden at " + path + "." + key_name)
+			_validate_no_executable_content(value[key], path + "." + str(key), errors)
+	elif value is Array:
+		for index in range(value.size()):
+			_validate_no_executable_content(value[index], path + "[" + str(index) + "]", errors)
 
 func validate_manifest(data: Dictionary) -> Dictionary:
 	var errors: Array[String] = []
