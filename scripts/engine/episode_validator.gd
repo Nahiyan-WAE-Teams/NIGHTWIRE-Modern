@@ -198,6 +198,15 @@ func _validate_world_config(data: Dictionary, errors: Array[String]) -> void:
 				break
 		if not character_found:
 			errors.append("NPC profile " + npc_id + " must reference a declared character.")
+		if str(npc.get("role", "")) == "hacker":
+			var hacker_conversation_id := str(npc.get("conversation_id", ""))
+			var hacker_conversation_found := false
+			for conversation_value in data.get("conversations", []):
+				if conversation_value is Dictionary and str(conversation_value.get("id", "")) == hacker_conversation_id:
+					hacker_conversation_found = true
+					break
+			if not _valid_id(hacker_conversation_id) or not hacker_conversation_found:
+				errors.append("Hacker NPC " + npc_id + " requires a valid episode conversation_id.")
 		var abilities: Variant = npc.get("abilities", {})
 		var access: Variant = npc.get("access", {})
 		if not abilities is Dictionary or not access is Dictionary:
