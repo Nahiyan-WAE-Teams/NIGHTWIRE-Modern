@@ -412,6 +412,8 @@ func configure_world_state(characters_data: Array, groups_data: Array) -> void:
 			"messages": [],
 			"preview": str(group.get("last_message_preview", ""))
 		})
+	for revealed_conversation in revealed_hacker_conversations:
+		_add_world_messenger_entry(revealed_conversation)
 	if current_screen == "home":
 		show_screen("home")
 
