@@ -142,11 +142,22 @@ func _validate_conversations(value: Variant, errors: Array[String]) -> void:
 				if not choice_value is Dictionary:
 					errors.append("Choice entries must be objects.")
 					continue
-				var choice_id := str(choice_value.get("id", ""))
+				var choice: Dictionary = choice_value
+				var choice_id := str(choice.get("id", ""))
 				if not _valid_id(choice_id) or choice_ids.has(choice_id):
 					errors.append("Choice ID is invalid or duplicated in prompt " + prompt_id + ".")
 				else:
 					choice_ids[choice_id] = true
+				var cost_type := str(choice.get("cost_type", "free"))
+				if cost_type == "premium":
+					var currency_id := str(choice.get("currency_id", "gems"))
+					var price: Variant = choice.get("price", 0)
+					if not _valid_id(currency_id):
+						errors.append("Premium choice " + choice_id + " has an invalid currency ID.")
+					if not (price is int or price is float) or float(price) <= 0.0:
+						errors.append("Premium choice " + choice_id + " must have a positive numeric price.")
+				elif cost_type != "free":
+					errors.append("Choice " + choice_id + " has an unsupported cost type: " + cost_type + ".")
 
 func _validate_events(value: Variant, errors: Array[String]) -> void:
 	if not value is Array:
