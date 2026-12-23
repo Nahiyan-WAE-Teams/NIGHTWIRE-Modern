@@ -586,6 +586,19 @@ func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 			var world_result := world_director.execute_action(world_action, actor_id, runtime_state)
 			if str(world_result.get("status", "")) == "accepted":
 				runtime_state.merge(world_director.snapshot(), true)
+				var action_type := str(world_action.get("type", ""))
+				var result_data: Dictionary = world_result.get("data", {})
+				if action_type in ["hacker.reveal_conversation", "hacker.replay_messages", "hacker.search_conversations"]:
+					var destination_id := str(result_data.get("delivery_conversation_id", ""))
+					if not destination_id.is_empty():
+						_append_hacker_message(destination_id, actor_id, "I found something. Take a look at this conversation.", result_data)
+				elif action_type == "hacker.send_message":
+					var action_data: Dictionary = result_data.get("action", {})
+					var message_value: Variant = action_data.get("message", {})
+					var message_text := str(message_value.get("text", "") if message_value is Dictionary else message_value)
+					_append_hacker_message(str(action_data.get("conversation_id", "")), actor_id, message_text, {})
+				elif action_type == "hacker.notify":
+					notification_requested.emit(result_data.get("action", {}).get("notification", {}))
 				if is_instance_valid(ui_root) and ui_root.has_method("configure_world_state"):
 					ui_root.call("configure_world_state", world_director.get_characters(), world_director.get_groups())
 			return world_result
@@ -611,6 +624,22 @@ func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 			return reset_result
 		_:
 			return _reject("unknown_effect", "Unsupported effect: " + effect_type)
+
+
+func _append_hacker_message(conversation_id: String, sender_id: String, message_text: String, intelligence: Dictionary) -> void:
+	if conversation_id.is_empty() or _find_conversation(conversation_id).is_empty() or message_text.strip_edges().is_empty():
+		return
+	var overrides: Dictionary = runtime_state.get("conversation_overrides", {})
+	var conversation_state: Dictionary = overrides.get(conversation_id, {"messages": []})
+	var messages: Array = conversation_state.get("messages", [])
+	var message_id := "hacker_message_" + str(messages.size() + 1) + "_" + str(_command_sequence)
+	var message := {"id": message_id, "sender_id": sender_id, "type": "text", "text": message_text}
+	if not intelligence.is_empty():
+		message["intelligence"] = intelligence.duplicate(true)
+	messages.append(message)
+	conversation_state["messages"] = messages
+	overrides[conversation_id] = conversation_state
+	runtime_state["conversation_overrides"] = overrides
 
 func _configure_ui_from_episode() -> void:
 	if not is_instance_valid(ui_root):
