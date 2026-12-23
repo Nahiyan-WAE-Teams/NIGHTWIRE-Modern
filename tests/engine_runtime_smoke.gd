@@ -457,6 +457,18 @@ func _run() -> void:
 	if str(invalid_currency_type.get("status", "")) != "rejected":
 		_fail("String currency amounts must be rejected instead of silently coerced.")
 		return
+	var invalid_progress_type := runtime._validate_effect_internal({"type": "set_progress", "progress_id": "clue_progress", "value": "5"})
+	var invalid_progress_infinite := runtime._validate_effect_internal({"type": "set_progress", "progress_id": "clue_progress", "value": INF})
+	if str(invalid_progress_type.get("status", "")) != "rejected" or str(invalid_progress_infinite.get("status", "")) != "rejected":
+		_fail("Episode progress effects must reject strings and non-finite numbers.")
+		return
+	if str(runtime.player_state.set_episode_progress_value("episode_smoke", "invalid_progress", INF).get("status", "")) != "rejected":
+		_fail("Player state must reject non-finite episode progress values.")
+		return
+	var invalid_reward_progress := runtime.progression_system.call("_validate_payload", {"currencies": {}, "items": [], "progress": {"clue_progress": INF}})
+	if str(invalid_reward_progress.get("status", "")) != "rejected":
+		_fail("Reward payload validation must reject non-finite progress values.")
+		return
 	var reset_result := runtime.submit_command({"command_id": "reward-reset-001", "command_type": "reward.reset.request", "payload": {}})
 	if str(reset_result.get("status", "")) != "accepted":
 		_fail("Episode-authorized daily reward reset was not dispatched")
