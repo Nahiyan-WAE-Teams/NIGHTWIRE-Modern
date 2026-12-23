@@ -592,6 +592,8 @@ func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 					var destination_id := str(result_data.get("delivery_conversation_id", ""))
 					if not destination_id.is_empty():
 						_append_hacker_message(destination_id, actor_id, "I found something. Take a look at this conversation.", result_data)
+					if is_instance_valid(ui_root) and ui_root.has_method("present_hacker_intelligence"):
+						ui_root.call_deferred("present_hacker_intelligence", result_data)
 				elif action_type == "hacker.send_message":
 					var action_data: Dictionary = result_data.get("action", {})
 					var message_value: Variant = action_data.get("message", {})
@@ -646,8 +648,6 @@ func _configure_ui_from_episode() -> void:
 		return
 	if ui_root.has_method("configure_episode_features"):
 		ui_root.call("configure_episode_features", runtime_state.get("features", {}))
-	if ui_root.has_method("configure_world_state"):
-		ui_root.call("configure_world_state", world_director.get_characters(), world_director.get_groups())
 	if ui_root.has_method("configure_player_profile"):
 		var profile: Dictionary = active_episode.get("player_profile", {}).duplicate(true)
 		profile["name"] = str(player_state.get_value("display_name", "Player"))
@@ -655,6 +655,8 @@ func _configure_ui_from_episode() -> void:
 	if ui_root.has_method("configure_messenger_content"):
 		var messenger: Dictionary = active_episode.get("messenger", {})
 		ui_root.call("configure_messenger_content", messenger.get("banner", {}), messenger.get("stories", []), messenger.get("conversations", []))
+	if ui_root.has_method("configure_world_state"):
+		ui_root.call("configure_world_state", world_director.get_characters(), world_director.get_groups())
 	if ui_root.has_method("configure_typing_capabilities"):
 		ui_root.call("configure_typing_capabilities", active_episode.get("typing_capabilities", {}))
 	if ui_root.has_method("configure_call_system"):
@@ -774,8 +776,6 @@ func _on_world_changed(change_type: String, entity_id: String, data: Dictionary)
 
 func _on_hacker_intelligence_revealed(data: Dictionary) -> void:
 	hacker_intelligence_revealed.emit(data.duplicate(true))
-	if is_instance_valid(ui_root) and ui_root.has_method("present_hacker_intelligence"):
-		ui_root.call("present_hacker_intelligence", data.duplicate(true))
 
 func _on_call_state_changed(state: String, call_data: Dictionary) -> void:
 	call_state_changed.emit(state, call_data.duplicate(true))
