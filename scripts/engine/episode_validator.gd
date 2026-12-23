@@ -5,6 +5,7 @@ extends RefCounted
 const SUPPORTED_SCHEMA_VERSION := 1
 const VALID_FEATURE_STATES := ["excluded", "included_locked", "unlocked", "temporarily_unavailable"]
 const FORBIDDEN_EXECUTABLE_KEYS := ["script", "scripts", "gdscript", "csharp", "source_code", "bytecode", "shell_command"]
+const VALID_HACKER_ABILITIES := ["character_management", "group_management", "conversation_access", "message_replay", "live_monitoring", "conversation_search", "message_recovery", "contact_intelligence", "evidence_discovery", "file_intelligence", "identity_investigation", "threat_alerts", "mission_guidance", "emergency_intervention"]
 
 func validate_episode(data: Dictionary) -> Dictionary:
 	var errors: Array[String] = []
@@ -174,6 +175,20 @@ func _validate_world_config(data: Dictionary, errors: Array[String]) -> void:
 			group_ids[group_id] = true
 			if str(group.get("name", "")).strip_edges().is_empty() or not group.get("members", []) is Array:
 				errors.append("Group " + group_id + " requires a name and members array.")
+			else:
+				var member_ids: Dictionary = {}
+				for member_value in group.get("members", []):
+					var member_id := str(member_value)
+					if member_ids.has(member_id):
+						errors.append("Group " + group_id + " contains duplicate member " + member_id + ".")
+					member_ids[member_id] = true
+					var member_found := member_id == "player"
+					for character_value in data.get("characters", []):
+						if character_value is Dictionary and str(character_value.get("id", "")) == member_id:
+							member_found = true
+							break
+					if not member_found:
+						errors.append("Group " + group_id + " references unknown member " + member_id + ".")
 	var world_rules: Variant = data.get("world_management", {})
 	if not world_rules is Dictionary:
 		errors.append("world_management must be an object.")
@@ -232,11 +247,15 @@ func _validate_world_config(data: Dictionary, errors: Array[String]) -> void:
 			errors.append("NPC profile " + npc_id + " requires abilities and access objects.")
 			continue
 		for ability_id in abilities.keys():
-			if not _valid_id(str(ability_id)) or not abilities[ability_id] is bool:
-				errors.append("NPC " + npc_id + " has an invalid ability flag: " + str(ability_id))
-		for access_key in ["conversation_ids", "character_ids"]:
+			if not str(ability_id) in VALID_HACKER_ABILITIES or not abilities[ability_id] is bool:
+				errors.append("NPC " + npc_id + " has an unknown or invalid ability flag: " + str(ability_id))
+		for access_key in ["conversation_ids", "character_ids", "file_ids"]:
 			if access.has(access_key) and not access[access_key] is Array:
 				errors.append("NPC " + npc_id + " access." + access_key + " must be an array.")
+		if access.has("deleted_messages") and not access["deleted_messages"] is bool:
+			errors.append("NPC " + npc_id + " access.deleted_messages must be a boolean.")
+		if npc.has("enabled") and not npc["enabled"] is bool:
+			errors.append("NPC " + npc_id + " enabled must be a boolean.")
 
 func _validate_media_references(value: Variant, errors: Array[String]) -> void:
 	if value == null:
