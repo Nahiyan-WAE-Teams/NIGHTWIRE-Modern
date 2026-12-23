@@ -50,18 +50,29 @@ func load_json(path: String) -> Dictionary:
 	var file := FileAccess.open(selected_path, FileAccess.READ)
 	if file == null:
 		return _failure("read_error", "Could not open save file.")
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	var parsed: Variant = _parse_dictionary(file.get_as_text())
 	file.close()
 	if not parsed is Dictionary and selected_path == path and FileAccess.file_exists(path + ".bak"):
 		selected_path = path + ".bak"
 		file = FileAccess.open(selected_path, FileAccess.READ)
 		if file == null:
 			return _failure("read_error", "Could not open the recovery save file.")
-		parsed = JSON.parse_string(file.get_as_text())
+		parsed = _parse_dictionary(file.get_as_text())
 		file.close()
 	if not parsed is Dictionary:
 		return _failure("invalid_json", "Primary and recovery save files are invalid.")
 	return {"status": "accepted", "data": parsed, "path": selected_path}
+
+func _parse_dictionary(source: String) -> Variant:
+	# JSON.parse_string() logs malformed input as an engine ERROR. Save
+	# corruption is an expected recovery condition, so use the parser API
+	# that returns a parse status without polluting CI's error stream.
+	var parser := JSON.new()
+	var parse_error := parser.parse(source)
+	if parse_error != OK:
+		return null
+	var parsed: Variant = parser.data
+	return parsed if parsed is Dictionary else null
 
 func save_player_state(state: NightwirePlayerState, path: String = "user://saves/player_state.json") -> Dictionary:
 	return save_json(path, state.snapshot())
