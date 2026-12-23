@@ -41,6 +41,21 @@ func _run() -> void:
 	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
 		_fail("Executable episode content must be rejected")
 		return
+	invalid_episode = episode.duplicate(true)
+	invalid_episode["typing_capabilities"] = {"unknown_character": true}
+	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
+		_fail("Typing capabilities must reject undeclared characters.")
+		return
+	invalid_episode = episode.duplicate(true)
+	invalid_episode["typing_capabilities"] = {"mara": {"missing_conversation": true}}
+	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
+		_fail("Conversation-scoped typing capabilities must reject undeclared conversations.")
+		return
+	invalid_episode = episode.duplicate(true)
+	invalid_episode["typing_capabilities"] = {"mara": {"intro_chat": "yes"}}
+	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
+		_fail("Conversation-scoped typing permissions must be boolean.")
+		return
 	var manifest_result := validator.validate_manifest({
 		"manifest_version": 1,
 		"episodes": [{"id": "episode_smoke", "version": "1.0.0", "released": true, "schema_version": 1, "package": "episodes/episode_smoke"}]
