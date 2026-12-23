@@ -41,6 +41,21 @@ func _run() -> void:
 	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
 		_fail("Executable episode content must be rejected")
 		return
+	invalid_episode = episode.duplicate(true)
+	invalid_episode["typing_capabilities"] = {"unknown_character": true}
+	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
+		_fail("Typing capabilities must reject undeclared characters.")
+		return
+	invalid_episode = episode.duplicate(true)
+	invalid_episode["typing_capabilities"] = {"mara": {"missing_conversation": true}}
+	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
+		_fail("Conversation-scoped typing capabilities must reject undeclared conversations.")
+		return
+	invalid_episode = episode.duplicate(true)
+	invalid_episode["typing_capabilities"] = {"mara": {"intro_chat": "yes"}}
+	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
+		_fail("Conversation-scoped typing permissions must be boolean.")
+		return
 	var manifest_result := validator.validate_manifest({
 		"manifest_version": 1,
 		"episodes": [{"id": "episode_smoke", "version": "1.0.0", "released": true, "schema_version": 1, "package": "episodes/episode_smoke"}]
@@ -177,6 +192,39 @@ func _run() -> void:
 	if str(broken_choice.get("status", "")) != "rejected" or runtime.player_state.has_episode_choice("episode_smoke", "intro_chat", "intro_prompt", "broken_branch") or messages_after_broken_choice != messages_before_broken_choice:
 		_fail("A choice with a failed outcome must not partially commit its choice or player message")
 		return
+	var variables_before_invalid_batch: Dictionary = runtime.runtime_state.get("variables", {}).duplicate(true)
+	var invalid_batch := runtime.effect_executor.apply_all([
+		{"type": "set_variable", "variable_id": "must_not_commit", "value": true},
+		{"type": "append_message", "conversation_id": "missing_chat", "message": {"text": "This must never appear."}}
+	], runtime)
+	if str(invalid_batch.get("status", "")) != "rejected" or runtime.runtime_state.get("variables", {}).has("must_not_commit") or runtime.runtime_state.get("variables", {}) != variables_before_invalid_batch:
+		_fail("Effect batch preflight allowed an earlier mutation before a later invalid target.")
+		return
+	var unknown_effect_batch := runtime.effect_executor.apply_all([
+		{"type": "set_variable", "variable_id": "unknown_must_not_commit", "value": true},
+		{"type": "not_an_effect"}
+	], runtime)
+	if str(unknown_effect_batch.get("status", "")) != "rejected" or runtime.runtime_state.get("variables", {}).has("unknown_must_not_commit"):
+		_fail("Unknown trailing effect partially committed an event batch.")
+		return
+	var broken_event: Dictionary = {
+		"id": "broken_effect_batch",
+		"trigger": "manual",
+		"effects": [
+			{"type": "set_variable", "variable_id": "event_must_not_commit", "value": true},
+			{"type": "append_message", "conversation_id": "missing_chat", "message": {"text": "This must never appear."}}
+		]
+	}
+	var events_before_broken_batch: Array = runtime.active_episode.get("events", []).duplicate(true)
+	var test_events: Array = runtime.active_episode.get("events", [])
+	test_events.append(broken_event)
+	runtime.active_episode["events"] = test_events
+	var broken_event_result := runtime.dispatch_event("broken_effect_batch")
+	if str(broken_event_result.get("status", "")) != "rejected" or runtime.runtime_state.get("variables", {}).has("event_must_not_commit") or runtime.player_state.has_episode_event("episode_smoke", "broken_effect_batch"):
+		_fail("Rejected event batch mutated state or was incorrectly marked complete.")
+		return
+	runtime.active_episode["events"] = events_before_broken_batch
+	print("EVENT_EFFECT_BATCH_PREFLIGHT_ATOMICITY_OK")
 	print("RUNTIME_COMMANDS_AND_CHOICE_BRANCHING_OK")
 
 	var reward_result := runtime.submit_command({"command_id": "reward-001", "command_type": "reward.claim", "payload": {"reward_id": "first_clue_reward"}})
@@ -286,6 +334,18 @@ func _run() -> void:
 		return
 	print("EPISODE_EVENT_SCHEDULER_OK")
 
+	if not runtime.schedule_event("rehydrated_tip", 0.05):
+		_fail("Runtime did not schedule an event for cancellation testing")
+		return
+	if not runtime.cancel_event("rehydrated_tip") or (runtime.runtime_state.get("scheduled_events", {}) as Dictionary).has("rehydrated_tip"):
+		_fail("Cancelling a scheduled event did not remove its persisted schedule")
+		return
+	await create_timer(0.08).timeout
+	if bool(runtime.runtime_state.get("variables", {}).get("rehydrated_tip", false)):
+		_fail("A cancelled delayed event still dispatched")
+		return
+	print("EPISODE_EVENT_CANCELLATION_OK")
+
 	var persisted_episode_state: Dictionary = runtime.player_state.get_episode_progress("episode_smoke")
 	if not bool(persisted_episode_state.get("flags", {}).get("met_mara", false)) or not bool(persisted_episode_state.get("variables", {}).get("tip_received", false)) or not (persisted_episode_state.get("completed_events", []) as Array).has("player_greeted"):
 		_fail("Episode-specific flags, variables and event completion were not persisted")
@@ -303,6 +363,10 @@ func _run() -> void:
 		return
 	if not second_runtime.player_state.has_episode_event("episode_smoke", "player_greeted") or not bool(second_runtime.runtime_state.get("flags", {}).get("met_mara", false)):
 		_fail("Episode progress did not survive runtime recreation")
+		return
+	var restored_messages: Array = second_runtime.runtime_state.get("conversation_overrides", {}).get("intro_chat", {}).get("messages", [])
+	if restored_messages.is_empty() or str(restored_messages[0].get("text", "")) != "I am here.":
+		_fail("Conversation messages did not survive runtime recreation.")
 		return
 	await create_timer(0.22).timeout
 	if not bool(second_runtime.runtime_state.get("variables", {}).get("rehydrated_tip", false)):

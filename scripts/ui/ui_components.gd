@@ -2,30 +2,30 @@ class_name NightwireUIComponents
 extends RefCounted
 ## Reusable shared UI components. Screen scripts provide state and navigation callbacks.
 
-static func currency_pill(symbol: String, amount: String, tint: Color) -> Control:
+static func currency_pill(symbol: String, amount: String, tint: Color, ui_scale: float = 1.0) -> Control:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", NightwireUITheme.panel_style(Color("#293247"), 22))
-	panel.custom_minimum_size = Vector2(74, 42)
+	panel.custom_minimum_size = Vector2(74.0 * ui_scale, 42.0 * ui_scale)
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 11)
-	margin.add_theme_constant_override("margin_right", 11)
-	margin.add_theme_constant_override("margin_top", 5)
-	margin.add_theme_constant_override("margin_bottom", 5)
+	margin.add_theme_constant_override("margin_left", int(round(11.0 * ui_scale)))
+	margin.add_theme_constant_override("margin_right", int(round(11.0 * ui_scale)))
+	margin.add_theme_constant_override("margin_top", int(round(5.0 * ui_scale)))
+	margin.add_theme_constant_override("margin_bottom", int(round(5.0 * ui_scale)))
 	panel.add_child(margin)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	margin.add_child(row)
-	var icon_label := NightwireUITheme.make_label(symbol, 26, tint, true)
+	var icon_label := NightwireUITheme.make_label(symbol, int(round(26.0 * ui_scale)), tint, true)
 	icon_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(icon_label)
-	var amount_label := NightwireUITheme.make_label(amount, 16, Color("#FFFFFF"), true)
+	var amount_label := NightwireUITheme.make_label(amount, int(round(16.0 * ui_scale)), Color("#FFFFFF"), true)
 	amount_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(amount_label)
 	return panel
 
-static func bottom_navigation(current_screen: String, navigate: Callable, feature_state: NightwireUIFeatureState = null) -> PanelContainer:
+static func bottom_navigation(current_screen: String, navigate: Callable, feature_state: NightwireUIFeatureState = null, viewport_size: Vector2 = Vector2(480, 1066)) -> PanelContainer:
 	var nav := PanelContainer.new()
-	nav.custom_minimum_size.y = 96
+	nav.custom_minimum_size.y = clampf(viewport_size.y * 0.09, 68.0, 96.0)
 	var style := NightwireUITheme.panel_style(Color("#141A2A"), 0)
 	style.shadow_size = 0
 	style.border_width_top = 1
@@ -33,8 +33,9 @@ static func bottom_navigation(current_screen: String, navigate: Callable, featur
 	nav.add_theme_stylebox_override("panel", style)
 
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 6)
-	margin.add_theme_constant_override("margin_right", 6)
+	var nav_scale := clampf(viewport_size.x / 480.0, 0.80, 1.12)
+	margin.add_theme_constant_override("margin_left", int(round(6.0 * nav_scale)))
+	margin.add_theme_constant_override("margin_right", int(round(6.0 * nav_scale)))
 	margin.add_theme_constant_override("margin_top", 4)
 	margin.add_theme_constant_override("margin_bottom", 4)
 	nav.add_child(margin)
@@ -60,10 +61,7 @@ static func bottom_navigation(current_screen: String, navigate: Callable, featur
 		var button := Button.new()
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		button.flat = true
-		button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-		button.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
-		button.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
+		NightwireUITheme.style_button(button, Color("#293247") if active else Color(0, 0, 0, 0), Color("#FFFFFF"), 44.0)
 		button.pressed.connect(func(): navigate.call(target))
 
 		var content := VBoxContainer.new()
@@ -71,11 +69,11 @@ static func bottom_navigation(current_screen: String, navigate: Callable, featur
 		content.alignment = BoxContainer.ALIGNMENT_CENTER
 		content.add_theme_constant_override("separation", 1)
 		content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var icon_label := NightwireUITheme.make_label(str(tab["icon"]), 26, Color("#FFFFFF"), active)
+		var icon_label := NightwireUITheme.make_label(str(tab["icon"]), int(round(26.0 * nav_scale)), Color("#FFFFFF"), active)
 		icon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		icon_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		content.add_child(icon_label)
-		var name_label := NightwireUITheme.make_label(str(tab["name"]), 11, Color("#FFFFFF"), true)
+		var name_label := NightwireUITheme.make_label(str(tab["name"]), int(round(11.0 * nav_scale)), Color("#FFFFFF"), true)
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		content.add_child(name_label)

@@ -22,6 +22,7 @@ var coins := 0
 var gems := 0
 var current_screen := "splash"
 var root_layer: Control
+var active_page: Control
 var toast_layer: CanvasLayer
 var drawer_layer: CanvasLayer
 var notification_layer: CanvasLayer
@@ -105,6 +106,11 @@ var attachment_video_player: VideoStreamPlayer
 var episode_banner_data: Dictionary = {}
 var episode_stories: Array[Dictionary] = []
 var messenger_conversations: Array[Dictionary] = []
+var episode_messenger_conversations: Array[Dictionary] = []
+var world_characters: Array[Dictionary] = []
+var world_groups: Array[Dictionary] = []
+var world_generated_conversation_ids: Array[String] = []
+var revealed_hacker_conversations: Array[Dictionary] = []
 var active_story: Dictionary = {}
 var ui_feature_content: Dictionary = {}
 var file_sharing_capabilities: Dictionary = {}
@@ -117,6 +123,7 @@ var call_capabilities: Dictionary = {}
 var episode_call_contacts: Array[Dictionary] = []
 
 func _ready() -> void:
+	get_tree().root.theme = NightwireUITheme.build_theme()
 	feature_state = NightwireUIFeatureState.new()
 	feature_state.configure_episode({})
 	# Restore player preferences and identity across launches.
@@ -157,7 +164,9 @@ func _ready() -> void:
 		_seed_engine_player_state()
 	get_window().content_scale_size = Vector2i(480, 1066)
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	_build_layers()
+	get_viewport().size_changed.connect(_on_viewport_size_changed)
 	splash_timer = Timer.new()
 	splash_timer.name = "SplashTimer"
 	splash_timer.one_shot = true
@@ -347,17 +356,130 @@ func configure_messenger_content(banner_data: Dictionary, stories_data: Array, c
 	episode_banner_data = banner_data.duplicate(true)
 	episode_stories.clear()
 	messenger_conversations.clear()
+	episode_messenger_conversations.clear()
+	revealed_hacker_conversations.clear()
 	for story_value in stories_data:
 		if story_value is Dictionary:
 			episode_stories.append(story_value.duplicate(true))
 	for conversation_value in conversations_data:
 		if conversation_value is Dictionary:
-			messenger_conversations.append(conversation_value.duplicate(true))
+			var conversation_copy: Dictionary = conversation_value.duplicate(true)
+			messenger_conversations.append(conversation_copy)
+			episode_messenger_conversations.append(conversation_copy.duplicate(true))
+
+
+## Episode-authored characters and groups become reusable messenger entries.
+func configure_world_state(characters_data: Array, groups_data: Array) -> void:
+	messenger_conversations.clear()
+	for base_conversation in episode_messenger_conversations:
+		messenger_conversations.append(base_conversation.duplicate(true))
+	world_characters.clear()
+	world_groups.clear()
+	world_generated_conversation_ids.clear()
+	for character_value in characters_data:
+		if character_value is Dictionary:
+			world_characters.append(character_value.duplicate(true))
+	for group_value in groups_data:
+		if group_value is Dictionary:
+			world_groups.append(group_value.duplicate(true))
+	for character in world_characters:
+		if not bool(character.get("contact_visible", false)):
+			continue
+		var conversation_id := str(character.get("conversation_id", "dm_" + str(character.get("id", ""))))
+		if conversation_id.is_empty():
+			continue
+		_add_world_messenger_entry({
+			"id": conversation_id,
+			"type": "direct",
+			"name": str(character.get("name", "Unknown contact")),
+			"identifier": str(character.get("identifier", "")),
+			"status": str(character.get("status", "offline")),
+			"avatar_asset": str(character.get("avatar_asset", "")),
+			"participants": ["player", str(character.get("id", ""))],
+			"messages": [],
+			"preview": str(character.get("last_message_preview", ""))
+		})
+	for group in world_groups:
+		if not bool(group.get("visible_in_messenger", true)):
+			continue
+		var group_conversation_id := str(group.get("conversation_id", "group_" + str(group.get("id", ""))))
+		if group_conversation_id.is_empty():
+			continue
+		var members: Array = group.get("members", []).duplicate(true)
+		_add_world_messenger_entry({
+			"id": group_conversation_id,
+			"type": "group",
+			"group": true,
+			"name": str(group.get("name", "Group chat")),
+			"participants": members,
+			"participant_summary": str(group.get("participant_summary", "%d members" % members.size())),
+			"messages": [],
+			"preview": str(group.get("last_message_preview", ""))
+		})
+	for revealed_conversation in revealed_hacker_conversations:
+		_add_world_messenger_entry(revealed_conversation)
+	if current_screen == "home":
+		show_screen("home")
+
+func _add_world_messenger_entry(conversation: Dictionary) -> void:
+	var conversation_id := str(conversation.get("id", ""))
+	for index in range(messenger_conversations.size()):
+		if str(messenger_conversations[index].get("id", "")) == conversation_id:
+			messenger_conversations[index] = conversation.duplicate(true)
+			return
+	messenger_conversations.append(conversation.duplicate(true))
+	world_generated_conversation_ids.append(conversation_id)
+
+func on_world_changed(_change_type: String, _entity_id: String, _data: Dictionary) -> void:
+	if is_instance_valid(episode_runtime):
+		configure_world_state(episode_runtime.world_director.get_characters(), episode_runtime.world_director.get_groups())
+
+func present_hacker_intelligence(data: Dictionary) -> void:
+	var conversation_id := str(data.get("delivery_conversation_id", ""))
+	if conversation_id.is_empty():
+		return
+	var hacker_name := "UNKNOWN"
+	for character in world_characters:
+		if str(character.get("id", "")) == str(data.get("actor_id", "")):
+			hacker_name = str(character.get("name", "UNKNOWN"))
+			break
+	var found := false
+	for index in range(messenger_conversations.size()):
+		if str(messenger_conversations[index].get("id", "")) == conversation_id:
+			messenger_conversations[index]["preview"] = "New intelligence received"
+			messenger_conversations[index]["unread"] = true
+			found = true
+			break
+	if not found:
+		var revealed_contact := {
+			"id": conversation_id,
+			"type": "direct",
+			"name": hacker_name,
+			"status": "online",
+			"participants": ["player", str(data.get("actor_id", ""))],
+			"messages": [],
+			"preview": "New intelligence received",
+			"unread": true
+		}
+		revealed_hacker_conversations.append(revealed_contact.duplicate(true))
+		_add_world_messenger_entry(revealed_contact)
+	if current_screen == "chat" and str(active_conversation.get("id", "")) == conversation_id and is_instance_valid(episode_runtime):
+		episode_runtime.open_conversation(conversation_id)
+	else:
+		_toast(hacker_name + " sent you new intelligence.")
+		if current_screen == "home":
+			show_screen("home")
 
 ## Typing is event-driven. A player message never starts typing by itself.
 func configure_typing_capabilities(capabilities: Dictionary) -> void:
 	typing_capabilities = capabilities.duplicate(true)
 	_clear_all_episode_typing_events()
+
+func _typing_is_allowed(participant_id: String, conversation_id: String) -> bool:
+	var capability: Variant = typing_capabilities.get(participant_id, false)
+	if capability is Dictionary:
+		return bool(capability.get(conversation_id, false))
+	return bool(capability)
 
 func present_episode_typing_event(event_data: Dictionary) -> void:
 	var participant_id := str(event_data.get("participant_id", ""))
@@ -366,7 +488,7 @@ func present_episode_typing_event(event_data: Dictionary) -> void:
 		return
 	if conversation_id != str(active_conversation.get("id", "")):
 		return
-	if not bool(typing_capabilities.get(participant_id, false)) or not bool(event_data.get("active", false)):
+	if not _typing_is_allowed(participant_id, conversation_id) or not bool(event_data.get("active", false)):
 		return
 	var token := int(typing_event_tokens.get(participant_id, 0)) + 1
 	typing_event_tokens[participant_id] = token
@@ -641,6 +763,67 @@ func _build_layers() -> void:
 	toast_layer.layer = 20
 	add_child(toast_layer)
 
+
+func _responsive_scale() -> float:
+	return _responsive_scale_for(get_viewport_rect().size)
+
+
+func _responsive_scale_for(viewport_size: Vector2) -> float:
+	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
+		return 1.0
+	# Scale shared spacing against the tighter axis so compact devices
+	# never enlarge controls beyond the available design space.
+	var width_scale := viewport_size.x / 480.0
+	var height_scale := viewport_size.y / 1066.0
+	return clampf(minf(width_scale, height_scale), 0.80, 1.15)
+
+
+func _responsive_dialer_key_size(viewport_size: Vector2) -> Vector2:
+	# Reserve horizontal room for the page safe area and keypad gaps. On
+	# short phones, shrink key height before the keypad pushes the nav off-screen.
+	var key_width := clampf((viewport_size.x - 64.0) / 3.0, 56.0, 92.0)
+	var key_height := clampf((viewport_size.y - 392.0) / 4.0, 40.0, 68.0)
+	return Vector2(key_width, key_height)
+
+
+func _apply_safe_area(target: Control) -> void:
+	if not is_instance_valid(target):
+		return
+	var viewport_size := get_viewport_rect().size
+	var display_size := DisplayServer.screen_get_size()
+	var safe_area := DisplayServer.get_display_safe_area()
+	if display_size.x <= 0 or display_size.y <= 0 or safe_area.size.x <= 0 or safe_area.size.y <= 0:
+		target.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		return
+	var safe_end := safe_area.position + safe_area.size
+	var left_ratio := clampf(float(safe_area.position.x) / float(display_size.x), 0.0, 0.20)
+	var top_ratio := clampf(float(safe_area.position.y) / float(display_size.y), 0.0, 0.20)
+	var right_ratio := clampf(float(display_size.x - safe_end.x) / float(display_size.x), 0.0, 0.20)
+	var bottom_ratio := clampf(float(display_size.y - safe_end.y) / float(display_size.y), 0.0, 0.20)
+	target.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	target.offset_left = viewport_size.x * left_ratio
+	target.offset_top = viewport_size.y * top_ratio
+	target.offset_right = -viewport_size.x * right_ratio
+	target.offset_bottom = -viewport_size.y * bottom_ratio
+
+
+func _on_viewport_size_changed() -> void:
+	if is_instance_valid(active_page):
+		_apply_safe_area(active_page)
+
+
+func _popup_dialog_responsive(dialog: AcceptDialog, preferred_size: Vector2i) -> void:
+	# Godot popup sizes are logical viewport units. Clamp them so fixed design
+	# dimensions cannot push dialogs beyond compact Android screens.
+	var available := get_viewport_rect().size - Vector2(32.0, 48.0)
+	var safe_width := maxf(1.0, available.x)
+	var safe_height := maxf(1.0, available.y)
+	var popup_size := Vector2i(
+		int(round(minf(float(preferred_size.x), safe_width))),
+		int(round(minf(float(preferred_size.y), safe_height)))
+	)
+	dialog.popup_centered(popup_size)
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE or event.keycode == KEY_BACK:
@@ -729,6 +912,8 @@ func show_screen(screen_name: String) -> void:
 	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	page.add_theme_constant_override("separation", 0)
 	root_layer.add_child(page)
+	active_page = page
+	_apply_safe_area(page)
 	if screen_name == "splash":
 		_build_splash(page)
 		return
@@ -777,10 +962,11 @@ func show_screen(screen_name: String) -> void:
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page.add_child(scroll)
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 19)
-	margin.add_theme_constant_override("margin_right", 19)
-	margin.add_theme_constant_override("margin_top", 16)
-	margin.add_theme_constant_override("margin_bottom", 14)
+	var ui_scale := _responsive_scale()
+	margin.add_theme_constant_override("margin_left", int(round(19.0 * ui_scale)))
+	margin.add_theme_constant_override("margin_right", int(round(19.0 * ui_scale)))
+	margin.add_theme_constant_override("margin_top", int(round(16.0 * ui_scale)))
+	margin.add_theme_constant_override("margin_bottom", int(round(14.0 * ui_scale)))
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(margin)
 	var body := VBoxContainer.new()
@@ -842,7 +1028,7 @@ func _build_title(page: VBoxContainer) -> void:
 	page.add_child(subtitle)
 	_add_spinner(page)
 	var title_art_space := Control.new()
-	title_art_space.custom_minimum_size.y = 240
+	title_art_space.custom_minimum_size.y = clampf(get_viewport_rect().size.y * 0.22, 110.0, 240.0)
 	page.add_child(title_art_space)
 	var bottom := Control.new()
 	bottom.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -910,13 +1096,15 @@ func _add_spinner(parent: Control) -> void:
 
 func _build_header(page: VBoxContainer, screen_name: String) -> void:
 	var header := PanelContainer.new()
-	header.custom_minimum_size.y = 94
+	var ui_scale := _responsive_scale()
+	header.custom_minimum_size.y = 94.0 * ui_scale
 	header.add_theme_stylebox_override("panel", _flat(NAVY, 0))
 	page.add_child(header)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 8)
-	var pad := _padded_box(header, 14, 8, 14, 8)
+	row.add_theme_constant_override("separation", int(round(8.0 * ui_scale)))
+	var header_pad := int(round(14.0 * ui_scale))
+	var pad := _padded_box(header, header_pad, 8, header_pad, 8)
 	pad.add_child(row)
 	var menu_action: Callable = func(): _open_drawer()
 	var menu_text := "☰"
@@ -924,7 +1112,7 @@ func _build_header(page: VBoxContainer, screen_name: String) -> void:
 		menu_text = "‹"
 		menu_action = func(): show_screen("profile")
 	var menu := _button(menu_text, NAVY, menu_action)
-	menu.custom_minimum_size.x = 42
+	menu.custom_minimum_size.x = 42.0 * ui_scale
 	row.add_child(menu)
 	var titles := VBoxContainer.new()
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -933,7 +1121,7 @@ func _build_header(page: VBoxContainer, screen_name: String) -> void:
 	row.add_child(titles)
 	if screen_name == "home":
 		var add_contact := _button("+", NAVY, func(): _show_add_contact_dialog())
-		add_contact.custom_minimum_size.x = 36
+		add_contact.custom_minimum_size.x = 36.0 * ui_scale
 		row.add_child(add_contact)
 	row.add_child(_currency_pill("●", str(coins), GOLD))
 	row.add_child(_currency_pill("◆", str(gems), Color("#B58BFF")))
@@ -945,7 +1133,7 @@ func _screen_subtitle(id: String) -> String:
 	return {"home":"Your Chats and Stories", "profile":"Your profile", "customize":"Make it yours", "apps":"Your apps and tools", "settings":"Your experience", "character_profile":"Contact information"}.get(id, "WAE STUDIO")
 
 func _currency_pill(symbol: String, amount: String, tint: Color) -> Control:
-	return NightwireUIComponents.currency_pill(symbol, amount, tint)
+	return NightwireUIComponents.currency_pill(symbol, amount, tint, _responsive_scale())
 
 func _build_home(body: VBoxContainer) -> void:
 	_add_episode_banner(body)
@@ -955,8 +1143,8 @@ func _build_home(body: VBoxContainer) -> void:
 		for story_value in episode_stories:
 			var story: Dictionary = story_value
 			var story_button := Button.new()
-			story_button.flat = true
 			story_button.custom_minimum_size = Vector2(76, 82)
+			NightwireUITheme.style_button(story_button, Color("#F2E8D5"), Color("#303545"), 76.0)
 			story_button.text = "◉\n" + str(story.get("name", "Story"))
 			story_button.add_theme_color_override("font_color", Color("#303545"))
 			story_button.pressed.connect(func():
@@ -982,12 +1170,14 @@ func _build_home(body: VBoxContainer) -> void:
 		var row_button := Button.new()
 		row_button.custom_minimum_size.y = 88
 		row_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row_button.flat = true
-		row_button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-		row_button.add_theme_stylebox_override("hover", _flat(Color("#F3F4F7"), 0))
+		NightwireUITheme.style_button(row_button, Color("#FFFFFF"), Color("#242633"), 88.0)
 		row_button.pressed.connect(func():
-			configure_conversation(conversation_copy)
-			show_screen("chat")
+			var conversation_id := str(conversation_copy.get("id", ""))
+			if is_instance_valid(episode_runtime) and not episode_runtime.active_episode_id.is_empty():
+				episode_runtime.open_conversation(conversation_id)
+			else:
+				configure_conversation(conversation_copy)
+				show_screen("chat")
 		)
 		var row_content := HBoxContainer.new()
 		row_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1441,7 +1631,7 @@ func _show_cosmetic_unlock_dialog(item: Dictionary, category: String) -> void:
 	add_child(dialog)
 	dialog.confirmed.connect(func(): dialog.queue_free())
 	dialog.canceled.connect(func(): dialog.queue_free())
-	dialog.popup_centered(Vector2i(340, 190))
+	_popup_dialog_responsive(dialog, Vector2i(340, 190))
 
 func _add_bio_editor_row(parent: VBoxContainer, key: String, placeholder: String) -> void:
 	var current_value := str(profile_bio.get(key, ""))
@@ -1467,7 +1657,7 @@ func _edit_bio_field(key: String, placeholder: String) -> void:
 	)
 	dialog.canceled.connect(func(): dialog.queue_free())
 	add_child(dialog)
-	dialog.popup_centered(Vector2i(340, 180))
+	_popup_dialog_responsive(dialog, Vector2i(340, 180))
 
 func _build_apps(body: VBoxContainer) -> void:
 	_add_episode_banner(body)
@@ -1692,7 +1882,7 @@ func _build_chat_screen(page: VBoxContainer) -> void:
 	stack.add_child(bottom_space)
 
 	var input_bar := PanelContainer.new()
-	input_bar.custom_minimum_size.y = 75
+	input_bar.custom_minimum_size.y = clampf(get_viewport_rect().size.y * 0.075, 62.0, 75.0)
 	input_bar.add_theme_stylebox_override("panel", _flat(WHITE, 0))
 	var input_row := HBoxContainer.new()
 	input_row.add_theme_constant_override("separation", 8)
@@ -2536,10 +2726,7 @@ func _call_action_button(parent: Control, symbol: String, tint: Color, x: float,
 	button.anchor_top = y
 	button.anchor_bottom = y + 0.08
 	button.add_theme_font_size_override("font_size", 32)
-	button.add_theme_color_override("font_color", WHITE)
-	button.add_theme_stylebox_override("normal", _flat(tint, 16))
-	button.add_theme_stylebox_override("hover", _flat(tint.lightened(0.08), 16))
-	button.add_theme_stylebox_override("pressed", _flat(tint.darkened(0.12), 16))
+	NightwireUITheme.style_button(button, tint, WHITE, 72.0)
 	button.pressed.connect(action)
 	parent.add_child(button)
 	if not caption.is_empty():
@@ -2607,21 +2794,15 @@ func _scroll_chat_to_bottom() -> void:
 		chat_scroll.scroll_vertical = int(chat_scroll.get_v_scroll_bar().max_value)
 
 func _build_dialer_screen(page: VBoxContainer) -> void:
-	var header := PanelContainer.new()
-	header.add_theme_stylebox_override("panel", _flat(NAVY, 0))
-	var hb := _padded_box(header, 16, 14, 16, 14)
-	var call_head_row := HBoxContainer.new()
-	hb.add_child(call_head_row)
-	var call_back := _button("‹", NAVY, func(): show_screen("apps"))
-	call_back.custom_minimum_size.x = 40
-	call_head_row.add_child(call_back)
-	call_head_row.add_child(_label("Apps / Call", 17, WHITE, true))
+	var header := _button("‹   Apps / Call", NAVY, func(): show_screen("apps"))
+	header.custom_minimum_size = Vector2(0, 56)
+	header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page.add_child(header)
 	call_number = LineEdit.new()
 	call_number.placeholder_text = "Enter phone number"
 	call_number.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	call_number.add_theme_font_size_override("font_size", 22)
-	call_number.custom_minimum_size.y = 64
+	call_number.custom_minimum_size.y = 52
 	call_number.add_theme_stylebox_override("normal", _flat(WHITE, 0))
 	page.add_child(call_number)
 	var center := CenterContainer.new()
@@ -2629,15 +2810,17 @@ func _build_dialer_screen(page: VBoxContainer) -> void:
 	page.add_child(center)
 	var grid := GridContainer.new()
 	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 16)
-	grid.add_theme_constant_override("v_separation", 12)
+	var viewport_size := get_viewport_rect().size
+	var key_size := _responsive_dialer_key_size(viewport_size)
+	grid.add_theme_constant_override("h_separation", int(round(clampf(viewport_size.x * 0.025, 8.0, 12.0))))
+	grid.add_theme_constant_override("v_separation", int(round(clampf(viewport_size.y * 0.014, 6.0, 9.0))))
 	center.add_child(grid)
 	var keys := ["1","2","3","4","5","6","7","8","9","*","0","#"]
 	var letters := ["","ABC","DEF","GHI","JKL","MNO","PQRS","TUV","WXYZ","","+",""]
 	for i in range(keys.size()):
 		var key: String = str(keys[i])
 		var b := _button(key + "\n" + str(letters[i]), FIELD, func(): call_number.text += key)
-		b.custom_minimum_size = Vector2(92, 68)
+		b.custom_minimum_size = key_size
 		b.add_theme_color_override("font_color", Color("#353846"))
 		grid.add_child(b)
 	var dialer_actions := HBoxContainer.new()
@@ -2647,7 +2830,7 @@ func _build_dialer_screen(page: VBoxContainer) -> void:
 		if not call_number.text.is_empty():
 			call_number.text = call_number.text.substr(0, call_number.text.length() - 1)
 	)
-	delete_key.custom_minimum_size = Vector2(58, 58)
+	delete_key.custom_minimum_size = Vector2(52, 48)
 	delete_key.add_theme_color_override("font_color", Color("#343846"))
 	dialer_actions.add_child(delete_key)
 	var call_btn := _button("☎", GREEN, func():
@@ -2660,10 +2843,10 @@ func _build_dialer_screen(page: VBoxContainer) -> void:
 			else:
 				_start_configured_player_call(configured_contact)
 	)
-	call_btn.custom_minimum_size = Vector2(76, 76)
+	call_btn.custom_minimum_size = Vector2(64, 60)
 	dialer_actions.add_child(call_btn)
 	var clear_key := _button("CLEAR", Color("#E4E6EC"), func(): call_number.clear())
-	clear_key.custom_minimum_size = Vector2(68, 58)
+	clear_key.custom_minimum_size = Vector2(60, 48)
 	clear_key.add_theme_color_override("font_color", Color("#343846"))
 	dialer_actions.add_child(clear_key)
 	page.add_child(dialer_actions)
@@ -3199,7 +3382,7 @@ func _build_shop_screen(page: VBoxContainer) -> void:
 	_build_bottom_nav(page)
 
 func _build_bottom_nav(page: VBoxContainer) -> void:
-	page.add_child(NightwireUIComponents.bottom_navigation(current_screen, func(target: String): show_screen(target), feature_state))
+	page.add_child(NightwireUIComponents.bottom_navigation(current_screen, func(target: String): show_screen(target), feature_state, get_viewport_rect().size))
 
 func _open_drawer() -> void:
 	NightwireUIDrawer.open(drawer_layer, get_viewport_rect().size.x, func(): _close_drawer(), func(message: String): _handle_drawer_action(message))
@@ -3250,7 +3433,7 @@ func _show_add_contact_dialog() -> void:
 			_toast("Contact request preview for " + value + ". Contact service will be connected later.")
 	)
 	dialog.canceled.connect(func(): dialog.queue_free())
-	dialog.popup_centered(Vector2i(340, 190))
+	_popup_dialog_responsive(dialog, Vector2i(340, 190))
 
 func _show_save_load_dialog() -> void:
 	var dialog := AcceptDialog.new()
@@ -3279,7 +3462,7 @@ func _show_save_load_dialog() -> void:
 	add_child(dialog)
 	dialog.confirmed.connect(func(): dialog.queue_free())
 	dialog.close_requested.connect(func(): dialog.queue_free())
-	dialog.popup_centered(Vector2i(390, 280))
+	_popup_dialog_responsive(dialog, Vector2i(390, 280))
 
 func _show_reward_chest_dialog() -> void:
 	_show_info_dialog("REWARD CHEST", "Your reward chest will appear here when an episode or event grants one. No reward is claimed in this UI preview.")
@@ -3314,7 +3497,7 @@ func _show_reward_reset_confirmation(reset_value: Variant) -> void:
 			_toast("No episode is active, so reward state was not changed.")
 	)
 	dialog.canceled.connect(func(): dialog.queue_free())
-	dialog.popup_centered(Vector2i(350, 210))
+	_popup_dialog_responsive(dialog, Vector2i(350, 210))
 
 func _show_info_dialog(title: String, message: String) -> void:
 	var dialog := AcceptDialog.new()
@@ -3323,7 +3506,7 @@ func _show_info_dialog(title: String, message: String) -> void:
 	add_child(dialog)
 	dialog.confirmed.connect(func(): dialog.queue_free())
 	dialog.canceled.connect(func(): dialog.queue_free())
-	dialog.popup_centered(Vector2i(340, 190))
+	_popup_dialog_responsive(dialog, Vector2i(340, 190))
 
 func _show_destructive_confirmation(action: String) -> void:
 	var dialog := ConfirmationDialog.new()
@@ -3337,7 +3520,7 @@ func _show_destructive_confirmation(action: String) -> void:
 		_toast(action + " is reserved for the game-storage phase.")
 	)
 	dialog.canceled.connect(func(): dialog.queue_free())
-	dialog.popup_centered(Vector2i(350, 190))
+	_popup_dialog_responsive(dialog, Vector2i(350, 190))
 
 func _show_language_selector() -> void:
 	var dialog := AcceptDialog.new()
@@ -3355,7 +3538,7 @@ func _show_language_selector() -> void:
 		dialog.queue_free()
 	)
 	dialog.canceled.connect(func(): dialog.queue_free())
-	dialog.popup_centered(Vector2i(320, 180))
+	_popup_dialog_responsive(dialog, Vector2i(320, 180))
 
 func _show_notification_permission_dialog() -> void:
 	var dialog := ConfirmationDialog.new()
@@ -3373,7 +3556,7 @@ func _show_notification_permission_dialog() -> void:
 		_toast("Achievement notification preference saved.")
 	)
 	dialog.canceled.connect(func(): dialog.queue_free())
-	dialog.popup_centered(Vector2i(360, 230))
+	_popup_dialog_responsive(dialog, Vector2i(360, 230))
 
 func _show_subtitle_toggle() -> void:
 	var dialog := ConfirmationDialog.new()
@@ -3390,7 +3573,7 @@ func _show_subtitle_toggle() -> void:
 		_toast("Subtitle preference saved. Episode playback will respect this setting.")
 	)
 	dialog.canceled.connect(func(): dialog.queue_free())
-	dialog.popup_centered(Vector2i(320, 170))
+	_popup_dialog_responsive(dialog, Vector2i(320, 170))
 
 func _close_drawer() -> void:
 	NightwireUIDrawer.close(drawer_layer, get_viewport_rect().size.x)
@@ -3406,8 +3589,7 @@ func _card_row(parent: VBoxContainer, title: String, trailing: String, action: C
 	row.add_child(label)
 	var b := Button.new()
 	b.text = trailing
-	b.flat = true
-	b.add_theme_color_override("font_color", WHITE if dark else Color("#737987"))
+	NightwireUITheme.style_button(b, Color("#293247") if dark else Color("#E9EAF0"), WHITE if dark else Color("#454A56"), 38.0)
 	b.pressed.connect(action)
 	row.add_child(b)
 	parent.add_child(panel)

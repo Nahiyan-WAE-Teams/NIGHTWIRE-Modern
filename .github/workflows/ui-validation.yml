@@ -46,6 +46,12 @@ jobs:
           grep -q 'NIGHTWIRE_ENGINE_SMOKE_TEST: PASS' /tmp/nightwire-engine-smoke.log
           if grep -E 'SCRIPT ERROR:|ERROR:' /tmp/nightwire-engine-smoke.log; then exit 1; fi
 
+      - name: Exercise episode-driven world and hacker NPC
+        run: |
+          godot --headless --path . --script res://tests/world_director_smoke.gd --quit-after 1200 2>&1 | tee /tmp/nightwire-world-smoke.log
+          grep -q 'NIGHTWIRE_WORLD_DIRECTOR_TEST: PASS' /tmp/nightwire-world-smoke.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' /tmp/nightwire-world-smoke.log; then exit 1; fi
+
       - name: Confirm main scene is configured
         run: grep -q 'run/main_scene="res://scenes/main.tscn"' project.godot
 

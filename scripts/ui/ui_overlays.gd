@@ -2,6 +2,12 @@ class_name NightwireUIOverlays
 extends RefCounted
 ## Shared overlay patterns. All overlay content is presentation-only and receives actions from the caller.
 
+static func _responsive_sheet_height(layer: CanvasLayer) -> float:
+	var viewport_height := layer.get_viewport().get_visible_rect().size.y
+	var maximum_height := maxf(160.0, viewport_height - 24.0)
+	var minimum_height := minf(220.0, maximum_height)
+	return clampf(viewport_height * 0.58, minimum_height, maximum_height)
+
 static func show_push_notification(layer: CanvasLayer, title: String, message: String, action: Callable) -> void:
 	for child in layer.get_children():
 		child.queue_free()
@@ -17,6 +23,8 @@ static func show_push_notification(layer: CanvasLayer, title: String, message: S
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 	button.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
+	button.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
+	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	button.pressed.connect(action)
 	card.add_child(button)
 	var content := VBoxContainer.new()
@@ -66,6 +74,14 @@ static func show_choice_sheet(layer: CanvasLayer, choices: Array, choose_action:
 	body.add_theme_constant_override("separation", 10)
 	margin.add_child(body)
 	body.add_child(NightwireUITheme.make_label("CHOOSE YOUR RESPONSE", 12, Color("#B8A0E8"), true))
+	var sheet_height := _responsive_sheet_height(layer)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size.y = maxf(48.0, sheet_height - 104.0)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(scroll)
+	var options := VBoxContainer.new()
+	options.add_theme_constant_override("separation", 10)
+	scroll.add_child(options)
 	for choice in choices:
 		var choice_text := str(choice)
 		var option := NightwireUITheme.make_button(choice_text, Color("#252D40"), func():
@@ -73,11 +89,11 @@ static func show_choice_sheet(layer: CanvasLayer, choices: Array, choose_action:
 			close(layer)
 		)
 		option.custom_minimum_size.y = 52
-		body.add_child(option)
+		options.add_child(option)
 	var tween := layer.create_tween()
 	tween.set_parallel(true)
 	tween.tween_property(shade, "color:a", 0.55, 0.3)
-	tween.tween_property(sheet, "offset_top", -360.0, 0.3)
+	tween.tween_property(sheet, "offset_top", -sheet_height, 0.3)
 
 
 static func show_episode_choice_sheet(layer: CanvasLayer, choices: Array, choose_action: Callable) -> void:
@@ -109,6 +125,14 @@ static func show_episode_choice_sheet(layer: CanvasLayer, choices: Array, choose
 	body.add_theme_constant_override("separation", 10)
 	margin.add_child(body)
 	body.add_child(NightwireUITheme.make_label("CHOOSE YOUR RESPONSE", 12, Color("#B8A0E8"), true))
+	var sheet_height := _responsive_sheet_height(layer)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size.y = maxf(48.0, sheet_height - 104.0)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(scroll)
+	var options := VBoxContainer.new()
+	options.add_theme_constant_override("separation", 10)
+	scroll.add_child(options)
 	for option_value in choices:
 		if not option_value is Dictionary:
 			continue
@@ -133,11 +157,11 @@ static func show_episode_choice_sheet(layer: CanvasLayer, choices: Array, choose
 			close(layer)
 		)
 		option_button.custom_minimum_size.y = 52
-		body.add_child(option_button)
+		options.add_child(option_button)
 	var tween := layer.create_tween()
 	tween.set_parallel(true)
 	tween.tween_property(shade, "color:a", 0.55, 0.3)
-	tween.tween_property(sheet, "offset_top", -360.0, 0.3)
+	tween.tween_property(sheet, "offset_top", -sheet_height, 0.3)
 
 static func close(layer: CanvasLayer) -> void:
 	if layer.get_child_count() == 0:

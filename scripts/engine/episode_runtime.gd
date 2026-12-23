@@ -11,6 +11,8 @@ signal call_requested(contact_data: Dictionary)
 signal call_state_changed(state: String, call_data: Dictionary)
 signal file_transfer_updated(transfer_id: String, status: String, details: Dictionary)
 signal file_transfer_created(transfer_data: Dictionary)
+signal world_changed(change_type: String, entity_id: String, data: Dictionary)
+signal hacker_intelligence_revealed(data: Dictionary)
 
 var player_state: NightwirePlayerState = NightwirePlayerState.new()
 var validator: NightwireEpisodeValidator = NightwireEpisodeValidator.new()
@@ -23,6 +25,7 @@ var scheduler: NightwireEventScheduler
 var call_system: NightwireCallSystem
 var file_transfer_system: NightwireFileTransferSystem = NightwireFileTransferSystem.new()
 var progression_system: NightwireProgressionSystem = NightwireProgressionSystem.new()
+var world_director: NightwireWorldDirector = NightwireWorldDirector.new()
 var active_episode: Dictionary = {}
 var active_episode_id := ""
 var active_conversation_id := ""
@@ -42,6 +45,8 @@ func _ready() -> void:
 	call_system.name = "EpisodeCallSystem"
 	add_child(call_system)
 	call_system.state_changed.connect(_on_call_state_changed)
+	world_director.world_changed.connect(_on_world_changed)
+	world_director.intelligence_revealed.connect(_on_hacker_intelligence_revealed)
 	if session_id.is_empty():
 		_start_new_session()
 
@@ -63,6 +68,8 @@ func activate_episode(episode_data: Dictionary) -> Dictionary:
 	runtime_state["event_context"] = {}
 	runtime_state["active_call"] = {}
 	runtime_state["active_operations"] = {}
+	world_director.configure_episode(active_episode, runtime_state)
+	runtime_state.merge(world_director.snapshot(), true)
 	_processed_commands.clear()
 	_dispatching_events.clear()
 	_start_new_session()
@@ -303,6 +310,14 @@ func _route_command_internal(command: Dictionary) -> Dictionary:
 			return _command_reset_daily_rewards()
 		"event.trigger":
 			return dispatch_event(str(payload.get("event_id", "")), payload.get("event_payload", {}))
+		"world.action":
+			var world_action: Dictionary = payload.get("action", {})
+			var world_actor := str(payload.get("actor_id", "player"))
+			var world_result := world_director.execute_action(world_action, world_actor, runtime_state)
+			if str(world_result.get("status", "")) == "accepted":
+				runtime_state.merge(world_director.snapshot(), true)
+				_persist_runtime_progress()
+			return world_result
 		_:
 			return _reject("unknown_command", "Unsupported command type: " + command_type)
 
@@ -317,10 +332,12 @@ func _command_send_message(command: Dictionary, payload: Dictionary) -> Dictiona
 	var overrides: Dictionary = runtime_state.get("conversation_overrides", {})
 	var state: Dictionary = overrides.get(conversation_id, {"messages": []})
 	var messages: Array = state.get("messages", [])
-	messages.append({"id": str(command.get("command_id", "")), "sender_id": "player", "type": "text", "text": message_text, "delivery_state": "queued"})
+	var message := {"id": str(command.get("command_id", "")), "sender_id": "player", "type": "text", "text": message_text, "delivery_state": "queued"}
+	messages.append(message)
 	state["messages"] = messages
 	overrides[conversation_id] = state
 	runtime_state["conversation_overrides"] = overrides
+	_notify_hacker_live_monitors(conversation_id, message)
 	_dispatch_trigger("on_message_sent", {"conversation_id": conversation_id, "message_id": str(command.get("command_id", ""))})
 	return {"status": "accepted", "data": {"conversation_id": conversation_id, "message_count": messages.size()}}
 
@@ -474,6 +491,49 @@ func _command_reset_daily_rewards() -> Dictionary:
 	var reset_data: Dictionary = reset_result.get("data", {})
 	return dispatch_event(str(reset_data.get("event_id", "")), {"reward_ids": reset_data.get("reward_ids", [])})
 
+func _validate_effect_internal(effect: Dictionary) -> Dictionary:
+	var effect_type := str(effect.get("type", ""))
+	match effect_type:
+		"set_flag":
+			return _reject("invalid_flag_id", "Flag ID is required.") if str(effect.get("flag_id", "")).is_empty() else _accept()
+		"set_variable":
+			return _reject("invalid_variable_id", "Variable ID is required.") if str(effect.get("variable_id", "")).is_empty() else _accept()
+		"set_progress":
+			return _reject("invalid_progress", "Progress ID and a non-negative value are required.") if str(effect.get("progress_id", "")).is_empty() or float(effect.get("value", -1.0)) < 0.0 else _accept()
+		"add_currency":
+			return _reject("invalid_currency_delta", "Currency additions must be non-negative.") if str(effect.get("currency_id", "")).is_empty() or int(effect.get("amount", -1)) < 0 else _accept()
+		"grant_item":
+			return _reject("invalid_item_id", "Item ID is required.") if str(effect.get("item_id", "")).is_empty() else _accept()
+		"append_message":
+			var conversation_id := str(effect.get("conversation_id", active_conversation_id))
+			var message_value: Variant = effect.get("message", {})
+			if _find_conversation(conversation_id).is_empty():
+				return _reject("conversation_not_found", "Message destination is not part of the active episode.")
+			if not message_value is Dictionary or str(message_value.get("text", "")).strip_edges().is_empty():
+				return _reject("invalid_message", "Episode messages require a non-empty message object.")
+			return _accept()
+		"schedule_event":
+			return _reject("event_not_found", "Scheduled event is not part of the active episode.") if _find_event(str(effect.get("event_id", ""))).is_empty() else _accept()
+		"present_call":
+			var call_value: Variant = effect.get("call", {})
+			if not call_value is Dictionary:
+				return _reject("invalid_call", "Call payload must be an object.")
+			var direction := str(call_value.get("direction", "character_to_player"))
+			if direction == "character_to_player" and bool(active_episode.get("call_capabilities", {}).get("character_to_player", false)):
+				return _accept()
+			if direction == "character_to_character" and bool(active_episode.get("call_capabilities", {}).get("character_to_character", false)):
+				return _accept()
+			return _reject("call_permission_denied", "Episode call direction is invalid or not enabled.")
+		"world_action", "hacker_action":
+			var action_value: Variant = effect.get("action", {})
+			if not action_value is Dictionary or str(action_value.get("type", "")).is_empty():
+				return _reject("invalid_world_action", "World action requires a typed action object.")
+			if effect_type == "hacker_action" and str(effect.get("actor_id", "episode")) == "episode":
+				return _reject("hacker_actor_required", "Hacker actions must identify the episode-configured NPC actor.")
+			return _accept()
+		_:
+			return _accept()
+
 func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 	var effect_type := str(effect.get("type", ""))
 	match effect_type:
@@ -501,10 +561,12 @@ func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 			var overrides: Dictionary = runtime_state.get("conversation_overrides", {})
 			var state: Dictionary = overrides.get(conversation_id, {"messages": []})
 			var messages: Array = state.get("messages", [])
-			messages.append(effect.get("message", {}).duplicate(true))
+			var message_data: Dictionary = effect.get("message", {}).duplicate(true)
+			messages.append(message_data)
 			state["messages"] = messages
 			overrides[conversation_id] = state
 			runtime_state["conversation_overrides"] = overrides
+			_notify_hacker_live_monitors(conversation_id, message_data)
 			return _accept()
 		"show_notification":
 			var notification: Dictionary = effect.get("notification", {}).duplicate(true)
@@ -563,6 +625,37 @@ func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 				file_transfer_updated.emit(transfer_id, transfer_status, transfer_details.duplicate(true))
 				_dispatch_trigger("on_file_transfer_" + transfer_status, {"transfer_id": transfer_id, "status": transfer_status})
 			return transfer_result
+		"world_action", "hacker_action":
+			var world_action: Dictionary = effect.get("action", {}).duplicate(true)
+			var actor_id := str(effect.get("actor_id", "episode"))
+			if effect_type == "hacker_action" and actor_id == "episode":
+				return _reject("hacker_actor_required", "Hacker actions must identify the episode-configured NPC actor.")
+			var world_result := world_director.execute_action(world_action, actor_id, runtime_state)
+			if str(world_result.get("status", "")) == "accepted":
+				runtime_state.merge(world_director.snapshot(), true)
+				var action_type := str(world_action.get("type", ""))
+				var result_data: Dictionary = world_result.get("data", {})
+				if action_type == "hacker.intervene":
+					var intervention_result := dispatch_event(str(result_data.get("event_id", "")), {"initiated_by": actor_id})
+					if str(intervention_result.get("status", "")) != "accepted":
+						return intervention_result
+				elif action_type in ["hacker.reveal_conversation", "hacker.replay_messages", "hacker.search_conversations", "hacker.contact_intelligence", "hacker.discover_evidence", "hacker.inspect_files", "hacker.investigate_identity"]:
+					var destination_id := str(result_data.get("delivery_conversation_id", ""))
+					if not destination_id.is_empty():
+						_append_hacker_message(destination_id, actor_id, _format_hacker_intelligence(action_type, result_data), result_data)
+					if is_instance_valid(ui_root) and ui_root.has_method("present_hacker_intelligence"):
+						ui_root.call_deferred("present_hacker_intelligence", result_data)
+				elif action_type in ["hacker.send_message", "hacker.guide"]:
+					var action_data: Dictionary = result_data.get("action", {})
+					var message_value: Variant = action_data.get("message", {})
+					var message_text := str(message_value.get("text", "") if message_value is Dictionary else message_value)
+					var destination_id := str(action_data.get("conversation_id", result_data.get("delivery_conversation_id", "")))
+					_append_hacker_message(destination_id, actor_id, message_text, {})
+					if is_instance_valid(ui_root) and ui_root.has_method("present_hacker_intelligence"):
+						ui_root.call_deferred("present_hacker_intelligence", {"actor_id": actor_id, "delivery_conversation_id": destination_id})
+				elif action_type == "hacker.notify":
+					notification_requested.emit(result_data.get("action", {}).get("notification", {}))
+			return world_result
 		"unlock_feature":
 			var features: Dictionary = runtime_state.get("features", {})
 			features[str(effect.get("feature_id", ""))] = "unlocked"
@@ -586,6 +679,79 @@ func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 		_:
 			return _reject("unknown_effect", "Unsupported effect: " + effect_type)
 
+
+func _format_hacker_intelligence(action_type: String, data: Dictionary) -> String:
+	match action_type:
+		"hacker.reveal_conversation", "hacker.replay_messages", "hacker.search_conversations":
+			var lines: PackedStringArray = ["Intercepted conversation: " + str(data.get("conversation_id", "unknown"))]
+			var messages: Array = data.get("messages", [])
+			var start_index := maxi(0, messages.size() - 20)
+			for index in range(start_index, messages.size()):
+				var message: Dictionary = messages[index]
+				var sender := str(message.get("sender_id", "Unknown"))
+				var body := str(message.get("text", message.get("filename", message.get("type", "message"))))
+				if bool(message.get("deleted", false)):
+					body = "[RECOVERED DELETED MESSAGE] " + body
+				if body.length() > 500:
+					body = body.substr(0, 500) + "…"
+				lines.append(sender + ": " + body)
+			return "\n".join(lines)
+		"hacker.contact_intelligence":
+			var contact_lines: PackedStringArray = ["Contact intelligence:"]
+			for character in data.get("characters", []):
+				contact_lines.append(str(character.get("name", "Unknown")) + " | " + str(character.get("identifier", "No identifier")) + " | " + str(character.get("status", "Unknown")))
+			return "\n".join(contact_lines)
+		"hacker.discover_evidence":
+			var evidence_lines: PackedStringArray = ["Evidence discovered:"]
+			for evidence in data.get("evidence", []):
+				evidence_lines.append(str(evidence.get("title", evidence.get("id", "Unknown evidence"))))
+			return "\n".join(evidence_lines)
+		"hacker.inspect_files":
+			var file_lines: PackedStringArray = ["File intelligence:"]
+			for file_data in data.get("files", []):
+				file_lines.append(str(file_data.get("filename", file_data.get("id", "Unknown file"))))
+			return "\n".join(file_lines)
+		"hacker.investigate_identity":
+			var identity: Dictionary = data.get("identity", {})
+			return "Identity investigation for " + str(data.get("character_id", "unknown")) + ":\nAlias: " + str(identity.get("alias", "Unknown")) + "\n" + str(identity.get("identity_clue", "No further clue available."))
+		_:
+			return "I found something. Take a look at this intelligence."
+
+func _notify_hacker_live_monitors(conversation_id: String, message: Dictionary) -> void:
+	var conversation := _find_conversation(conversation_id)
+	if conversation.is_empty():
+		return
+	var deliveries := world_director.capture_live_message(
+		conversation_id,
+		message,
+		conversation.get("participants", [])
+	)
+	if not deliveries.is_empty():
+		runtime_state.merge(world_director.snapshot(), true)
+	for intelligence in deliveries:
+		var destination_id := str(intelligence.get("delivery_conversation_id", ""))
+		var sender_id := str(message.get("sender_id", "Unknown"))
+		var message_text := str(message.get("text", message.get("filename", message.get("type", "message"))))
+		var visible_text := "Live intercept from " + sender_id + " in " + str(conversation.get("name", conversation_id)) + ": " + message_text
+		_append_hacker_message(destination_id, str(intelligence.get("actor_id", "")), visible_text, intelligence)
+		if is_instance_valid(ui_root) and ui_root.has_method("present_hacker_intelligence"):
+			ui_root.call_deferred("present_hacker_intelligence", intelligence)
+
+func _append_hacker_message(conversation_id: String, sender_id: String, message_text: String, intelligence: Dictionary) -> void:
+	if conversation_id.is_empty() or _find_conversation(conversation_id).is_empty() or message_text.strip_edges().is_empty():
+		return
+	var overrides: Dictionary = runtime_state.get("conversation_overrides", {})
+	var conversation_state: Dictionary = overrides.get(conversation_id, {"messages": []})
+	var messages: Array = conversation_state.get("messages", [])
+	var message_id := "hacker_message_" + str(messages.size() + 1) + "_" + str(_command_sequence)
+	var message := {"id": message_id, "sender_id": sender_id, "type": "text", "text": message_text}
+	if not intelligence.is_empty():
+		message["intelligence"] = intelligence.duplicate(true)
+	messages.append(message)
+	conversation_state["messages"] = messages
+	overrides[conversation_id] = conversation_state
+	runtime_state["conversation_overrides"] = overrides
+
 func _configure_ui_from_episode() -> void:
 	if not is_instance_valid(ui_root):
 		return
@@ -598,6 +764,8 @@ func _configure_ui_from_episode() -> void:
 	if ui_root.has_method("configure_messenger_content"):
 		var messenger: Dictionary = active_episode.get("messenger", {})
 		ui_root.call("configure_messenger_content", messenger.get("banner", {}), messenger.get("stories", []), messenger.get("conversations", []))
+	if ui_root.has_method("configure_world_state"):
+		ui_root.call("configure_world_state", world_director.get_characters(), world_director.get_groups())
 	if ui_root.has_method("configure_typing_capabilities"):
 		ui_root.call("configure_typing_capabilities", active_episode.get("typing_capabilities", {}))
 	if ui_root.has_method("configure_call_system"):
@@ -633,6 +801,7 @@ func _configure_ui_from_episode() -> void:
 func _persist_runtime_progress() -> void:
 	if active_episode_id.is_empty() or runtime_state.is_empty():
 		return
+	runtime_state.merge(world_director.snapshot(), true)
 	var durable_state := runtime_state.duplicate(true)
 	for transient_key in ["features", "event_context", "active_call", "active_operations"]:
 		durable_state.erase(transient_key)
@@ -653,6 +822,12 @@ func _find_conversation(conversation_id: String) -> Dictionary:
 	for conversation_value in active_episode.get("conversations", []):
 		if conversation_value is Dictionary and str(conversation_value.get("id", "")) == conversation_id:
 			return conversation_value.duplicate(true)
+	for group_value in world_director.get_groups():
+		if str(group_value.get("conversation_id", "")) == conversation_id:
+			return {"id": conversation_id, "type": "group", "group": true, "name": str(group_value.get("name", "Group")), "participants": group_value.get("members", []).duplicate(true), "messages": [], "choice_prompts": []}
+	for character_value in world_director.get_characters():
+		if str(character_value.get("conversation_id", "")) == conversation_id:
+			return {"id": conversation_id, "type": "direct", "name": str(character_value.get("name", "Contact")), "participants": ["player", str(character_value.get("id", ""))], "messages": [], "choice_prompts": []}
 	return {}
 
 func _find_choice_prompt(conversation: Dictionary, prompt_id: String) -> Dictionary:
@@ -702,6 +877,14 @@ func _on_scheduled_event_due(event_id: String, payload: Dictionary) -> void:
 	_persist_runtime_progress()
 	save_player()
 	dispatch_event(event_id, payload)
+
+func _on_world_changed(change_type: String, entity_id: String, data: Dictionary) -> void:
+	world_changed.emit(change_type, entity_id, data.duplicate(true))
+	if is_instance_valid(ui_root) and ui_root.has_method("on_world_changed"):
+		ui_root.call("on_world_changed", change_type, entity_id, data.duplicate(true))
+
+func _on_hacker_intelligence_revealed(data: Dictionary) -> void:
+	hacker_intelligence_revealed.emit(data.duplicate(true))
 
 func _on_call_state_changed(state: String, call_data: Dictionary) -> void:
 	call_state_changed.emit(state, call_data.duplicate(true))

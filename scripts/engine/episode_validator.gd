@@ -5,6 +5,7 @@ extends RefCounted
 const SUPPORTED_SCHEMA_VERSION := 1
 const VALID_FEATURE_STATES := ["excluded", "included_locked", "unlocked", "temporarily_unavailable"]
 const FORBIDDEN_EXECUTABLE_KEYS := ["script", "scripts", "gdscript", "csharp", "source_code", "bytecode", "shell_command"]
+const VALID_HACKER_ABILITIES := ["character_management", "group_management", "conversation_access", "message_replay", "live_monitoring", "conversation_search", "message_recovery", "contact_intelligence", "evidence_discovery", "file_intelligence", "identity_investigation", "threat_alerts", "mission_guidance", "emergency_intervention"]
 
 func validate_episode(data: Dictionary) -> Dictionary:
 	var errors: Array[String] = []
@@ -26,6 +27,8 @@ func validate_episode(data: Dictionary) -> Dictionary:
 	_validate_entities(data.get("characters", []), "character", errors)
 	_validate_conversations(data.get("conversations", []), errors)
 	_validate_events(data.get("events", []), errors)
+	_validate_typing_capabilities(data, errors)
+	_validate_world_config(data, errors)
 	_validate_media_references(data.get("media", []), errors)
 	return {"ok": errors.is_empty(), "errors": errors, "episode_id": str(data.get("id", ""))}
 
@@ -154,6 +157,148 @@ func _validate_events(value: Variant, errors: Array[String]) -> void:
 			seen[event_id] = true
 		if not event.get("effects", []) is Array:
 			errors.append("Event " + event_id + " effects must be an array.")
+
+
+func _validate_typing_capabilities(data: Dictionary, errors: Array[String]) -> void:
+	var capabilities: Variant = data.get("typing_capabilities", {})
+	if not capabilities is Dictionary:
+		errors.append("typing_capabilities must be an object.")
+		return
+	var character_ids: Dictionary = {}
+	for character_value in data.get("characters", []):
+		if character_value is Dictionary:
+			character_ids[str(character_value.get("id", ""))] = true
+	var conversation_ids: Dictionary = {}
+	for conversation_value in data.get("conversations", []):
+		if conversation_value is Dictionary:
+			conversation_ids[str(conversation_value.get("id", ""))] = true
+	for participant_value in capabilities:
+		var participant_id := str(participant_value)
+		if not character_ids.has(participant_id):
+			errors.append("Typing capability references unknown character: " + participant_id)
+			continue
+		var permission: Variant = capabilities[participant_value]
+		if permission is bool:
+			continue
+		if not permission is Dictionary:
+			errors.append("Typing capability for " + participant_id + " must be a boolean or conversation map.")
+			continue
+		for conversation_value in permission:
+			var conversation_id := str(conversation_value)
+			if not conversation_ids.has(conversation_id) or not permission[conversation_value] is bool:
+				errors.append("Typing capability for " + participant_id + " contains an invalid conversation permission: " + conversation_id)
+
+func _validate_world_config(data: Dictionary, errors: Array[String]) -> void:
+	var groups: Variant = data.get("groups", [])
+	if not groups is Array:
+		errors.append("Groups must be an array.")
+	else:
+		var group_ids: Dictionary = {}
+		for group_value in groups:
+			if not group_value is Dictionary:
+				errors.append("Group entries must be objects.")
+				continue
+			var group: Dictionary = group_value
+			var group_id := str(group.get("id", ""))
+			if not _valid_id(group_id) or group_ids.has(group_id):
+				errors.append("Group ID is invalid or duplicated: " + group_id)
+			group_ids[group_id] = true
+			if str(group.get("name", "")).strip_edges().is_empty() or not group.get("members", []) is Array:
+				errors.append("Group " + group_id + " requires a name and members array.")
+			else:
+				var member_ids: Dictionary = {}
+				for member_value in group.get("members", []):
+					var member_id := str(member_value)
+					if member_ids.has(member_id):
+						errors.append("Group " + group_id + " contains duplicate member " + member_id + ".")
+					member_ids[member_id] = true
+					var member_found := member_id == "player"
+					for character_value in data.get("characters", []):
+						if character_value is Dictionary and str(character_value.get("id", "")) == member_id:
+							member_found = true
+							break
+					if not member_found:
+						errors.append("Group " + group_id + " references unknown member " + member_id + ".")
+	var world_rules: Variant = data.get("world_management", {})
+	if not world_rules is Dictionary:
+		errors.append("world_management must be an object.")
+	else:
+		var actor_rules: Variant = world_rules.get("actors", {})
+		if not actor_rules is Dictionary:
+			errors.append("world_management.actors must be an object.")
+		else:
+			for actor_id_value in actor_rules:
+				var actor_id := str(actor_id_value)
+				var actor_found := false
+				for character_value in data.get("characters", []):
+					if character_value is Dictionary and str(character_value.get("id", "")) == actor_id:
+						actor_found = true
+						break
+				var permissions: Variant = actor_rules[actor_id_value]
+				if not _valid_id(actor_id) or not actor_found or not permissions is Dictionary:
+					errors.append("world_management actor " + actor_id + " must reference a character and contain permission flags.")
+					continue
+				for permission_id in permissions:
+					var permission_key := str(permission_id)
+					if permission_key in ["character_management", "group_management"]:
+						if not permissions[permission_id] is bool:
+							errors.append("Invalid world-management permission for actor " + actor_id + ": " + permission_key)
+					elif permission_key in ["characters", "groups"]:
+						var operation_permissions: Variant = permissions[permission_id]
+						if not operation_permissions is Dictionary:
+							errors.append("World-management operations for actor " + actor_id + " must be an object.")
+							continue
+						var valid_operations: Array = ["create", "update", "remove"] if permission_key == "characters" else ["create", "update", "add_member", "remove_member", "delete"]
+						for operation_id in operation_permissions:
+							if not str(operation_id) in valid_operations or not operation_permissions[operation_id] is bool:
+								errors.append("Invalid world-management operation for actor " + actor_id + ": " + str(operation_id))
+					else:
+						errors.append("Unknown world-management permission for actor " + actor_id + ": " + permission_key)
+	var npc_profiles: Variant = data.get("npc_profiles", [])
+	if not npc_profiles is Array:
+		errors.append("npc_profiles must be an array.")
+		return
+	var npc_ids: Dictionary = {}
+	for npc_value in npc_profiles:
+		if not npc_value is Dictionary:
+			errors.append("NPC profiles must be objects.")
+			continue
+		var npc: Dictionary = npc_value
+		var npc_id := str(npc.get("id", ""))
+		if not _valid_id(npc_id) or npc_ids.has(npc_id):
+			errors.append("NPC profile ID is invalid or duplicated: " + npc_id)
+		npc_ids[npc_id] = true
+		var character_found := false
+		for character_value in data.get("characters", []):
+			if character_value is Dictionary and str(character_value.get("id", "")) == npc_id:
+				character_found = true
+				break
+		if not character_found:
+			errors.append("NPC profile " + npc_id + " must reference a declared character.")
+		if str(npc.get("role", "")) == "hacker":
+			var hacker_conversation_id := str(npc.get("conversation_id", ""))
+			var hacker_conversation_found := false
+			for conversation_value in data.get("conversations", []):
+				if conversation_value is Dictionary and str(conversation_value.get("id", "")) == hacker_conversation_id:
+					hacker_conversation_found = true
+					break
+			if not _valid_id(hacker_conversation_id) or not hacker_conversation_found:
+				errors.append("Hacker NPC " + npc_id + " requires a valid episode conversation_id.")
+		var abilities: Variant = npc.get("abilities", {})
+		var access: Variant = npc.get("access", {})
+		if not abilities is Dictionary or not access is Dictionary:
+			errors.append("NPC profile " + npc_id + " requires abilities and access objects.")
+			continue
+		for ability_id in abilities.keys():
+			if not str(ability_id) in VALID_HACKER_ABILITIES or not abilities[ability_id] is bool:
+				errors.append("NPC " + npc_id + " has an unknown or invalid ability flag: " + str(ability_id))
+		for access_key in ["conversation_ids", "character_ids", "file_ids"]:
+			if access.has(access_key) and not access[access_key] is Array:
+				errors.append("NPC " + npc_id + " access." + access_key + " must be an array.")
+		if access.has("deleted_messages") and not access["deleted_messages"] is bool:
+			errors.append("NPC " + npc_id + " access.deleted_messages must be a boolean.")
+		if npc.has("enabled") and not npc["enabled"] is bool:
+			errors.append("NPC " + npc_id + " enabled must be a boolean.")
 
 func _validate_media_references(value: Variant, errors: Array[String]) -> void:
 	if value == null:

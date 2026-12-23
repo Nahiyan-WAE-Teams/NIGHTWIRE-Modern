@@ -121,3 +121,20 @@ The UI may show pending feedback, but must not mutate authoritative currency, st
 - [x] UI-to-engine contract is reviewed and frozen in `docs/UI_ENGINE_MAPPING.md`.
 
 Engine implementation may begin against this frozen contract. Physical-device checks and external integrations remain release/integration gates; they do not authorize speculative UI redesign or early APK exports.
+
+
+### Episode-driven characters, groups and hacker NPC
+- The episode defines the initial character catalogue and optional group catalogue. Stable IDs are the only identity; display names and portraits may change.
+- Character and group mutations are declarative actions. Supported actions: create/update/remove character; create/update/add-member/remove-member/delete group. Each operation is independently permission-gated by episode `world_management` rules.
+- Mutations are committed to episode-scoped runtime/save overlays. They never rewrite the installed episode package. Deleted entities are tombstoned; group membership is reconciled when a character is removed.
+- NPC profiles are attached to declared characters. A hacker NPC is identified by an episode-defined profile, not by a hardcoded character name. Its abilities are individually enabled by the episode.
+- Hacker access is bounded by both ability flags and explicit conversation/character scope. Live monitoring and deleted-message recovery require their own permissions. Missing permissions fail closed.
+- Hacker intelligence is delivered to an episode-defined conversation and emitted as a runtime event for UI presentation. The UI must not independently fetch or inspect conversations.
+- Hacker abilities operate only on fictional episode content. No real device, account, or network access is exposed.
+- UI surfaces consume the current character/group snapshots and world-change events. They never mutate the world directly; they submit commands or display episode events.
+
+### World and NPC command/effect vocabulary
+- Command: `world.action` with actor ID and a typed action payload.
+- Episode effects: `world_action` and `hacker_action`, with an explicit actor ID for hacker operations.
+- Hacker action types currently include `hacker.reveal_conversation`, `hacker.replay_messages`, `hacker.search_conversations`, `hacker.send_message` and `hacker.notify`.
+- Unknown action types, missing actor profiles, disabled abilities, out-of-scope targets, duplicate IDs and invalid group members are rejected.

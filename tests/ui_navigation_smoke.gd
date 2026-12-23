@@ -78,6 +78,27 @@ func _run() -> void:
 	root.add_child(app)
 	await process_frame
 
+	# Exercise responsive spacing against representative Android logical viewports.
+	var viewport_cases: Array[Vector2] = [
+		Vector2(320, 568),
+		Vector2(360, 640),
+		Vector2(360, 800),
+		Vector2(393, 873),
+		Vector2(432, 960),
+		Vector2(480, 1066),
+		Vector2(720, 1280),
+		Vector2(1080, 2400)
+	]
+	for viewport_case in viewport_cases:
+		var scale := float(app.call("_responsive_scale_for", viewport_case))
+		if scale < 0.80 or scale > 1.15 or is_nan(scale) or is_inf(scale):
+			_fail("Responsive UI scale is outside safe bounds for viewport %s: %s" % [viewport_case, scale])
+			return
+	if not is_equal_approx(float(app.call("_responsive_scale_for", Vector2(480, 1066))), 1.0):
+		_fail("Reference viewport must retain a 1.0 UI scale")
+		return
+	print("ANDROID_RESPONSIVE_VIEWPORT_SCALE_OK")
+
 	app.call("configure_episode_features", {
 		"puzzle": "included_locked",
 		"webfox": "unlocked",
@@ -367,6 +388,18 @@ func _run() -> void:
 		_fail("Group chat participant and system messages did not use the shared chat renderer")
 		return
 	print("GROUP_CHAT_RENDERER_OK")
+	app.call("configure_world_state", [
+		{"id": "unknown_hacker", "name": "UNKNOWN", "contact_visible": false, "conversation_id": "hacker_chat", "status": "online"}
+	], [
+		{"id": "dynamic_group", "name": "Private Group", "members": ["player", "mara"], "visible_in_messenger": true}
+	])
+	app.call("present_hacker_intelligence", {"actor_id": "unknown_hacker", "delivery_conversation_id": "hacker_chat"})
+	app.call("show_screen", "home")
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "UNKNOWN") or not _contains_text(app.get("root_layer"), "New intelligence received") or not _contains_text(app.get("root_layer"), "Private Group"):
+		_fail("Episode-created group or hidden hacker contact did not appear in Messenger at the correct time.")
+		return
+	print("HACKER_CONTACT_REVEAL_UI_OK")
 
 	app.call("configure_character_profile", {
 		"name": "Test Character",
@@ -854,6 +887,32 @@ func _run() -> void:
 		_fail("Stopping one participant typing event must preserve the other active participant")
 		return
 	app.call("stop_episode_typing_event", "dan")
+	app.call("configure_typing_capabilities", {
+		"eric": {"typing_test_chat": true},
+		"dan": {"another_chat": true}
+	})
+	app.call("present_episode_typing_event", {
+		"participant_id": "eric",
+		"participant_name": "Eric",
+		"conversation_id": "typing_test_chat",
+		"active": true,
+		"delay_seconds": 0.0,
+		"duration_seconds": 0.0
+	})
+	app.call("present_episode_typing_event", {
+		"participant_id": "dan",
+		"participant_name": "Dan",
+		"conversation_id": "typing_test_chat",
+		"active": true,
+		"delay_seconds": 0.0,
+		"duration_seconds": 0.0
+	})
+	await create_timer(0.05).timeout
+	var scoped_typing: Dictionary = app.get("active_typing_participants")
+	if scoped_typing.size() != 1 or not scoped_typing.has("eric"):
+		_fail("Conversation-scoped typing permissions must allow Eric here and deny Dan here.")
+		return
+	app.call("stop_episode_typing_event", "eric")
 	print("EPISODE_TYPING_EVENTS_OK")
 
 	# Attachment rendering is driven by an episode file catalogue + an eligible transfer event.
@@ -1146,12 +1205,49 @@ func _run() -> void:
 	app.call("_close_drawer")
 	await create_timer(0.35).timeout
 
-	# Exercise the responsive canvas at compact, reference and tall portrait logical sizes.
+	# Exercise compact, reference and tall portrait logical sizes, including the dialer.
 	var window := app.get_window()
 	var original_scale_size := window.content_scale_size
-	for layout_size in [Vector2i(360, 800), Vector2i(480, 1066), Vector2i(432, 960)]:
+	var original_window_size := window.size
+	app.call("configure_episode_features", {
+		"puzzle": "unlocked", "webfox": "unlocked", "map": "unlocked",
+		"gallery": "unlocked", "character_profiles": "unlocked",
+		"media_folders": "unlocked", "calls": "unlocked",
+		"achievements": "unlocked", "stories": "unlocked"
+	})
+	app.set("active_attachment", {"filename": "responsive_test.bin", "category": "unknown", "asset": "", "transfer_event": {"status": "delivered"}})
+	for layout_size in [Vector2i(320, 568), Vector2i(360, 640), Vector2i(360, 800), Vector2i(480, 1066), Vector2i(432, 960)]:
+		window.size = layout_size
 		window.content_scale_size = layout_size
-		for layout_screen in ["home", "chat", "profile", "apps", "shop"]:
+		await process_frame
+		await process_frame
+		var expected_key_size: Vector2 = app.call("_responsive_dialer_key_size", Vector2(layout_size))
+		if expected_key_size.x * 3.0 + 2.0 * 8.0 > float(layout_size.x) - 32.0 or expected_key_size.y < 40.0 or expected_key_size.y > 68.0:
+			_fail("Responsive dialer key dimensions exceed compact viewport constraints at %s" % str(layout_size))
+			return
+		if layout_size == Vector2i(320, 568):
+			var long_choice_list: Array[Dictionary] = []
+			for choice_index in range(10):
+				long_choice_list.append({"id": "choice_%d" % choice_index, "text": "Response option %d" % choice_index, "cost_type": "free"})
+			NightwireUIOverlays.show_episode_choice_sheet(app.get("choice_layer"), long_choice_list, func(_choice: Dictionary): return true)
+			await create_timer(0.35).timeout
+			await process_frame
+			var choice_layer := app.get("choice_layer") as CanvasLayer
+			var choice_sheet := choice_layer.get_child(1) as Control
+			var choice_margin := choice_sheet.get_child(0) as MarginContainer
+			var choice_body := choice_margin.get_child(0) as VBoxContainer
+			var choice_scroll := choice_body.get_child(1) as ScrollContainer
+			var choice_viewport := app.get_viewport().get_visible_rect().size
+			var sheet_rect := choice_sheet.get_global_rect()
+			if choice_scroll.size.y <= 0.0 or sheet_rect.position.y < -2.0 or sheet_rect.end.y > choice_viewport.y + 2.0:
+				_fail("Long episode choice sheet bounds invalid: scroll=%s sheet=%s viewport=%s" % [str(choice_scroll.size), str(sheet_rect), str(choice_viewport)])
+				return
+			if (choice_scroll.get_child(0) as VBoxContainer).get_child_count() != 10:
+				_fail("Responsive choice sheet lost episode-authored options")
+				return
+			NightwireUIOverlays.close(choice_layer)
+			await create_timer(0.35).timeout
+		for layout_screen in ["splash", "title", "consent", "home", "chat", "profile", "customize", "apps", "settings", "shop", "call", "puzzle", "webfox", "map", "achievements", "story", "gallery", "character_profile", "media_folder", "attachment_viewer", "incoming_call", "active_call", "outgoing_call", "scripted_call", "voicemail"]:
 			app.call("show_screen", layout_screen)
 			await process_frame
 			var viewport_size := app.get_viewport().get_visible_rect().size
@@ -1161,9 +1257,21 @@ func _run() -> void:
 				_fail("Responsive layout produced an empty viewport or page at %s on %s" % [str(layout_size), layout_screen])
 				return
 			if page.size.x > viewport_size.x + 2.0 or page.size.y > viewport_size.y + 2.0:
-				_fail("Screen root exceeded its viewport at %s on %s" % [str(layout_size), layout_screen])
+				var child_metrics := PackedStringArray()
+				for page_child in page.get_children():
+					child_metrics.append("%s min=%s size=%s" % [page_child.name, str(page_child.get_combined_minimum_size()), str(page_child.size)])
+				_fail("Screen root exceeded its viewport at %s on %s: page=%s viewport=%s min=%s children=%s" % [str(layout_size), layout_screen, str(page.size), str(viewport_size), str(page.get_combined_minimum_size()), "; ".join(child_metrics)])
 				return
+			if layout_screen == "call":
+				var dialer_center := page.get_child(2) as CenterContainer
+				var dialer_grid := dialer_center.get_child(0) as GridContainer
+				for key_button in dialer_grid.get_children():
+					var key_rect := (key_button as Control).get_global_rect()
+					if key_rect.position.x < -2.0 or key_rect.end.x > viewport_size.x + 2.0:
+						_fail("Dialer key extends beyond the viewport at %s" % str(layout_size))
+						return
 	window.content_scale_size = original_scale_size
+	window.size = original_window_size
 	await process_frame
 	print("RESPONSIVE_PORTRAIT_LAYOUT_SMOKE_OK")
 
