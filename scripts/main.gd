@@ -1073,8 +1073,8 @@ func _build_home(body: VBoxContainer) -> void:
 		for story_value in episode_stories:
 			var story: Dictionary = story_value
 			var story_button := Button.new()
-			story_button.flat = true
 			story_button.custom_minimum_size = Vector2(76, 82)
+			NightwireUITheme.style_button(story_button, Color("#F2E8D5"), Color("#303545"), 76.0)
 			story_button.text = "◉\n" + str(story.get("name", "Story"))
 			story_button.add_theme_color_override("font_color", Color("#303545"))
 			story_button.pressed.connect(func():
@@ -1100,9 +1100,7 @@ func _build_home(body: VBoxContainer) -> void:
 		var row_button := Button.new()
 		row_button.custom_minimum_size.y = 88
 		row_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row_button.flat = true
-		row_button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-		row_button.add_theme_stylebox_override("hover", _flat(Color("#F3F4F7"), 0))
+		NightwireUITheme.style_button(row_button, Color("#FFFFFF"), Color("#242633"), 88.0)
 		row_button.pressed.connect(func():
 			var conversation_id := str(conversation_copy.get("id", ""))
 			if is_instance_valid(episode_runtime) and not episode_runtime.active_episode_id.is_empty():
@@ -2658,10 +2656,7 @@ func _call_action_button(parent: Control, symbol: String, tint: Color, x: float,
 	button.anchor_top = y
 	button.anchor_bottom = y + 0.08
 	button.add_theme_font_size_override("font_size", 32)
-	button.add_theme_color_override("font_color", WHITE)
-	button.add_theme_stylebox_override("normal", _flat(tint, 16))
-	button.add_theme_stylebox_override("hover", _flat(tint.lightened(0.08), 16))
-	button.add_theme_stylebox_override("pressed", _flat(tint.darkened(0.12), 16))
+	NightwireUITheme.style_button(button, tint, WHITE, 72.0)
 	button.pressed.connect(action)
 	parent.add_child(button)
 	if not caption.is_empty():
