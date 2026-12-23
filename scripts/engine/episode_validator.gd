@@ -191,16 +191,23 @@ func _validate_world_config(data: Dictionary, errors: Array[String]) -> void:
 		if not _valid_id(npc_id) or npc_ids.has(npc_id):
 			errors.append("NPC profile ID is invalid or duplicated: " + npc_id)
 		npc_ids[npc_id] = true
-		if not data.get("characters", []).any(func(character): return character is Dictionary and str(character.get("id", "")) == npc_id):
+		var character_found := false
+		for character_value in data.get("characters", []):
+			if character_value is Dictionary and str(character_value.get("id", "")) == npc_id:
+				character_found = true
+				break
+		if not character_found:
 			errors.append("NPC profile " + npc_id + " must reference a declared character.")
-		if not npc.get("abilities", {}) is Dictionary or not npc.get("access", {}) is Dictionary:
+		var abilities: Variant = npc.get("abilities", {})
+		var access: Variant = npc.get("access", {})
+		if not abilities is Dictionary or not access is Dictionary:
 			errors.append("NPC profile " + npc_id + " requires abilities and access objects.")
 			continue
-		for ability_id in npc.get("abilities", {}).keys():
-			if not _valid_id(str(ability_id)) or not npc.abilities[ability_id] is bool:
+		for ability_id in abilities.keys():
+			if not _valid_id(str(ability_id)) or not abilities[ability_id] is bool:
 				errors.append("NPC " + npc_id + " has an invalid ability flag: " + str(ability_id))
 		for access_key in ["conversation_ids", "character_ids"]:
-			if npc.access.has(access_key) and not npc.access[access_key] is Array:
+			if access.has(access_key) and not access[access_key] is Array:
 				errors.append("NPC " + npc_id + " access." + access_key + " must be an array.")
 
 func _validate_media_references(value: Variant, errors: Array[String]) -> void:
