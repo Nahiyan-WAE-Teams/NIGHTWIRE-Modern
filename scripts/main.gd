@@ -778,6 +778,14 @@ func _responsive_scale_for(viewport_size: Vector2) -> float:
 	return clampf(minf(width_scale, height_scale), 0.80, 1.15)
 
 
+func _responsive_dialer_key_size(viewport_size: Vector2) -> Vector2:
+	# Reserve horizontal room for the page safe area and keypad gaps. On
+	# short phones, shrink key height before the keypad pushes the nav off-screen.
+	var key_width := clampf((viewport_size.x - 64.0) / 3.0, 56.0, 92.0)
+	var key_height := clampf((viewport_size.y - 360.0) / 4.0, 48.0, 68.0)
+	return Vector2(key_width, key_height)
+
+
 func _apply_safe_area(target: Control) -> void:
 	if not is_instance_valid(target):
 		return
@@ -808,8 +816,8 @@ func _popup_dialog_responsive(dialog: AcceptDialog, preferred_size: Vector2i) ->
 	# Godot popup sizes are logical viewport units. Clamp them so fixed design
 	# dimensions cannot push dialogs beyond compact Android screens.
 	var available := get_viewport_rect().size - Vector2(32.0, 48.0)
-	var safe_width := maxf(220.0, available.x)
-	var safe_height := maxf(180.0, available.y)
+	var safe_width := maxf(1.0, available.x)
+	var safe_height := maxf(1.0, available.y)
 	var popup_size := Vector2i(
 		int(round(minf(float(preferred_size.x), safe_width))),
 		int(round(minf(float(preferred_size.y), safe_height)))
@@ -2808,15 +2816,17 @@ func _build_dialer_screen(page: VBoxContainer) -> void:
 	page.add_child(center)
 	var grid := GridContainer.new()
 	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 16)
-	grid.add_theme_constant_override("v_separation", 12)
+	var viewport_size := get_viewport_rect().size
+	var key_size := _responsive_dialer_key_size(viewport_size)
+	grid.add_theme_constant_override("h_separation", int(round(clampf(viewport_size.x * 0.025, 8.0, 12.0))))
+	grid.add_theme_constant_override("v_separation", int(round(clampf(viewport_size.y * 0.014, 6.0, 9.0))))
 	center.add_child(grid)
 	var keys := ["1","2","3","4","5","6","7","8","9","*","0","#"]
 	var letters := ["","ABC","DEF","GHI","JKL","MNO","PQRS","TUV","WXYZ","","+",""]
 	for i in range(keys.size()):
 		var key: String = str(keys[i])
 		var b := _button(key + "\n" + str(letters[i]), FIELD, func(): call_number.text += key)
-		b.custom_minimum_size = Vector2(92, 68)
+		b.custom_minimum_size = key_size
 		b.add_theme_color_override("font_color", Color("#353846"))
 		grid.add_child(b)
 	var dialer_actions := HBoxContainer.new()
