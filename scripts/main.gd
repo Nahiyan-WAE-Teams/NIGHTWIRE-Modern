@@ -782,7 +782,7 @@ func _responsive_dialer_key_size(viewport_size: Vector2) -> Vector2:
 	# Reserve horizontal room for the page safe area and keypad gaps. On
 	# short phones, shrink key height before the keypad pushes the nav off-screen.
 	var key_width := clampf((viewport_size.x - 64.0) / 3.0, 56.0, 92.0)
-	var key_height := clampf((viewport_size.y - 360.0) / 4.0, 48.0, 68.0)
+	var key_height := clampf((viewport_size.y - 392.0) / 4.0, 40.0, 68.0)
 	return Vector2(key_width, key_height)
 
 
@@ -2808,7 +2808,7 @@ func _build_dialer_screen(page: VBoxContainer) -> void:
 	call_number.placeholder_text = "Enter phone number"
 	call_number.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	call_number.add_theme_font_size_override("font_size", 22)
-	call_number.custom_minimum_size.y = 64
+	call_number.custom_minimum_size.y = 52
 	call_number.add_theme_stylebox_override("normal", _flat(WHITE, 0))
 	page.add_child(call_number)
 	var center := CenterContainer.new()
@@ -2836,7 +2836,7 @@ func _build_dialer_screen(page: VBoxContainer) -> void:
 		if not call_number.text.is_empty():
 			call_number.text = call_number.text.substr(0, call_number.text.length() - 1)
 	)
-	delete_key.custom_minimum_size = Vector2(58, 58)
+	delete_key.custom_minimum_size = Vector2(52, 48)
 	delete_key.add_theme_color_override("font_color", Color("#343846"))
 	dialer_actions.add_child(delete_key)
 	var call_btn := _button("☎", GREEN, func():
@@ -2849,10 +2849,10 @@ func _build_dialer_screen(page: VBoxContainer) -> void:
 			else:
 				_start_configured_player_call(configured_contact)
 	)
-	call_btn.custom_minimum_size = Vector2(76, 76)
+	call_btn.custom_minimum_size = Vector2(64, 60)
 	dialer_actions.add_child(call_btn)
 	var clear_key := _button("CLEAR", Color("#E4E6EC"), func(): call_number.clear())
-	clear_key.custom_minimum_size = Vector2(68, 58)
+	clear_key.custom_minimum_size = Vector2(60, 48)
 	clear_key.add_theme_color_override("font_color", Color("#343846"))
 	dialer_actions.add_child(clear_key)
 	page.add_child(dialer_actions)
