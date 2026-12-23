@@ -172,7 +172,7 @@ func _run() -> void:
 	print("EPISODE_CROSS_REFERENCE_VALIDATION_OK")
 	var manifest_result := validator.validate_manifest({
 		"manifest_version": 1,
-		"episodes": [{"id": "episode_smoke", "version": "1.0.0", "released": true, "schema_version": 1, "package": "episodes/episode_smoke"}]
+		"episodes": [{"id": "episode_smoke", "version": "1.0.0", "released": true, "schema_version": 1, "package": "episodes/episode_smoke/episode.json", "checksum": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "minimum_engine_version": "1.0.0"}]
 	})
 	if not bool(manifest_result.get("ok", false)):
 		_fail("Valid release manifest was rejected")
