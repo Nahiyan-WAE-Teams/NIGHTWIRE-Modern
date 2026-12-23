@@ -1257,7 +1257,10 @@ func _run() -> void:
 				_fail("Responsive layout produced an empty viewport or page at %s on %s" % [str(layout_size), layout_screen])
 				return
 			if page.size.x > viewport_size.x + 2.0 or page.size.y > viewport_size.y + 2.0:
-				_fail("Screen root exceeded its viewport at %s on %s: page=%s viewport=%s min=%s" % [str(layout_size), layout_screen, str(page.size), str(viewport_size), str(page.get_combined_minimum_size())])
+				var child_metrics := PackedStringArray()
+				for page_child in page.get_children():
+					child_metrics.append("%s min=%s size=%s" % [page_child.name, str(page_child.get_combined_minimum_size()), str(page_child.size)])
+				_fail("Screen root exceeded its viewport at %s on %s: page=%s viewport=%s min=%s children=%s" % [str(layout_size), layout_screen, str(page.size), str(viewport_size), str(page.get_combined_minimum_size()), "; ".join(child_metrics)])
 				return
 			if layout_screen == "call":
 				var dialer_center := page.get_child(2) as CenterContainer
