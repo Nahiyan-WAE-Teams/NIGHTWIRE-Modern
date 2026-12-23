@@ -329,6 +329,10 @@ func _run() -> void:
 	var premium_conversations: Array = runtime.active_episode.get("conversations", [])
 	premium_conversations[0]["choice_prompts"] = premium_prompts
 	runtime.active_episode["conversations"] = premium_conversations
+	var advanced_prompt_view := runtime.open_conversation("intro_chat")
+	if str(advanced_prompt_view.get("choice_prompt_id", "")) != "premium_prompt":
+		_fail("Opening a conversation must advance past completed prompts to the next unanswered prompt.")
+		return
 	var poor_premium_choice := runtime.submit_command({
 		"command_id": "choice-premium-poor",
 		"command_type": "choice.submit",
