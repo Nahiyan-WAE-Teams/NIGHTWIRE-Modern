@@ -18,6 +18,7 @@ var player_state: NightwirePlayerState = NightwirePlayerState.new()
 var validator: NightwireEpisodeValidator = NightwireEpisodeValidator.new()
 var condition_evaluator: NightwireConditionEvaluator = NightwireConditionEvaluator.new()
 var package_store: NightwireEpisodePackageStore = NightwireEpisodePackageStore.new()
+var release_client: NightwireEpisodeReleaseClient
 var save_service: NightwireSaveService = NightwireSaveService.new()
 var command_router: NightwireCommandRouter = NightwireCommandRouter.new()
 var effect_executor: NightwireEffectExecutor = NightwireEffectExecutor.new()
@@ -45,6 +46,9 @@ func _ready() -> void:
 	call_system.name = "EpisodeCallSystem"
 	add_child(call_system)
 	call_system.state_changed.connect(_on_call_state_changed)
+	release_client = NightwireEpisodeReleaseClient.new()
+	release_client.name = "EpisodeReleaseClient"
+	add_child(release_client)
 	world_director.world_changed.connect(_on_world_changed)
 	world_director.intelligence_revealed.connect(_on_hacker_intelligence_revealed)
 	if session_id.is_empty():
@@ -78,6 +82,23 @@ func activate_episode(episode_data: Dictionary) -> Dictionary:
 	episode_activated.emit(active_episode_id, str(active_episode.get("version", "")))
 	_dispatch_trigger("on_episode_start", {"episode_id": active_episode_id})
 	return {"status": "accepted", "episode_id": active_episode_id, "session_id": session_id}
+
+
+## Endpoint is supplied by deployment configuration; never embed repository credentials.
+func configure_episode_release_service(endpoint: String, client_engine_version: String) -> Dictionary:
+	if not is_instance_valid(release_client):
+		return _reject("release_client_unavailable", "Episode release client is unavailable.")
+	return release_client.configure(endpoint, client_engine_version)
+
+func refresh_episode_catalogue() -> Dictionary:
+	if not is_instance_valid(release_client):
+		return _reject("release_client_unavailable", "Episode release client is unavailable.")
+	return release_client.refresh_catalogue()
+
+func download_released_episode(episode_id: String) -> Dictionary:
+	if not is_instance_valid(release_client):
+		return _reject("release_client_unavailable", "Episode release client is unavailable.")
+	return release_client.download_episode(episode_id)
 
 func activate_installed_episode(episode_id: String) -> Dictionary:
 	var loaded := package_store.load_installed_episode(episode_id)
