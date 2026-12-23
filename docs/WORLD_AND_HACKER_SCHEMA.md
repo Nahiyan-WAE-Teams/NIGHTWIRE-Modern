@@ -181,3 +181,17 @@ A granted ability does not bypass access scope. Live monitoring requires its sep
 ## Typing permissions
 
 Typing capabilities are episode-authored under `typing_capabilities`. Each character ID maps either to a boolean (global permission) or to a conversation-ID map of booleans (conversation-scoped permission). Missing entries deny typing. An active `start_typing` effect is still required; capability alone never creates an indicator.
+
+```json
+{
+  "typing_capabilities": {
+    "maya": {
+      "maya_chat": true,
+      "group_chat": false
+    },
+    "unknown_hacker": {
+      "hacker_chat": true
+    }
+  }
+}
+```
