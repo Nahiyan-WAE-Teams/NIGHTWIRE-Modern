@@ -1208,6 +1208,7 @@ func _run() -> void:
 	# Exercise compact, reference and tall portrait logical sizes, including the dialer.
 	var window := app.get_window()
 	var original_scale_size := window.content_scale_size
+	var original_window_size := window.size
 	app.call("configure_episode_features", {
 		"puzzle": "unlocked", "webfox": "unlocked", "map": "unlocked",
 		"gallery": "unlocked", "character_profiles": "unlocked",
@@ -1216,7 +1217,9 @@ func _run() -> void:
 	})
 	app.set("active_attachment", {"filename": "responsive_test.bin", "category": "unknown", "asset": "", "transfer_event": {"status": "delivered"}})
 	for layout_size in [Vector2i(320, 568), Vector2i(360, 640), Vector2i(360, 800), Vector2i(480, 1066), Vector2i(432, 960)]:
+		window.size = layout_size
 		window.content_scale_size = layout_size
+		await process_frame
 		await process_frame
 		var expected_key_size: Vector2 = app.call("_responsive_dialer_key_size", Vector2(layout_size))
 		if expected_key_size.x * 3.0 + 2.0 * 8.0 > float(layout_size.x) - 32.0 or expected_key_size.y < 40.0 or expected_key_size.y > 68.0:
@@ -1265,6 +1268,7 @@ func _run() -> void:
 						_fail("Dialer key extends beyond the viewport at %s" % str(layout_size))
 						return
 	window.content_scale_size = original_scale_size
+	window.size = original_window_size
 	await process_frame
 	print("RESPONSIVE_PORTRAIT_LAYOUT_SMOKE_OK")
 
