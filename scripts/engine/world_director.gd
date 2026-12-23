@@ -113,7 +113,23 @@ func execute_action(action: Dictionary, actor_id: String = "episode", context: D
 		"hacker.send_message", "hacker.notify":
 			if not _hacker_has_ability(actor_id, "mission_guidance" if action_type == "hacker.send_message" else "threat_alerts"):
 				return _reject("hacker_ability_denied", "The hacker does not have this episode-enabled ability.")
-			var result := {"status": "accepted", "data": {"actor_id": actor_id, "action": action.duplicate(true)}}
+			var npc: Dictionary = _npc_profiles.get(actor_id, {})
+			var action_data: Dictionary = action.duplicate(true)
+			if action_type == "hacker.send_message":
+				var target_conversation := str(action.get("conversation_id", npc.get("conversation_id", "")))
+				var access: Dictionary = npc.get("access", {})
+				var allowed_conversations: Array = access.get("conversation_ids", [])
+				if target_conversation.is_empty() or (not allowed_conversations.has("*") and not allowed_conversations.has(target_conversation)):
+					return _reject("hacker_access_denied", "The hacker cannot message this conversation.")
+				var target_exists := false
+				for conversation_value in _episode.get("conversations", []):
+					if conversation_value is Dictionary and str(conversation_value.get("id", "")) == target_conversation:
+						target_exists = true
+						break
+				if not target_exists:
+					return _reject("conversation_not_found", "Hacker message destination does not exist.")
+				action_data["conversation_id"] = target_conversation
+			var result := {"status": "accepted", "data": {"actor_id": actor_id, "action": action_data, "delivery_conversation_id": str(npc.get("conversation_id", ""))}}
 			world_changed.emit(action_type, actor_id, result.data)
 			return result
 		_:
@@ -272,6 +288,7 @@ func _hacker_conversation_action(action: Dictionary, actor_id: String, context: 
 		messages = messages.filter(func(message): return not bool(message.get("deleted", false)))
 	var result_data := {
 		"actor_id": actor_id,
+		"delivery_conversation_id": str(_npc_profiles.get(actor_id, {}).get("conversation_id", "")),
 		"conversation_id": conversation_id,
 		"source_participants": conversation.get("participants", []).duplicate(true),
 		"messages": messages.duplicate(true),
