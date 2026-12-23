@@ -601,8 +601,6 @@ func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 					_append_hacker_message(str(action_data.get("conversation_id", "")), actor_id, message_text, {})
 				elif action_type == "hacker.notify":
 					notification_requested.emit(result_data.get("action", {}).get("notification", {}))
-				if is_instance_valid(ui_root) and ui_root.has_method("configure_world_state"):
-					ui_root.call("configure_world_state", world_director.get_characters(), world_director.get_groups())
 			return world_result
 		"unlock_feature":
 			var features: Dictionary = runtime_state.get("features", {})
