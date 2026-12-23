@@ -49,6 +49,29 @@ func _run() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://episodes/smoke_install_fixture/episode.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://episodes/smoke_install_fixture"))
 	print("EPISODE_PACKAGE_INSTALL_CACHE_AND_CHECKSUM_OK")
+	var release_manifest := {
+		"manifest_version": 1,
+		"episodes": [
+			{"id": "episode_released", "version": "1.2.0", "released": true, "schema_version": 1, "package": "episodes/episode_released.json", "checksum": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "minimum_engine_version": "1.0.0"},
+			{"id": "episode_draft", "version": "1.0.0", "released": false, "schema_version": 1, "package": "episodes/episode_draft.json", "checksum": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "minimum_engine_version": "1.0.0"},
+			{"id": "episode_future", "version": "1.0.0", "released": true, "schema_version": 1, "package": "episodes/episode_future.json", "checksum": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "minimum_engine_version": "2.0.0"}
+		]
+	}
+	var catalogue := store.get_released_catalogue(release_manifest, "1.4.0")
+	if str(catalogue.get("status", "")) != "accepted" or int(catalogue.get("count", 0)) != 1 or str(catalogue.get("episodes", [])[0].get("id", "")) != "episode_released":
+		_fail("Release catalogue did not filter unpublished or engine-incompatible episodes.")
+		return
+	var invalid_manifest := release_manifest.duplicate(true)
+	invalid_manifest["episodes"][0]["checksum"] = "not-a-checksum"
+	if bool(store.validator.validate_manifest(invalid_manifest).get("ok", true)):
+		_fail("Release manifest accepted a malformed package checksum.")
+		return
+	invalid_manifest = release_manifest.duplicate(true)
+	invalid_manifest["episodes"][0]["package"] = "../private/episode.json"
+	if bool(store.validator.validate_manifest(invalid_manifest).get("ok", true)):
+		_fail("Release manifest accepted a path traversal package reference.")
+		return
+	print("RELEASE_CATALOGUE_COMPATIBILITY_AND_MANIFEST_SECURITY_OK")
 	var validator := NightwireEpisodeValidator.new()
 	var invalid_episode := episode.duplicate(true)
 	invalid_episode["schema_version"] = 99
