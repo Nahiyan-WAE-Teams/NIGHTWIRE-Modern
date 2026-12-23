@@ -367,6 +367,16 @@ func _run() -> void:
 		_fail("Group chat participant and system messages did not use the shared chat renderer")
 		return
 	print("GROUP_CHAT_RENDERER_OK")
+	app.call("configure_world_state", [
+		{"id": "unknown_hacker", "name": "UNKNOWN", "contact_visible": false, "conversation_id": "hacker_chat", "status": "online"}
+	], [])
+	app.call("present_hacker_intelligence", {"actor_id": "unknown_hacker", "delivery_conversation_id": "hacker_chat"})
+	app.call("show_screen", "home")
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "UNKNOWN") or not _contains_text(app.get("root_layer"), "New intelligence received"):
+		_fail("Episode-hidden hacker contact did not appear in Messenger after revealing intelligence.")
+		return
+	print("HACKER_CONTACT_REVEAL_UI_OK")
 
 	app.call("configure_character_profile", {
 		"name": "Test Character",
