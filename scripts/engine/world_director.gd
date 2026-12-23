@@ -264,6 +264,8 @@ func _hacker_conversation_action(action: Dictionary, actor_id: String, context: 
 		ability = "message_replay"
 	elif action_type == "hacker.search_conversations":
 		ability = "conversation_search"
+	if bool(action.get("live", false)):
+		ability = "live_monitoring"
 	if not _hacker_has_ability(actor_id, ability):
 		return _reject("hacker_ability_denied", "The episode has not granted this hacker ability.")
 	var conversation_id := str(action.get("conversation_id", ""))
@@ -288,12 +290,18 @@ func _hacker_conversation_action(action: Dictionary, actor_id: String, context: 
 				break
 	if conversation.is_empty():
 		return _reject("conversation_not_found", "Conversation does not exist in this episode.")
+	var allowed_characters: Array = access.get("character_ids", [])
+	if not allowed_characters.has("*"):
+		for participant_value in conversation.get("participants", []):
+			var participant_id := str(participant_value)
+			if participant_id != "player" and not allowed_characters.has(participant_id):
+				return _reject("hacker_access_denied", "A conversation participant is outside the hacker's episode-authorized scope.")
+	if bool(access.get("deleted_messages", false)) and not _hacker_has_ability(actor_id, "message_recovery"):
+		return _reject("hacker_ability_denied", "Message recovery is not enabled for this hacker.")
 	var messages: Array = conversation.get("messages", []).duplicate(true)
 	var overrides: Dictionary = context.get("conversation_overrides", {})
 	messages.append_array(overrides.get(conversation_id, {}).get("messages", []).duplicate(true))
-	if action_type == "hacker.replay_messages":
-		messages = messages.filter(func(message): return not bool(message.get("deleted", false)))
-	elif action_type == "hacker.search_conversations":
+	if action_type == "hacker.search_conversations":
 		var needle := str(action.get("query", "")).to_lower()
 		if needle.is_empty():
 			return _reject("invalid_search", "A search phrase is required.")
