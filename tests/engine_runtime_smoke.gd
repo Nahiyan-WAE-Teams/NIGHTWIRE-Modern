@@ -47,6 +47,24 @@ func _run() -> void:
 		_fail("Nested executable episode content must be rejected at every depth.")
 		return
 	invalid_episode = episode.duplicate(true)
+	var test_prompts: Array = invalid_episode["conversations"][0]["choice_prompts"]
+	var test_choices: Array = test_prompts[0]["choices"]
+	test_choices.append({"id": "bad_premium", "text": "Take the shortcut", "cost_type": "premium", "currency_id": "gems", "price": 0})
+	test_prompts[0]["choices"] = test_choices
+	invalid_episode["conversations"][0]["choice_prompts"] = test_prompts
+	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
+		_fail("Premium choices with a zero price must be rejected by episode validation.")
+		return
+	invalid_episode = episode.duplicate(true)
+	test_prompts = invalid_episode["conversations"][0]["choice_prompts"]
+	test_choices = test_prompts[0]["choices"]
+	test_choices.append({"id": "valid_premium", "text": "Take the shortcut", "cost_type": "premium", "currency_id": "gems", "price": 10})
+	test_prompts[0]["choices"] = test_choices
+	invalid_episode["conversations"][0]["choice_prompts"] = test_prompts
+	if not bool(validator.validate_episode(invalid_episode).get("ok", false)):
+		_fail("A correctly configured premium choice was rejected.")
+		return
+	invalid_episode = episode.duplicate(true)
 	invalid_episode["typing_capabilities"] = {"unknown_character": true}
 	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
 		_fail("Typing capabilities must reject undeclared characters.")
