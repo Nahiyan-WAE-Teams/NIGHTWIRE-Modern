@@ -1,0 +1,95 @@
+extends SceneTree
+
+func _initialize() -> void:
+	var file := FileAccess.open("res://tests/fixtures/episodes/episode_smoke/episode.json", FileAccess.READ)
+	if file == null:
+		_fail("Could not open world director fixture.")
+		return
+	var episode: Variant = JSON.parse_string(file.get_as_text())
+	if not episode is Dictionary:
+		_fail("World director fixture is not valid JSON.")
+		return
+	var validator := NightwireEpisodeValidator.new()
+	var validation := validator.validate_episode(episode)
+	if not bool(validation.get("ok", false)):
+		_fail("Episode validator rejected world fixture: " + str(validation.get("errors", [])))
+		return
+
+	var director := NightwireWorldDirector.new()
+	director.configure_episode(episode)
+	var create_group := director.execute_action({
+		"type": "group.create",
+		"group": {"id": "secret_room", "name": "Secret Room", "members": ["player", "mara"]}
+	}, "unknown_hacker")
+	if str(create_group.get("status", "")) != "accepted":
+		_fail("Episode-authorized hacker could not create a group.")
+		return
+	var add_member := director.execute_action({"type": "group.add_member", "group_id": "secret_room", "character_id": "unknown_hacker"}, "unknown_hacker")
+	if str(add_member.get("status", "")) != "accepted":
+		_fail("Hacker could not add a character to a group.")
+		return
+	var remove_member := director.execute_action({"type": "group.remove_member", "group_id": "secret_room", "character_id": "mara"}, "unknown_hacker")
+	if str(remove_member.get("status", "")) != "accepted":
+		_fail("Hacker could not remove a character from a group.")
+		return
+	var update_group := director.execute_action({"type": "group.update", "group_id": "secret_room", "changes": {"name": "Private Investigation"}}, "unknown_hacker")
+	if str(update_group.get("data", {}).get("name", "")) != "Private Investigation":
+		_fail("Episode-authorized group rename failed.")
+		return
+	print("WORLD_GROUP_LIFECYCLE_OK")
+
+	var create_character := director.execute_action({"type": "character.create", "character": {"id": "new_contact", "name": "New Contact"}}, "unknown_hacker")
+	if str(create_character.get("status", "")) != "accepted":
+		_fail("Hacker could not create an episode-authorized character.")
+		return
+	var remove_character := director.execute_action({"type": "character.remove", "character_id": "new_contact"}, "unknown_hacker")
+	if str(remove_character.get("status", "")) != "accepted":
+		_fail("Hacker could not remove a character.")
+		return
+	print("WORLD_CHARACTER_LIFECYCLE_OK")
+
+	var reveal := director.execute_action({"type": "hacker.reveal_conversation", "conversation_id": "intro_chat", "event_id": "test_reveal"}, "unknown_hacker")
+	var revealed_data: Dictionary = reveal.get("data", {})
+	if str(reveal.get("status", "")) != "accepted" or (revealed_data.get("messages", []) as Array).size() != 2:
+		_fail("Hacker did not reveal the authorized conversation including recoverable deleted messages.")
+		return
+	if str(revealed_data.get("delivery_conversation_id", "")) != "hacker_chat":
+		_fail("Hacker intelligence was not routed to its episode-defined player conversation.")
+		return
+	var search := director.execute_action({"type": "hacker.search_conversations", "conversation_id": "intro_chat", "query": "made"}, "unknown_hacker")
+	if str(search.get("status", "")) != "accepted" or (search.get("data", {}).get("messages", []) as Array).size() != 1:
+		_fail("Hacker conversation search returned an unexpected result.")
+		return
+	var unauthorized := director.execute_action({"type": "group.delete", "group_id": "secret_room"}, "mara")
+	if str(unauthorized.get("status", "")) != "rejected":
+		_fail("An NPC without hacker permissions performed a restricted world action.")
+		return
+	print("HACKER_ACCESS_SEARCH_AND_RECOVERY_OK")
+
+	var snapshot := director.snapshot()
+	var restored := NightwireWorldDirector.new()
+	restored.configure_episode(episode, snapshot)
+	if restored.get_groups().size() != director.get_groups().size() or restored.get_characters().size() != director.get_characters().size():
+		_fail("Dynamic character/group state did not restore from saved episode state.")
+		return
+	if (restored.snapshot().get("hacker_intelligence", []) as Array).size() != 2:
+		_fail("Hacker intelligence history did not persist.")
+		return
+	print("WORLD_STATE_PERSISTENCE_OK")
+
+	var restricted_episode: Dictionary = episode.duplicate(true)
+	restricted_episode["npc_profiles"][0]["abilities"]["group_management"] = false
+	var restricted := NightwireWorldDirector.new()
+	restricted.configure_episode(restricted_episode)
+	var denied := restricted.execute_action({"type": "group.create", "group": {"id": "blocked", "name": "Blocked", "members": ["player"]}}, "unknown_hacker")
+	if str(denied.get("status", "")) != "rejected":
+		_fail("Episode-disabled hacker ability was not denied.")
+		return
+	print("EPISODE_ABILITY_PERMISSION_GATE_OK")
+	print("NIGHTWIRE_WORLD_DIRECTOR_TEST: PASS")
+	quit(0)
+
+func _fail(message: String) -> void:
+	push_error(message)
+	print("NIGHTWIRE_WORLD_DIRECTOR_TEST: FAIL")
+	quit(1)
