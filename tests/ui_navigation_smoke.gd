@@ -1205,12 +1205,18 @@ func _run() -> void:
 	app.call("_close_drawer")
 	await create_timer(0.35).timeout
 
-	# Exercise the responsive canvas at compact, reference and tall portrait logical sizes.
+	# Exercise compact, reference and tall portrait logical sizes, including the dialer.
 	var window := app.get_window()
 	var original_scale_size := window.content_scale_size
-	for layout_size in [Vector2i(360, 800), Vector2i(480, 1066), Vector2i(432, 960)]:
+	app.call("configure_episode_features", {"calls": "unlocked"})
+	for layout_size in [Vector2i(320, 568), Vector2i(360, 640), Vector2i(360, 800), Vector2i(480, 1066), Vector2i(432, 960)]:
 		window.content_scale_size = layout_size
-		for layout_screen in ["home", "chat", "profile", "apps", "shop"]:
+		await process_frame
+		var expected_key_size: Vector2 = app.call("_responsive_dialer_key_size", Vector2(layout_size))
+		if expected_key_size.x * 3.0 + 2.0 * 8.0 > float(layout_size.x) - 32.0 or expected_key_size.y < 48.0 or expected_key_size.y > 68.0:
+			_fail("Responsive dialer key dimensions exceed compact viewport constraints at %s" % str(layout_size))
+			return
+		for layout_screen in ["home", "chat", "profile", "apps", "shop", "call"]:
 			app.call("show_screen", layout_screen)
 			await process_frame
 			var viewport_size := app.get_viewport().get_visible_rect().size
@@ -1222,6 +1228,14 @@ func _run() -> void:
 			if page.size.x > viewport_size.x + 2.0 or page.size.y > viewport_size.y + 2.0:
 				_fail("Screen root exceeded its viewport at %s on %s" % [str(layout_size), layout_screen])
 				return
+			if layout_screen == "call":
+				var dialer_center := page.get_child(2) as CenterContainer
+				var dialer_grid := dialer_center.get_child(0) as GridContainer
+				for key_button in dialer_grid.get_children():
+					var key_rect := (key_button as Control).get_global_rect()
+					if key_rect.position.x < -2.0 or key_rect.end.x > viewport_size.x + 2.0:
+						_fail("Dialer key extends beyond the viewport at %s" % str(layout_size))
+						return
 	window.content_scale_size = original_scale_size
 	await process_frame
 	print("RESPONSIVE_PORTRAIT_LAYOUT_SMOKE_OK")
