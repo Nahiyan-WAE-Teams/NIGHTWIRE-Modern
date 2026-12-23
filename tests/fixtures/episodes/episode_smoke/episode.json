@@ -59,7 +59,9 @@
     },
     "actors": {
       "mara": {
-        "group_management": true
+        "groups": {
+          "create": true
+        }
       }
     }
   },
