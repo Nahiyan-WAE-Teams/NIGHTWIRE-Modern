@@ -107,6 +107,45 @@ func _initialize() -> void:
 		_fail("Episode-disabled hacker ability was not denied.")
 		return
 	print("EPISODE_ABILITY_PERMISSION_GATE_OK")
+	var runtime_episode: Dictionary = episode.duplicate(true)
+	runtime_episode["events"].append({
+		"id": "runtime_world_setup",
+		"condition": true,
+		"effects": [
+			{"type": "world_action", "actor_id": "unknown_hacker", "action": {"type": "group.create", "group": {"id": "runtime_group", "name": "Runtime Group", "members": ["player", "mara"]}}}
+		]
+	})
+	runtime_episode["events"].append({
+		"id": "runtime_hacker_reveal",
+		"condition": true,
+		"effects": [
+			{"type": "hacker_action", "actor_id": "unknown_hacker", "action": {"type": "hacker.reveal_conversation", "conversation_id": "intro_chat"}}
+		]
+	})
+	var runtime := NightwireEpisodeRuntime.new()
+	root.add_child(runtime)
+	if str(runtime.activate_episode(runtime_episode).get("status", "")) != "accepted":
+		_fail("Runtime rejected the episode with world and hacker events.")
+		return
+	if str(runtime.dispatch_event("runtime_world_setup").get("status", "")) != "accepted":
+		_fail("Episode event could not create a dynamic group through the runtime.")
+		return
+	if str(runtime.open_conversation("group_runtime_group").get("status", "")) != "accepted":
+		_fail("Runtime could not open a dynamically created group conversation.")
+		return
+	if str(runtime.dispatch_event("runtime_hacker_reveal").get("status", "")) != "accepted":
+		_fail("Episode hacker action did not dispatch through the effect executor.")
+		return
+	var hacker_chat_state: Dictionary = runtime.runtime_state.get("conversation_overrides", {}).get("hacker_chat", {})
+	if (hacker_chat_state.get("messages", []) as Array).size() != 1:
+		_fail("Hacker intelligence was not delivered into the episode-defined hacker conversation.")
+		return
+	if (runtime.runtime_state.get("hacker_intelligence", []) as Array).size() != 1:
+		_fail("Runtime did not persist the hacker's revealed intelligence.")
+		return
+	runtime.deactivate_episode()
+	runtime.queue_free()
+	print("WORLD_DIRECTOR_RUNTIME_INTEGRATION_OK")
 	print("NIGHTWIRE_WORLD_DIRECTOR_TEST: PASS")
 	quit(0)
 
