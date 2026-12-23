@@ -209,8 +209,21 @@ func _validate_world_config(data: Dictionary, errors: Array[String]) -> void:
 					errors.append("world_management actor " + actor_id + " must reference a character and contain permission flags.")
 					continue
 				for permission_id in permissions:
-					if not str(permission_id) in ["character_management", "group_management"] or not permissions[permission_id] is bool:
-						errors.append("Invalid world-management permission for actor " + actor_id + ": " + str(permission_id))
+					var permission_key := str(permission_id)
+					if permission_key in ["character_management", "group_management"]:
+						if not permissions[permission_id] is bool:
+							errors.append("Invalid world-management permission for actor " + actor_id + ": " + permission_key)
+					elif permission_key in ["characters", "groups"]:
+						var operation_permissions: Variant = permissions[permission_id]
+						if not operation_permissions is Dictionary:
+							errors.append("World-management operations for actor " + actor_id + " must be an object.")
+							continue
+						var valid_operations: Array = ["create", "update", "remove"] if permission_key == "characters" else ["create", "update", "add_member", "remove_member", "delete"]
+						for operation_id in operation_permissions:
+							if not str(operation_id) in valid_operations or not operation_permissions[operation_id] is bool:
+								errors.append("Invalid world-management operation for actor " + actor_id + ": " + str(operation_id))
+					else:
+						errors.append("Unknown world-management permission for actor " + actor_id + ": " + permission_key)
 	var npc_profiles: Variant = data.get("npc_profiles", [])
 	if not npc_profiles is Array:
 		errors.append("npc_profiles must be an array.")
