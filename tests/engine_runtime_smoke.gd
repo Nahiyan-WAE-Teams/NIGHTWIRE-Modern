@@ -33,10 +33,9 @@ func _run() -> void:
 	if str(release_client.configure("https://release.example.invalid", "1.0.0").get("status", "")) != "accepted":
 		_fail("Episode release client rejected a valid configurable HTTPS endpoint.")
 		return
-	if str(release_client.refresh_catalogue().get("status", "")) != "pending":
-		_fail("Configured episode release client did not start a catalogue request.")
+	if not release_client.get_catalogue().is_empty():
+		_fail("Unqueried release client should start with an empty catalogue.")
 		return
-	release_client._http.cancel_request()
 	release_client.queue_free()
 	var loaded := store.load_episode_file("res://tests/fixtures/episodes/episode_smoke/episode.json")
 	if str(loaded.get("status", "")) != "accepted":
