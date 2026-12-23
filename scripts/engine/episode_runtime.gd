@@ -332,10 +332,12 @@ func _command_send_message(command: Dictionary, payload: Dictionary) -> Dictiona
 	var overrides: Dictionary = runtime_state.get("conversation_overrides", {})
 	var state: Dictionary = overrides.get(conversation_id, {"messages": []})
 	var messages: Array = state.get("messages", [])
-	messages.append({"id": str(command.get("command_id", "")), "sender_id": "player", "type": "text", "text": message_text, "delivery_state": "queued"})
+	var message := {"id": str(command.get("command_id", "")), "sender_id": "player", "type": "text", "text": message_text, "delivery_state": "queued"}
+	messages.append(message)
 	state["messages"] = messages
 	overrides[conversation_id] = state
 	runtime_state["conversation_overrides"] = overrides
+	_notify_hacker_live_monitors(conversation_id, message)
 	_dispatch_trigger("on_message_sent", {"conversation_id": conversation_id, "message_id": str(command.get("command_id", ""))})
 	return {"status": "accepted", "data": {"conversation_id": conversation_id, "message_count": messages.size()}}
 
@@ -516,10 +518,12 @@ func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 			var overrides: Dictionary = runtime_state.get("conversation_overrides", {})
 			var state: Dictionary = overrides.get(conversation_id, {"messages": []})
 			var messages: Array = state.get("messages", [])
-			messages.append(effect.get("message", {}).duplicate(true))
+			var message_data: Dictionary = effect.get("message", {}).duplicate(true)
+			messages.append(message_data)
 			state["messages"] = messages
 			overrides[conversation_id] = state
 			runtime_state["conversation_overrides"] = overrides
+			_notify_hacker_live_monitors(conversation_id, message_data)
 			return _accept()
 		"show_notification":
 			var notification: Dictionary = effect.get("notification", {}).duplicate(true)
@@ -632,6 +636,24 @@ func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 		_:
 			return _reject("unknown_effect", "Unsupported effect: " + effect_type)
 
+
+func _notify_hacker_live_monitors(conversation_id: String, message: Dictionary) -> void:
+	var conversation := _find_conversation(conversation_id)
+	if conversation.is_empty():
+		return
+	var deliveries := world_director.capture_live_message(
+		conversation_id,
+		message,
+		conversation.get("participants", [])
+	)
+	for intelligence in deliveries:
+		var destination_id := str(intelligence.get("delivery_conversation_id", ""))
+		var sender_id := str(message.get("sender_id", "Unknown"))
+		var message_text := str(message.get("text", message.get("filename", message.get("type", "message"))))
+		var visible_text := "Live intercept from " + sender_id + " in " + str(conversation.get("name", conversation_id)) + ": " + message_text
+		_append_hacker_message(destination_id, str(intelligence.get("actor_id", "")), visible_text, intelligence)
+		if is_instance_valid(ui_root) and ui_root.has_method("present_hacker_intelligence"):
+			ui_root.call_deferred("present_hacker_intelligence", intelligence)
 
 func _append_hacker_message(conversation_id: String, sender_id: String, message_text: String, intelligence: Dictionary) -> void:
 	if conversation_id.is_empty() or _find_conversation(conversation_id).is_empty() or message_text.strip_edges().is_empty():
