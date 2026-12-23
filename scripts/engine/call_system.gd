@@ -18,12 +18,12 @@ func _ready() -> void:
 func start_outgoing(contact: Dictionary) -> Dictionary:
 	if str(contact.get("direction", "player_to_character")) != "player_to_character" or not bool(contact.get("enabled", false)) or not bool(contact.get("available", false)):
 		return _reject("call_unavailable", "This contact is not available for calls.")
-	if is_call_active():
-		interrupt("replaced_by_new_call")
-	_sequence += 1
 	var response_mode := str(contact.get("response_mode", "unavailable"))
 	if not response_mode in ["unavailable", "voicemail", "scripted_answer"]:
 		return _reject("invalid_response_mode", "Call response mode is unsupported.")
+	if is_call_active():
+		interrupt("replaced_by_new_call")
+	_sequence += 1
 	active_call = contact.duplicate(true)
 	active_call["call_id"] = str(contact.get("call_id", "call-" + str(Time.get_ticks_usec()) + "-" + str(_sequence)))
 	active_call["direction"] = "player_to_character"
