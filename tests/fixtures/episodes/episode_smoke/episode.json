@@ -17,7 +17,19 @@
     ]
   },
   "characters": [
-    {"id": "mara", "name": "Mara", "identifier": "M-001"}
+    {"id": "mara", "name": "Mara", "identifier": "M-001"},
+    {"id": "unknown_hacker", "name": "UNKNOWN", "identifier": "U-000", "role": "mysterious_informant"}
+  ],
+  "groups": [],
+  "world_management": {
+    "player": {"character_management": false, "group_management": false},
+    "characters": {"create": true, "update": true, "remove": true},
+    "groups": {"create": true, "update": true, "add_member": true, "remove_member": true, "delete": true}
+  },
+  "npc_profiles": [
+    {"id": "unknown_hacker", "role": "hacker", "enabled": true,
+      "abilities": {"character_management": true, "group_management": true, "conversation_access": true, "message_replay": true, "live_monitoring": true, "conversation_search": true, "message_recovery": true, "contact_intelligence": true, "evidence_discovery": true, "file_intelligence": true, "identity_investigation": true, "threat_alerts": true, "mission_guidance": true, "emergency_intervention": true},
+      "access": {"conversation_ids": ["*"], "character_ids": ["*"], "deleted_messages": true}}
   ],
   "conversations": [
     {
@@ -25,7 +37,8 @@
       "type": "direct",
       "participants": ["player", "mara"],
       "messages": [
-        {"id": "mara_hello", "sender_id": "mara", "type": "text", "text": "You made it."}
+        {"id": "mara_hello", "sender_id": "mara", "type": "text", "text": "You made it."},
+        {"id": "mara_deleted", "sender_id": "mara", "type": "text", "text": "I never sent this.", "deleted": true}
       ],
       "choice_prompts": [
         {
