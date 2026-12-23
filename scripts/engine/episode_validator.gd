@@ -26,6 +26,7 @@ func validate_episode(data: Dictionary) -> Dictionary:
 	_validate_entities(data.get("characters", []), "character", errors)
 	_validate_conversations(data.get("conversations", []), errors)
 	_validate_events(data.get("events", []), errors)
+	_validate_world_config(data, errors)
 	_validate_media_references(data.get("media", []), errors)
 	return {"ok": errors.is_empty(), "errors": errors, "episode_id": str(data.get("id", ""))}
 
@@ -154,6 +155,53 @@ func _validate_events(value: Variant, errors: Array[String]) -> void:
 			seen[event_id] = true
 		if not event.get("effects", []) is Array:
 			errors.append("Event " + event_id + " effects must be an array.")
+
+
+func _validate_world_config(data: Dictionary, errors: Array[String]) -> void:
+	var groups: Variant = data.get("groups", [])
+	if not groups is Array:
+		errors.append("Groups must be an array.")
+	else:
+		var group_ids: Dictionary = {}
+		for group_value in groups:
+			if not group_value is Dictionary:
+				errors.append("Group entries must be objects.")
+				continue
+			var group: Dictionary = group_value
+			var group_id := str(group.get("id", ""))
+			if not _valid_id(group_id) or group_ids.has(group_id):
+				errors.append("Group ID is invalid or duplicated: " + group_id)
+			group_ids[group_id] = true
+			if str(group.get("name", "")).strip_edges().is_empty() or not group.get("members", []) is Array:
+				errors.append("Group " + group_id + " requires a name and members array.")
+	var world_rules: Variant = data.get("world_management", {})
+	if not world_rules is Dictionary:
+		errors.append("world_management must be an object.")
+	var npc_profiles: Variant = data.get("npc_profiles", [])
+	if not npc_profiles is Array:
+		errors.append("npc_profiles must be an array.")
+		return
+	var npc_ids: Dictionary = {}
+	for npc_value in npc_profiles:
+		if not npc_value is Dictionary:
+			errors.append("NPC profiles must be objects.")
+			continue
+		var npc: Dictionary = npc_value
+		var npc_id := str(npc.get("id", ""))
+		if not _valid_id(npc_id) or npc_ids.has(npc_id):
+			errors.append("NPC profile ID is invalid or duplicated: " + npc_id)
+		npc_ids[npc_id] = true
+		if not data.get("characters", []).any(func(character): return character is Dictionary and str(character.get("id", "")) == npc_id):
+			errors.append("NPC profile " + npc_id + " must reference a declared character.")
+		if not npc.get("abilities", {}) is Dictionary or not npc.get("access", {}) is Dictionary:
+			errors.append("NPC profile " + npc_id + " requires abilities and access objects.")
+			continue
+		for ability_id in npc.get("abilities", {}).keys():
+			if not _valid_id(str(ability_id)) or not npc.abilities[ability_id] is bool:
+				errors.append("NPC " + npc_id + " has an invalid ability flag: " + str(ability_id))
+		for access_key in ["conversation_ids", "character_ids"]:
+			if npc.access.has(access_key) and not npc.access[access_key] is Array:
+				errors.append("NPC " + npc_id + " access." + access_key + " must be an array.")
 
 func _validate_media_references(value: Variant, errors: Array[String]) -> void:
 	if value == null:
