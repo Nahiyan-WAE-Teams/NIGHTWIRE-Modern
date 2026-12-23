@@ -174,8 +174,8 @@ func _create_character(value: Variant) -> Dictionary:
 	var character_id := str(character.get("id", ""))
 	if not _valid_id(character_id) or str(character.get("name", "")).strip_edges().is_empty():
 		return _reject("invalid_character", "A stable character ID and name are required.")
-	if _characters.has(character_id) and not bool(_characters[character_id].get("removed", false)):
-		return _reject("character_exists", "That character already exists.")
+	if _characters.has(character_id):
+		return _reject("character_id_reserved", "Character IDs cannot be reused, including after removal.")
 	character.erase("removed")
 	if bool(character.get("contact_visible", false)) and str(character.get("conversation_id", "")).is_empty():
 		character["conversation_id"] = "dm_" + character_id
@@ -218,10 +218,14 @@ func _create_group(value: Variant) -> Dictionary:
 	var members: Variant = group.get("members", [])
 	if not _valid_id(group_id) or str(group.get("name", "")).strip_edges().is_empty() or not members is Array:
 		return _reject("invalid_group", "A stable group ID, name and member list are required.")
-	if _groups.has(group_id) and not bool(_groups[group_id].get("deleted", false)):
-		return _reject("group_exists", "That group already exists.")
+	if _groups.has(group_id):
+		return _reject("group_id_reserved", "Group IDs cannot be reused, including after deletion.")
+	var seen_members: Dictionary = {}
 	for member_value in members:
 		var member_id := str(member_value)
+		if seen_members.has(member_id):
+			return _reject("duplicate_group_member", "Group contains a duplicate member: " + member_id)
+		seen_members[member_id] = true
 		if member_id != "player" and (not _characters.has(member_id) or bool(_characters[member_id].get("removed", false))):
 			return _reject("group_member_not_found", "Group contains an unavailable character: " + member_id)
 	group.erase("deleted")
