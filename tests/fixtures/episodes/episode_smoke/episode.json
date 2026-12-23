@@ -96,16 +96,6 @@
   ],
   "conversations": [
     {
-      "id": "hacker_chat",
-      "type": "direct",
-      "participants": [
-        "player",
-        "unknown_hacker"
-      ],
-      "messages": [],
-      "choice_prompts": []
-    },
-    {
       "id": "intro_chat",
       "type": "direct",
       "participants": [
@@ -151,6 +141,16 @@
           ]
         }
       ]
+    },
+    {
+      "id": "hacker_chat",
+      "type": "direct",
+      "participants": [
+        "player",
+        "unknown_hacker"
+      ],
+      "messages": [],
+      "choice_prompts": []
     }
   ],
   "call_capabilities": {
