@@ -342,7 +342,7 @@ func _run() -> void:
 	var unavailable_premium_choice := runtime.submit_command({
 		"command_id": "choice-premium-unavailable",
 		"command_type": "choice.submit",
-		"payload": {"conversation_id": "intro_chat", "prompt_id": "intro_prompt", "choice_id": "premium_shortcut"}
+		"payload": {"conversation_id": "intro_chat", "prompt_id": "premium_prompt", "choice_id": "premium_shortcut"}
 	})
 	if str(unavailable_premium_choice.get("code", "")) != "purchase_unavailable" or runtime.player_state.get_currency("gems") != gems_before_premium or runtime.player_state.has_episode_choice("episode_smoke", "intro_chat", "premium_prompt", "premium_shortcut"):
 		_fail("Unconnected premium billing must not deduct currency or commit the choice.")
