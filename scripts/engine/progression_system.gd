@@ -14,7 +14,7 @@ func claim_reward(episode: Dictionary, player_state: NightwirePlayerState, rewar
 	if not bool(reward.get("claimable", false)) or not evaluator.evaluate(reward.get("condition", true), context):
 		return _reject("reward_unavailable", "Reward is not currently claimable.")
 	var payload_value: Variant = reward.get("payload", {})
-	var validation := _validate_payload(payload_value)
+	var validation := _validate_payload(payload_value, player_state)
 	if str(validation.get("status", "")) != "accepted":
 		return validation
 	var payload: Dictionary = payload_value
@@ -34,7 +34,7 @@ func claim_achievement(episode: Dictionary, player_state: NightwirePlayerState, 
 	if not bool(achievement.get("completed", false)) or not evaluator.evaluate(achievement.get("condition", true), context):
 		return _reject("achievement_incomplete", "Achievement is not complete.")
 	var payload_value: Variant = achievement.get("payload", {})
-	var validation := _validate_payload(payload_value)
+	var validation := _validate_payload(payload_value, player_state)
 	if str(validation.get("status", "")) != "accepted":
 		return _reject("invalid_achievement_payload", str(validation.get("message", "Achievement reward payload is invalid.")))
 	var payload: Dictionary = payload_value
@@ -44,7 +44,7 @@ func claim_achievement(episode: Dictionary, player_state: NightwirePlayerState, 
 
 ## Validate the complete transaction before mutating player state. A malformed final
 ## field must never leave earlier currency or inventory grants partially applied.
-func _validate_payload(value: Variant) -> Dictionary:
+func _validate_payload(value: Variant, player_state: NightwirePlayerState = null) -> Dictionary:
 	if not value is Dictionary:
 		return _reject("invalid_reward_payload", "Reward payload must be an object.")
 	var payload: Dictionary = value
@@ -55,8 +55,10 @@ func _validate_payload(value: Variant) -> Dictionary:
 		return _reject("invalid_reward_payload", "Reward currencies, items, and progress must use the correct data types.")
 	for currency_id in currencies.keys():
 		var amount: Variant = currencies[currency_id]
-		if str(currency_id).strip_edges().is_empty() or not (amount is int or amount is float) or not is_finite(float(amount)) or float(amount) < 0.0 or floorf(float(amount)) != float(amount):
+		if str(currency_id).strip_edges().is_empty() or not (amount is int or amount is float) or not is_finite(float(amount)) or float(amount) < 0.0 or float(amount) > 2147483647.0 or floorf(float(amount)) != float(amount):
 			return _reject("invalid_reward_payload", "Reward currency payload is invalid.")
+		if player_state != null and float(amount) > float(2147483647 - player_state.get_currency(str(currency_id))):
+			return _reject("invalid_reward_payload", "Reward would exceed the supported currency balance.")
 	for item_id in items:
 		if not item_id is String or str(item_id).strip_edges().is_empty():
 			return _reject("invalid_reward_payload", "Reward item payload is invalid.")
