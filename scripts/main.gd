@@ -1306,11 +1306,11 @@ func _build_home(body: VBoxContainer) -> void:
 	for conversation_value in messenger_conversations:
 		var conversation: Dictionary = conversation_value
 		var conversation_copy := conversation.duplicate(true)
-		var row := _panel(WHITE, 0)
+		var row := _panel(WHITE, 16)
 		var row_button := Button.new()
 		row_button.custom_minimum_size.y = 88
 		row_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		NightwireUITheme.style_button(row_button, Color("#FFFFFF"), Color("#242633"), 88.0)
+		NightwireUITheme.style_button(row_button, Color("#FFFFFF"), Color("#242633"), 16.0)
 		row_button.pressed.connect(func():
 			var conversation_id := str(conversation_copy.get("id", ""))
 			if is_instance_valid(episode_runtime) and not episode_runtime.active_episode_id.is_empty():
