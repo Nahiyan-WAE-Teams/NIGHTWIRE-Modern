@@ -1540,6 +1540,9 @@ func _build_customize(body: VBoxContainer) -> void:
 		player_name_input.max_length = 24
 		player_name_input.custom_minimum_size.y = 46
 		player_name_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		player_name_input.text_submitted.connect(func(value: String):
+			_save_player_display_name(value)
+		)
 		name_row.add_child(player_name_input)
 		var save_name_button := _button("SAVE", ACCENT, func():
 			_save_player_display_name(player_name_input.text)
