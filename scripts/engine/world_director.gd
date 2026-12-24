@@ -323,7 +323,7 @@ func _hacker_discover_evidence(action: Dictionary, actor_id: String) -> Dictiona
 	var requested_id := str(action.get("evidence_id", ""))
 	var found: Array = []
 	for item in evidence:
-		if not item is Dictionary or not bool(item.get("visible_to_hacker", true)):
+		if not item is Dictionary or not bool(item.get("visible_to_hacker", false)):
 			continue
 		if requested_id.is_empty() or str(item.get("id", "")) == requested_id:
 			found.append(item.duplicate(true))
