@@ -64,7 +64,10 @@ func add_currency(currency_id: String, amount: int) -> Dictionary:
 	if currency_id.is_empty() or amount < 0:
 		return _reject("invalid_currency_delta", "Currency additions must be non-negative.")
 	var currencies: Dictionary = _data.get("currencies", {})
-	currencies[currency_id] = int(currencies.get(currency_id, 0)) + amount
+	var current_balance := int(currencies.get(currency_id, 0))
+	if amount > 2147483647 - current_balance:
+		return _reject("currency_limit_exceeded", "Currency balance would exceed the supported limit.")
+	currencies[currency_id] = current_balance + amount
 	_data["currencies"] = currencies
 	revision += 1
 	return _accept({"currency_id": currency_id, "balance": int(currencies[currency_id])})
@@ -73,8 +76,6 @@ func try_spend_currency(currency_id: String, amount: int) -> Dictionary:
 	if currency_id.is_empty() or amount <= 0:
 		return _reject("invalid_currency_cost", "Currency cost must be positive.")
 	var balance := get_currency(currency_id)
-	if amount > 2147483647 - balance:
-		return _reject("currency_limit_exceeded", "Currency balance would exceed the supported limit.")
 	if balance < amount:
 		return _reject("insufficient_balance", "Not enough " + currency_id + ".")
 	var currencies: Dictionary = _data.get("currencies", {})
