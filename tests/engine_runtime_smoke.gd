@@ -57,26 +57,26 @@ func _run() -> void:
 	print("NESTED_EPISODE_SAVE_NORMALIZATION_OK")
 	# Release-service configuration is HTTPS-only and rejects credential-bearing or
 	# ambiguous endpoints before any request can be made.
-	var release_client := NightwireEpisodeReleaseClient.new()
-	if str(release_client.configure("http://episodes.example.test", "1.0.0").get("code", "")) != "unsafe_endpoint":
+	var release_config_client := NightwireEpisodeReleaseClient.new()
+	if str(release_config_client.configure("http://episodes.example.test", "1.0.0").get("code", "")) != "unsafe_endpoint":
 		_fail("Episode release client accepted a non-HTTPS endpoint.")
 		return
-	if str(release_client.configure("https://user:secret@episodes.example.test", "1.0.0").get("code", "")) != "unsafe_endpoint":
+	if str(release_config_client.configure("https://user:secret@episodes.example.test", "1.0.0").get("code", "")) != "unsafe_endpoint":
 		_fail("Episode release client accepted endpoint credentials.")
 		return
-	if str(release_client.configure("https://episodes.example.test/api?token=secret", "1.0.0").get("code", "")) != "unsafe_endpoint":
+	if str(release_config_client.configure("https://episodes.example.test/api?token=secret", "1.0.0").get("code", "")) != "unsafe_endpoint":
 		_fail("Episode release client accepted query parameters in its base endpoint.")
 		return
-	if str(release_client.configure("https://episodes.example.test/api#fragment", "1.0.0").get("code", "")) != "unsafe_endpoint":
+	if str(release_config_client.configure("https://episodes.example.test/api#fragment", "1.0.0").get("code", "")) != "unsafe_endpoint":
 		_fail("Episode release client accepted a URL fragment in its base endpoint.")
 		return
-	if str(release_client.configure("https://episodes.example.test/api/", "1.0.0").get("status", "")) != "accepted" or release_client.base_url != "https://episodes.example.test/api":
+	if str(release_config_client.configure("https://episodes.example.test/api/", "1.0.0").get("status", "")) != "accepted" or release_config_client.base_url != "https://episodes.example.test/api":
 		_fail("Episode release client did not normalize a valid HTTPS base endpoint.")
 		return
-	if str(release_client.configure("https://episodes.example.test/api", "1.x").get("code", "")) != "invalid_engine_version":
+	if str(release_config_client.configure("https://episodes.example.test/api", "1.x").get("code", "")) != "invalid_engine_version":
 		_fail("Episode release client accepted an invalid engine version.")
 		return
-	release_client.free()
+	release_config_client.free()
 	var release_manifest := {
 		"manifest_version": 1,
 		"episodes": [
