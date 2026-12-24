@@ -81,9 +81,16 @@ func _run() -> void:
 	if not malformed_bio.is_empty():
 		_fail("Malformed saved profile bio must normalize to an empty dictionary")
 		return
-	var normalized_bio: Dictionary = app.call("_normalize_profile_bio", {"status": "  Online  ", "invalid_number": 42, "": "ignored", "long_value": "x".repeat(200)})
-	if str(normalized_bio.get("status", "")) != "Online" or normalized_bio.has("invalid_number") or normalized_bio.has("") or str(normalized_bio.get("long_value", "")).length() != 160:
-		_fail("Saved profile bio normalization did not sanitize keys, values and length")
+	var normalized_bio: Dictionary = app.call("_normalize_profile_bio", {
+		"status": "  Online  ",
+		"invalid_number": 42,
+		"": "ignored",
+		"long_value": "x".repeat(200),
+		"own_panel_title": "T".repeat(50),
+		"own_panel_content": "P".repeat(240)
+	})
+	if str(normalized_bio.get("status", "")) != "Online" or normalized_bio.has("invalid_number") or normalized_bio.has("") or str(normalized_bio.get("long_value", "")).length() != 160 or str(normalized_bio.get("own_panel_title", "")).length() != 32 or str(normalized_bio.get("own_panel_content", "")).length() != 240:
+		_fail("Saved profile bio normalization did not apply per-field limits or preserve the 280-character own panel")
 		return
 	print("PLAYER_BIO_PREFERENCE_SANITIZATION_OK")
 

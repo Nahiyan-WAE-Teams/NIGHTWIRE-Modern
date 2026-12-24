@@ -696,7 +696,12 @@ func _normalize_profile_bio(raw_value: Variant) -> Dictionary:
 		if not raw_entry is String:
 			continue
 		var value := str(raw_entry).strip_edges()
-		normalized[key] = value.substr(0, 160)
+		var max_length := 160
+		if key == "own_panel_title":
+			max_length = 32
+		elif key == "own_panel_content":
+			max_length = 280
+		normalized[key] = value.substr(0, max_length)
 	return normalized
 
 func _transition_to(screen_name: String) -> void:
