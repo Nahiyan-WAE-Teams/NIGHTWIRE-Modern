@@ -183,6 +183,8 @@ func _run() -> void:
 		if message_value is Dictionary and str(message_value.get("text", "")).contains("Evidence discovered:") and str(message_value.get("text", "")).contains("Mara Vale: personnel record"):
 			vale_roster_evidence_found = true
 	if str(vale_roster_prompt.get("choice_prompt_id", "")) != "vale_identity" or str(vale_roster_choice.get("status", "")) != "accepted" or not vale_roster_evidence_found or not bool(signal_zero_runtime.runtime_state.get("flags", {}).get("mara_vale_identified", false)):
+		_fail("Signal Zero dispatch route did not identify Mara Vale through the personnel archive.")
+		return
 	var mara_contact_prompt := signal_zero_runtime.open_conversation("maya_chat")
 	var mara_contact_choice := signal_zero_runtime.submit_command(signal_zero_runtime.make_command("choice.submit", {"conversation_id":"maya_chat","prompt_id":"mara_next_move","choice_id":"send_mara_message"}))
 	var mara_contact_messages: Array = signal_zero_runtime.runtime_state.get("conversation_overrides", {}).get("unknown_chat", {}).get("messages", [])
@@ -193,7 +195,16 @@ func _run() -> void:
 	if str(mara_contact_prompt.get("choice_prompt_id", "")) != "mara_next_move" or str(mara_contact_choice.get("status", "")) != "accepted" or not mara_warning_found or not bool(signal_zero_runtime.runtime_state.get("flags", {}).get("mara_contact_attempted", false)):
 		_fail("Signal Zero contact route did not record Mara's warning and evidence.")
 		return
-		_fail("Signal Zero dispatch route did not identify Mara Vale through the personnel archive.")
+
+	var admin_audit_prompt := signal_zero_runtime.open_conversation("maya_chat")
+	var admin_audit_choice := signal_zero_runtime.submit_command(signal_zero_runtime.make_command("choice.submit", {"conversation_id":"maya_chat","prompt_id":"admin_console_investigation","choice_id":"audit_admin_override"}))
+	var admin_audit_messages: Array = signal_zero_runtime.runtime_state.get("conversation_overrides", {}).get("unknown_chat", {}).get("messages", [])
+	var admin_audit_evidence_found := false
+	for message_value in admin_audit_messages:
+		if message_value is Dictionary and str(message_value.get("text", "")).contains("Evidence discovered:") and str(message_value.get("text", "")).contains("OPS-04 override audit"):
+			admin_audit_evidence_found = true
+	if str(admin_audit_prompt.get("choice_prompt_id", "")) != "admin_console_investigation" or str(admin_audit_choice.get("status", "")) != "accepted" or not admin_audit_evidence_found or str(signal_zero_runtime.runtime_state.get("variables", {}).get("signal_zero_next_location", "")) != "riverside_annex":
+		_fail("Signal Zero contact route did not trace OPS-04 to Riverside Annex.")
 		return
 	signal_zero_runtime.queue_free()
 	var evidence_runtime := NightwireEpisodeRuntime.new()
@@ -291,6 +302,8 @@ func _run() -> void:
 		if message_value is Dictionary and str(message_value.get("text", "")).contains("Evidence discovered:") and str(message_value.get("text", "")).contains("Mara Vale: badge trace"):
 			vale_badge_evidence_found = true
 	if str(vale_badge_prompt.get("choice_prompt_id", "")) != "vale_identity" or str(vale_badge_choice.get("status", "")) != "accepted" or not vale_badge_evidence_found or not bool(evidence_runtime.runtime_state.get("flags", {}).get("mara_vale_identified", false)):
+		_fail("Signal Zero yard route did not identify Mara Vale through the badge archive.")
+		return
 	var credential_prompt := evidence_runtime.open_conversation("maya_chat")
 	var credential_choice := evidence_runtime.submit_command(evidence_runtime.make_command("choice.submit", {"conversation_id":"maya_chat","prompt_id":"mara_next_move","choice_id":"trace_credential_breach"}))
 	var credential_messages: Array = evidence_runtime.runtime_state.get("conversation_overrides", {}).get("unknown_chat", {}).get("messages", [])
@@ -301,7 +314,16 @@ func _run() -> void:
 	if str(credential_prompt.get("choice_prompt_id", "")) != "mara_next_move" or str(credential_choice.get("status", "")) != "accepted" or not credential_evidence_found or not bool(evidence_runtime.runtime_state.get("flags", {}).get("ethan_credential_breach_traced", false)):
 		_fail("Signal Zero credential route did not trace the cloned account and evidence.")
 		return
-		_fail("Signal Zero yard route did not identify Mara Vale through the badge archive.")
+
+	var terminal_trace_prompt := evidence_runtime.open_conversation("maya_chat")
+	var terminal_trace_choice := evidence_runtime.submit_command(evidence_runtime.make_command("choice.submit", {"conversation_id":"maya_chat","prompt_id":"admin_console_investigation","choice_id":"trace_terminal_fingerprint"}))
+	var terminal_trace_messages: Array = evidence_runtime.runtime_state.get("conversation_overrides", {}).get("unknown_chat", {}).get("messages", [])
+	var terminal_trace_evidence_found := false
+	for message_value in terminal_trace_messages:
+		if message_value is Dictionary and str(message_value.get("text", "")).contains("Evidence discovered:") and str(message_value.get("text", "")).contains("Riverside Annex terminal fingerprint"):
+			terminal_trace_evidence_found = true
+	if str(terminal_trace_prompt.get("choice_prompt_id", "")) != "admin_console_investigation" or str(terminal_trace_choice.get("status", "")) != "accepted" or not terminal_trace_evidence_found or str(evidence_runtime.runtime_state.get("variables", {}).get("signal_zero_next_location", "")) != "riverside_annex":
+		_fail("Signal Zero credential route did not trace terminal R-04 to Riverside Annex.")
 		return
 	evidence_runtime.queue_free()
 	print("SIGNAL_ZERO_BOTH_BRANCHES_AND_FOLLOWUP_OK")
