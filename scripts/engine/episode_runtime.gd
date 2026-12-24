@@ -405,7 +405,6 @@ func _command_submit_choice(command: Dictionary, payload: Dictionary) -> Diction
 			return _reject("invalid_price", "Premium choice price is invalid.")
 		if player_state.get_currency(currency_id) < price:
 			return _reject("insufficient_balance", "Not enough " + currency_id + ".")
-		return _reject("purchase_unavailable", "Premium choice billing is not connected; no currency was deducted.")
 	if cost_type != "free":
 		return _reject("invalid_cost_type", "Choice cost type is unsupported.")
 	# Resolve the configured branch before committing the player's choice. A
@@ -419,6 +418,10 @@ func _command_submit_choice(command: Dictionary, payload: Dictionary) -> Diction
 				str(outcome_result.get("code", "choice_outcome_failed")),
 				str(outcome_result.get("message", "The choice outcome could not be applied."))
 			)
+	if cost_type == "premium":
+		var spend_result := player_state.try_spend_currency(str(choice.get("currency_id", "gems")), int(choice.get("price", 0)))
+		if str(spend_result.get("status", "")) != "accepted":
+			return _reject(str(spend_result.get("code", "purchase_failed")), str(spend_result.get("message", "Premium choice payment failed.")))
 	if not player_state.record_episode_choice(active_episode_id, conversation_id, prompt_id, choice_id):
 		return _reject("duplicate_choice", "This choice was already submitted.")
 	var completed_choices: Array = runtime_state.get("completed_choices", [])
