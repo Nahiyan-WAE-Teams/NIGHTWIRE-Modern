@@ -896,7 +896,7 @@ func _handle_back() -> void:
 		return
 	match current_screen:
 		"chat", "puzzle", "achievements", "story", "shop": show_screen("home")
-		"call", "webfox", "map", "gallery": show_screen("apps")
+		"call", "webfox", "map", "gallery", "evidence": show_screen("apps")
 		"incoming_call": show_screen("chat")
 		"active_call": _finish_episode_call()
 		"outgoing_call", "scripted_call", "voicemail": _hang_up_outgoing_call()
