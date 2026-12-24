@@ -725,6 +725,33 @@
 							"outcome_event_id": "audit_emergency_token_renewal"
 						}
 					]
+				},
+				{
+					"id": "signal_zero_final_decision",
+					"choices": [
+						{
+							"id": "preserve_the_evidence",
+							"text": "Secure the evidence and send a verified copy beyond Northline.",
+							"cost_type": "free",
+							"condition": {
+								"op": "flag_equals",
+								"id": "legacy_override_access_chain_found",
+								"value": true
+							},
+							"outcome_event_id": "seal_signal_zero_evidence"
+						},
+						{
+							"id": "follow_the_live_signal",
+							"text": "Follow the new signal before it disappears.",
+							"cost_type": "free",
+							"condition": {
+								"op": "flag_equals",
+								"id": "legacy_override_access_chain_found",
+								"value": true
+							},
+							"outcome_event_id": "follow_signal_zero_ping"
+						}
+					]
 				}
 			]
 		},
@@ -2988,6 +3015,112 @@
 					"action": {
 						"type": "hacker.discover_evidence",
 						"evidence_id": "legacy_override_access_chain"
+					}
+				}
+			]
+		},
+		{
+			"id": "seal_signal_zero_evidence",
+			"effects": [
+				{
+					"type": "set_flag",
+					"flag_id": "episode_complete",
+					"value": true
+				},
+				{
+					"type": "set_variable",
+					"variable_id": "episode_ending",
+					"value": "evidence_preserved"
+				},
+				{
+					"type": "append_message",
+					"conversation_id": "maya_chat",
+					"message": {
+						"id": "maya_signal_zero_end_001",
+						"sender_id": "maya",
+						"type": "text",
+						"text": "The archive is sealed. I sent the verified records to an address the Northline network cannot quietly erase. It doesn't tell us where Ethan is, but now someone else knows what happened here."
+					}
+				},
+				{
+					"type": "append_message",
+					"conversation_id": "maya_chat",
+					"message": {
+						"id": "maya_signal_zero_end_002",
+						"sender_id": "maya",
+						"type": "text",
+						"text": "I thought finding the truth would make me feel safer. It didn't. My phone just lit up with a message from Ethan's old number."
+					}
+				},
+				{
+					"type": "show_notification",
+					"notification": {
+						"title": "SIGNAL ZERO: EPISODE COMPLETE",
+						"body": "The evidence is secured. A new message has arrived from Ethan's number.",
+						"conversation_id": "maya_chat"
+					}
+				},
+				{
+					"type": "hacker_action",
+					"actor_id": "unknown_hacker",
+					"action": {
+						"type": "hacker.guide",
+						"message": {
+							"text": "Evidence preserved. The message source is not authenticated. Do not reply yet. I am checking whether this is a live device, a relay, or a replayed identity."
+						}
+					}
+				}
+			]
+		},
+		{
+			"id": "follow_signal_zero_ping",
+			"effects": [
+				{
+					"type": "set_flag",
+					"flag_id": "episode_complete",
+					"value": true
+				},
+				{
+					"type": "set_variable",
+					"variable_id": "episode_ending",
+					"value": "signal_followed"
+				},
+				{
+					"type": "append_message",
+					"conversation_id": "maya_chat",
+					"message": {
+						"id": "maya_signal_zero_end_003",
+						"sender_id": "maya",
+						"type": "text",
+						"text": "The signal is moving. It isn't coming from Northline's main network. Whoever sent it knows we're looking, and they want us to follow."
+					}
+				},
+				{
+					"type": "append_message",
+					"conversation_id": "maya_chat",
+					"message": {
+						"id": "maya_signal_zero_end_004",
+						"sender_id": "maya",
+						"type": "text",
+						"text": "Wait. A message just arrived from Ethan's old number. It only says: 'Don't trust the person helping you.'"
+					}
+				},
+				{
+					"type": "show_notification",
+					"notification": {
+						"title": "SIGNAL ZERO: EPISODE COMPLETE",
+						"body": "A live-looking signal has led to a warning from Ethan's number.",
+						"conversation_id": "maya_chat"
+					}
+				},
+				{
+					"type": "hacker_action",
+					"actor_id": "unknown_hacker",
+					"action": {
+						"type": "hacker.guide",
+						"message": {
+							"text": "That warning could be genuine, spoofed, or deliberately planted. It does not identify the sender. We stop here until I can authenticate the source."
+						}
 					}
 				}
 			]
