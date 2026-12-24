@@ -204,6 +204,24 @@ func activate_installed_episode(episode_id: String) -> Dictionary:
 		return {"status": "rejected", "code": "runtime_unavailable", "message": "Episode runtime is unavailable."}
 	return episode_runtime.activate_installed_episode(episode_id)
 
+## The title-screen entry point loads the bundled first episode, then enters its messenger.
+func _begin_signal_zero() -> void:
+	if not is_instance_valid(episode_runtime):
+		_show_info_dialog("EPISODE UNAVAILABLE", "The episode runtime could not be started.")
+		return
+	if episode_runtime.active_episode_id == "ep01_signal_zero":
+		_transition_to("home")
+		return
+	var package_result := episode_runtime.package_store.load_installed_episode("ep01_signal_zero")
+	if str(package_result.get("status", "")) != "accepted":
+		_show_info_dialog("EPISODE UNAVAILABLE", "Signal Zero could not be loaded. Please restart the game and try again.")
+		return
+	var activation := episode_runtime.activate_episode(package_result.get("episode", {}))
+	if str(activation.get("status", "")) != "accepted":
+		_show_info_dialog("EPISODE UNAVAILABLE", "Signal Zero failed validation and could not be started.")
+		return
+	_transition_to("home")
+
 func _on_runtime_notification_requested(data: Dictionary) -> void:
 	var notification := data.duplicate(true)
 	NightwireUIOverlays.show_push_notification(
@@ -1063,7 +1081,7 @@ func _build_title(page: VBoxContainer) -> void:
 	page.add_child(bottom)
 	var start := _button("START STORY", ACCENT, func():
 		if consent_decided:
-			_transition_to("home")
+			_begin_signal_zero()
 		else:
 			_transition_to("consent")
 	)
@@ -1095,11 +1113,11 @@ func _build_consent(page: VBoxContainer) -> void:
 	box.add_child(privacy_link)
 	box.add_child(_button("ALLOW", PURPLE, func():
 		_save_consent(true)
-		_transition_to("home")
+		_begin_signal_zero()
 	))
 	box.add_child(_button("DO NOT ALLOW", CARD, func():
 		_save_consent(false)
-		_transition_to("home")
+		_begin_signal_zero()
 	))
 	page.add_child(card)
 	var end_space := Control.new()
