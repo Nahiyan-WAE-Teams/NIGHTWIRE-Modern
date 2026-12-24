@@ -56,6 +56,14 @@ func _run() -> void:
 		return
 	print("NESTED_EPISODE_SAVE_NORMALIZATION_OK")
 	var store := NightwireEpisodePackageStore.new()
+	var production_episode := store.load_episode_file("res://episodes/ep01_signal_zero/episode.json")
+	if str(production_episode.get("status", "")) != "accepted":
+		_fail("Signal Zero production episode package failed validation: " + str(production_episode.get("errors", [])))
+		return
+	if str(production_episode.get("episode_id", "")) != "ep01_signal_zero":
+		_fail("Signal Zero package loader returned the wrong episode identity.")
+		return
+	print("SIGNAL_ZERO_EPISODE_PACKAGE_VALIDATION_OK")
 	var release_client := NightwireEpisodeReleaseClient.new()
 	root.add_child(release_client)
 	if str(release_client.configure("http://untrusted.example", "1.0.0").get("code", "")) != "unsafe_endpoint":
