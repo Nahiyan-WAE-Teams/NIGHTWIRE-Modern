@@ -147,3 +147,32 @@ The architecture is not complete until:
 8. Unsupported schema or engine versions fail safely with a useful message.
 9. The client has no manual "Add Episode" control.
 10. Automated CI validates the project and content contracts without exporting APK/AAB files.
+
+
+## 8. Episode-driven world and NPC control
+
+The episode is authoritative for the fictional social world. It defines the initial character and group catalogue, which mutations are permitted, which actor may perform each mutation, and the conditions/events that cause changes. The engine supplies generic operations; it must not hardcode story-specific characters or group behaviour.
+
+Supported world actions:
+- `character.create`, `character.update`, `character.remove`
+- `group.create`, `group.update`, `group.add_member`, `group.remove_member`, `group.delete`
+
+World changes are stored in episode-scoped save state as overlays, never written back into the downloaded episode package. Removed characters and deleted groups are retained as tombstones so save restoration and story history remain deterministic. Group membership references must resolve to an active character or the player.
+
+Episode packages may define `world_management` rules for character operations, group operations and player permissions. A missing permission is denied. All mutations pass through the world director, regardless of whether they originate from a story event, an NPC action or a player command.
+
+## 9. Hacker NPC capability model
+
+A hacker is an ordinary episode character with an optional `npc_profiles` entry whose role is `hacker`. The profile can define a hidden contact conversation, an ability map and explicit data-access scope. The reusable engine exposes capabilities; the episode grants or denies each capability and determines the allowed conversations, characters, event triggers, message recovery and delivery destination.
+
+The supported capability vocabulary includes:
+- Character and group management.
+- Conversation access, message replay, live monitoring, conversation search and message recovery.
+- Contact intelligence, evidence discovery, file intelligence and identity investigation.
+- Threat alerts, mission guidance and emergency intervention.
+
+A capability flag alone never grants unrestricted access. Conversation and character scope must also permit the requested target. Deleted-message recovery additionally requires the message-recovery ability and the episode's deleted-message access flag. Live monitoring requires the separate live-monitoring ability. Revealed information is surfaced through the episode-defined hacker conversation and a runtime signal for the UI.
+
+Hacker powers operate only on fictional episode data stored in NIGHTWIRE. They do not access real device messages, accounts, networks or external systems. Episodes contain declarative action data only; no scripts or executable payloads are accepted.
+
+The world director persists character/group overlays and the hacker's revealed-intelligence history with the active episode's player progress. New episode data can therefore define a different hacker, a different ability set, or no hacker at all without changing engine code.

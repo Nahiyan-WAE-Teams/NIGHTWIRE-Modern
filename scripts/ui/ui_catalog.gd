@@ -39,6 +39,7 @@ const BACKGROUNDS := [
 ## Feature visibility is episode-driven. "excluded" means no UI entry point is rendered.
 ## "included_locked" is also hidden by default; a visible locked tile is an explicit screen-design choice.
 const FEATURE_DEFINITIONS := {
+	"evidence": {"screen":"evidence","app_id":"evidence","default_state":"excluded"},
 	"puzzle": {"screen":"puzzle","navigation":"Puzzle","default_state":"excluded"},
 	"webfox": {"screen":"webfox","app_id":"browser","default_state":"excluded"},
 	"map": {"screen":"map","app_id":"map","default_state":"excluded"},
@@ -50,6 +51,7 @@ const FEATURE_DEFINITIONS := {
 	"calls": {"screen":"call","app_id":"phone","default_state":"excluded"}
 }
 const APPS := [
+	{"id":"evidence","feature_id":"evidence","name":"Evidence","icon":"◈","is_new":true},
 	{"id":"map","feature_id":"map","name":"Map","icon":"⌖","is_new":false},
 	{"id":"browser","feature_id":"webfox","name":"WebFox","icon":"◎","is_new":false},
 	{"id":"phone","feature_id":"calls","name":"Call","icon":"☎","is_new":false},

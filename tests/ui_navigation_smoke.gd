@@ -12,8 +12,12 @@ func _initialize() -> void:
 		push_error("UI smoke test watchdog expired")
 		quit(2)
 	)
-	watchdog.start()
+	call_deferred("_start_watchdog")
 	call_deferred("_run")
+
+func _start_watchdog() -> void:
+	if is_instance_valid(watchdog):
+		watchdog.start()
 
 func _fail(message: String) -> void:
 	push_error(message)
@@ -73,9 +77,47 @@ func _run() -> void:
 	var app: Node = packed.instantiate()
 	root.add_child(app)
 	await process_frame
+	var malformed_bio: Dictionary = app.call("_normalize_profile_bio", "not-a-dictionary")
+	if not malformed_bio.is_empty():
+		_fail("Malformed saved profile bio must normalize to an empty dictionary")
+		return
+	var normalized_bio: Dictionary = app.call("_normalize_profile_bio", {
+		"status": "  Online  ",
+		"invalid_number": 42,
+		"": "ignored",
+		"long_value": "x".repeat(200),
+		"own_panel_title": "T".repeat(50),
+		"own_panel_content": "P".repeat(240)
+	})
+	if str(normalized_bio.get("status", "")) != "Online" or normalized_bio.has("invalid_number") or normalized_bio.has("") or str(normalized_bio.get("long_value", "")).length() != 160 or str(normalized_bio.get("own_panel_title", "")).length() != 32 or str(normalized_bio.get("own_panel_content", "")).length() != 240:
+		_fail("Saved profile bio normalization did not apply per-field limits or preserve the 280-character own panel")
+		return
+	print("PLAYER_BIO_PREFERENCE_SANITIZATION_OK")
+
+	# Exercise responsive spacing against representative Android logical viewports.
+	var viewport_cases: Array[Vector2] = [
+		Vector2(320, 568),
+		Vector2(360, 640),
+		Vector2(360, 800),
+		Vector2(393, 873),
+		Vector2(432, 960),
+		Vector2(480, 1066),
+		Vector2(720, 1280),
+		Vector2(1080, 2400)
+	]
+	for viewport_case in viewport_cases:
+		var scale := float(app.call("_responsive_scale_for", viewport_case))
+		if scale < 0.80 or scale > 1.15 or is_nan(scale) or is_inf(scale):
+			_fail("Responsive UI scale is outside safe bounds for viewport %s: %s" % [viewport_case, scale])
+			return
+	if not is_equal_approx(float(app.call("_responsive_scale_for", Vector2(480, 1066))), 1.0):
+		_fail("Reference viewport must retain a 1.0 UI scale")
+		return
+	print("ANDROID_RESPONSIVE_VIEWPORT_SCALE_OK")
 
 	app.call("configure_episode_features", {
 		"puzzle": "included_locked",
+		"evidence": "unlocked",
 		"webfox": "unlocked",
 		"map": "excluded",
 		"gallery": "temporarily_unavailable",
@@ -363,6 +405,30 @@ func _run() -> void:
 		_fail("Group chat participant and system messages did not use the shared chat renderer")
 		return
 	print("GROUP_CHAT_RENDERER_OK")
+	app.call("configure_conversation", {
+		"name": "Signal Zero sender alignment",
+		"messages": [
+			{"sender_id": "maya", "text": "Incoming episode message"},
+			{"sender_id": "player", "text": "Outgoing episode choice"}
+		]
+	})
+	var sender_messages: Array = app.get("chat_messages")
+	if sender_messages.size() != 2 or not bool(sender_messages[0].get("incoming", false)) or bool(sender_messages[1].get("incoming", true)):
+		_fail("Episode chat bubbles must align from sender_id rather than defaulting every message to outgoing.")
+		return
+	print("EPISODE_CHAT_SENDER_ALIGNMENT_OK")
+	app.call("configure_world_state", [
+		{"id": "unknown_hacker", "name": "UNKNOWN", "contact_visible": false, "conversation_id": "hacker_chat", "status": "online"}
+	], [
+		{"id": "dynamic_group", "name": "Private Group", "members": ["player", "mara"], "visible_in_messenger": true}
+	])
+	app.call("present_hacker_intelligence", {"actor_id": "unknown_hacker", "delivery_conversation_id": "hacker_chat"})
+	app.call("show_screen", "home")
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "UNKNOWN") or not _contains_text(app.get("root_layer"), "New intelligence received") or not _contains_text(app.get("root_layer"), "Private Group"):
+		_fail("Episode-created group or hidden hacker contact did not appear in Messenger at the correct time.")
+		return
+	print("HACKER_CONTACT_REVEAL_UI_OK")
 
 	app.call("configure_character_profile", {
 		"name": "Test Character",
@@ -374,8 +440,11 @@ func _run() -> void:
 		"media_count": 2,
 		"media_preview": ["PHOTO 01", "VIDEO 01"]
 	})
+	# The player's saved identity is authoritative; episode data supplies only
+	# the profile structure and must not overwrite the player's chosen name.
+	app.get("episode_runtime").get("player_state").call("set_display_name", "Test Player")
 	app.call("configure_player_profile", {
-		"name": "Test Player",
+		"name": "Episode Default Name",
 		"identifier": "PLAYER-01",
 		"awards": "LEVEL 4",
 		"fields": [{"key": "status", "placeholder": "About me"}],
@@ -387,6 +456,21 @@ func _run() -> void:
 		_fail("Player profile data did not populate its reusable UI")
 		return
 	print("PLAYER_PROFILE_DATA_OK")
+
+	# The player's own panel is editable and persists independently of episode defaults.
+	app.call("_save_own_profile_panel", "FIELD NOTES", "I keep the important clues here.")
+	var saved_profile_snapshot: Dictionary = app.get("episode_runtime").get("player_state").call("snapshot")
+	var saved_profile_section: Dictionary = saved_profile_snapshot.get("profile", {})
+	var saved_profile_bio: Dictionary = saved_profile_section.get("bio", {})
+	if str(saved_profile_bio.get("own_panel_title", "")) != "FIELD NOTES" or str(saved_profile_bio.get("own_panel_content", "")) != "I keep the important clues here.":
+		_fail("Own profile panel was not persisted in durable player state")
+		return
+	app.call("show_screen", "profile")
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "FIELD NOTES") or not _contains_text(app.get("root_layer"), "I keep the important clues here."):
+		_fail("Saved own profile panel was not rendered on the player profile")
+		return
+	print("PLAYER_OWN_PANEL_EDIT_AND_PERSISTENCE_OK")
 
 	# Player identity is editable independently from episode-authored profile fields.
 	app.set("customize_tab", "BIO")
@@ -410,18 +494,27 @@ func _run() -> void:
 	if str(app.get("consent_config").get_value("profile", "display_name", "")) != "Test Player Updated":
 		_fail("Player display name was not persisted to local profile preferences")
 		return
+	var keyboard_name_input := _find_named_line_edit(app.get("root_layer"), "PlayerDisplayNameInput")
+	if not is_instance_valid(keyboard_name_input):
+		_fail("Profile name input disappeared after saving")
+		return
+	keyboard_name_input.text_submitted.emit("Keyboard Saved Name")
+	await process_frame
+	if str((app.get("player_profile_data") as Dictionary).get("name", "")) != "Keyboard Saved Name":
+		_fail("Submitting the Android keyboard action did not save the player display name")
+		return
 	app.call("configure_player_profile", {
 		"name": "Episode Default Name",
 		"identifier": "PLAYER-01",
 		"fields": [{"key": "status", "placeholder": "About me"}]
 	})
-	if str((app.get("player_profile_data") as Dictionary).get("name", "")) != "Test Player Updated":
+	if str((app.get("player_profile_data") as Dictionary).get("name", "")) != "Keyboard Saved Name":
 		_fail("Episode profile configuration overwrote the player's saved display name")
 		return
 	app.call("show_screen", "profile")
 	await process_frame
-	if not _contains_text(app.get("root_layer"), "Test Player Updated"):
-		_fail("Saved player display name was not rendered on the profile screen")
+	if not _contains_text(app.get("root_layer"), "Keyboard Saved Name"):
+		_fail("Latest saved player display name was not rendered on the profile screen")
 		return
 	print("PLAYER_DISPLAY_NAME_EDIT_AND_PERSISTENCE_OK")
 
@@ -452,7 +545,7 @@ func _run() -> void:
 		]
 	})
 
-	var screens := ["splash", "title", "consent", "home", "profile", "customize", "apps", "call", "shop", "chat", "character_profile", "media_folder", "settings", "puzzle", "webfox", "map", "achievements", "story", "gallery"]
+	var screens := ["splash", "title", "consent", "home", "profile", "customize", "apps", "call", "shop", "chat", "character_profile", "media_folder", "settings", "puzzle", "webfox", "map", "achievements", "story", "gallery", "evidence", "episode_complete"]
 	for screen in screens:
 		app.call("show_screen", screen)
 		await process_frame
@@ -472,7 +565,81 @@ func _run() -> void:
 		if screen == "achievements" and not _contains_text(root_layer, "LEVEL 4  •  RANK 1"):
 			_fail("Progression summary must come from episode/player data")
 			return
+		if screen == "evidence" and not _contains_text(root_layer, "NO RECOVERED EVIDENCE"):
+			_fail("Evidence board must render its empty state before any evidence is recovered")
+			return
 		print("UI_SCREEN_OK: ", screen)
+
+
+	var finale_runtime = app.get("episode_runtime")
+	var finale_episode: Dictionary = finale_runtime.get("active_episode")
+	finale_episode["completion"] = {
+		"unresolved_title": "STILL UNRESOLVED",
+		"unresolved": "The central mystery remains open.",
+		"studio": "WAE STUDIO",
+		"endings": {
+			"evidence_preserved": {"title": "THE EVIDENCE IS PRESERVED", "description": "The evidence is secured."},
+			"signal_followed": {"title": "THE SIGNAL WAS FOLLOWED", "description": "The signal has been followed."}
+		}
+	}
+	var finale_state: Dictionary = finale_runtime.get("runtime_state")
+	var finale_flags: Dictionary = finale_state.get("flags", {})
+	var finale_variables: Dictionary = finale_state.get("variables", {})
+	finale_flags["episode_complete"] = true
+	finale_variables["episode_ending"] = "evidence_preserved"
+	finale_state["flags"] = finale_flags
+	finale_state["variables"] = finale_variables
+	app.call("show_screen", "home")
+	await process_frame
+	var expected_finale_home_title := "%s  •  EPISODE COMPLETE" % str(finale_episode.get("title", "EPISODE")).to_upper()
+	if not _contains_text(app.get("root_layer"), expected_finale_home_title) or not _contains_text(app.get("root_layer"), "VIEW FINALE"):
+		_fail("Completed episode did not expose its finale entry point on the home screen.")
+		return
+	app.call("show_screen", "episode_complete")
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "THE EVIDENCE IS PRESERVED") or not _contains_text(app.get("root_layer"), "STILL UNRESOLVED") or not _contains_text(app.get("root_layer"), "A WAE STUDIO STORY"):
+		_fail("Episode finale screen did not render the selected ending, unresolved mystery and credits.")
+		return
+	finale_variables["episode_ending"] = "signal_followed"
+	finale_state["variables"] = finale_variables
+	app.call("show_screen", "episode_complete")
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "THE SIGNAL WAS FOLLOWED"):
+		_fail("Alternate episode ending did not render its own finale text.")
+		return
+	finale_flags["episode_complete"] = false
+	finale_state["flags"] = finale_flags
+	print("EPISODE_FINALE_HOME_AND_ENDING_UI_OK")
+
+	# Render recovered intelligence through the same world snapshot consumed in-game.
+	var evidence_director = app.get("episode_runtime").get("world_director")
+	var board_evidence := {"id": "board_test_evidence", "title": "Recovered station note", "description": "A note links Ethan's last stop to the old station.", "source_conversation_id": "ethan_chat"}
+	evidence_director.call("configure_episode", {"npc_profiles": []}, {"hacker_intelligence": [{"actor_id": "unknown_hacker", "evidence": [board_evidence]}]})
+	app.call("show_screen", "evidence")
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "Recovered station note") or not _contains_text(app.get("root_layer"), "A note links Ethan's last stop to the old station.") or not _contains_text(app.get("root_layer"), "SOURCE  •  ETHAN CHAT"):
+		_fail("Evidence board did not render recovered evidence title, description and source.")
+		return
+	var evidence_back := _find_button(app.get("root_layer"), "‹")
+	if not is_instance_valid(evidence_back):
+		_fail("Evidence board is missing its back navigation.")
+		return
+	evidence_back.pressed.emit()
+	await process_frame
+	if str(app.get("current_screen")) != "apps":
+		_fail("Evidence board back navigation did not return to Apps.")
+		return
+	print("RECOVERED_EVIDENCE_BOARD_RENDER_AND_NAVIGATION_OK")
+
+	# Episode permissions must block direct navigation to a still-locked feature.
+	app.call("configure_episode_features", {"evidence": "included_locked"})
+	app.call("show_screen", "evidence")
+	await process_frame
+	if str(app.get("current_screen")) != "home":
+		_fail("Direct navigation must not bypass the episode evidence unlock gate.")
+		return
+	app.call("configure_episode_features", {"evidence": "unlocked"})
+	print("EVIDENCE_FEATURE_LOCK_GATE_OK")
 
 	app.call("_handle_drawer_action", "Subtitles: Off")
 	await process_frame
@@ -537,7 +704,7 @@ func _run() -> void:
 		return
 	print("NOTIFICATION_PREFERENCE_DIALOG_OK")
 
-	var hidden_features := ["calls", "character_profiles", "media_folders", "achievements", "stories", "webfox", "map", "gallery", "puzzle"]
+	var hidden_features := ["evidence", "calls", "character_profiles", "media_folders", "achievements", "stories", "webfox", "map", "gallery", "puzzle"]
 	for feature_id in hidden_features:
 		app.get("feature_state").call("set_feature_state", feature_id, "excluded")
 	app.call("show_screen", "chat")
@@ -552,7 +719,7 @@ func _run() -> void:
 		return
 	app.call("show_screen", "apps")
 	await process_frame
-	for hidden_label in ["Call", "WebFox", "Map", "Gallery"]:
+	for hidden_label in ["Evidence", "Call", "WebFox", "Map", "Gallery"]:
 		if _contains_text(app.get("root_layer"), hidden_label):
 			_fail("Excluded app entry point remained visible: " + hidden_label)
 			return
@@ -605,6 +772,7 @@ func _run() -> void:
 		{"screen": "webfox", "expected": "apps"},
 		{"screen": "map", "expected": "apps"},
 		{"screen": "gallery", "expected": "apps"},
+		{"screen": "evidence", "expected": "apps"},
 		{"screen": "character_profile", "expected": "chat"},
 		{"screen": "media_folder", "expected": "character_profile"},
 		{"screen": "consent", "expected": "title"}
@@ -847,6 +1015,32 @@ func _run() -> void:
 		_fail("Stopping one participant typing event must preserve the other active participant")
 		return
 	app.call("stop_episode_typing_event", "dan")
+	app.call("configure_typing_capabilities", {
+		"eric": {"typing_test_chat": true},
+		"dan": {"another_chat": true}
+	})
+	app.call("present_episode_typing_event", {
+		"participant_id": "eric",
+		"participant_name": "Eric",
+		"conversation_id": "typing_test_chat",
+		"active": true,
+		"delay_seconds": 0.0,
+		"duration_seconds": 0.0
+	})
+	app.call("present_episode_typing_event", {
+		"participant_id": "dan",
+		"participant_name": "Dan",
+		"conversation_id": "typing_test_chat",
+		"active": true,
+		"delay_seconds": 0.0,
+		"duration_seconds": 0.0
+	})
+	await create_timer(0.05).timeout
+	var scoped_typing: Dictionary = app.get("active_typing_participants")
+	if scoped_typing.size() != 1 or not scoped_typing.has("eric"):
+		_fail("Conversation-scoped typing permissions must allow Eric here and deny Dan here.")
+		return
+	app.call("stop_episode_typing_event", "eric")
 	print("EPISODE_TYPING_EVENTS_OK")
 
 	# Attachment rendering is driven by an episode file catalogue + an eligible transfer event.
@@ -1065,6 +1259,54 @@ func _run() -> void:
 	if str(cancelled_events[0].get("status", "")) != "cancelled" or not _contains_text(app.get("root_layer"), "TRANSFER CANCELLED"):
 		_fail("Pending player transfer cancellation did not produce an explicit cancelled state")
 		return
+
+	# Exercise the complete UI-to-runtime retry path, including the runtime update signal.
+	var retry_runtime: Node = app.get("episode_runtime")
+	var retry_state: Variant = retry_runtime.get("player_state")
+	var seeded_transfer: Variant = retry_state.call("set_file_transfer", "retry_operation_01", {
+		"sender_id": "player",
+		"recipient_id": "eric",
+		"conversation_id": "outgoing_file_chat",
+		"status": "failed",
+		"attempt_count": 1,
+		"file_id": "file_report_01"
+	})
+	if str(seeded_transfer.get("status", "")) != "accepted":
+		_fail("Retry UI fixture could not seed a failed player transfer in engine state")
+		return
+	var retry_events: Array[Dictionary] = [{
+		"id": "retry_event_01",
+		"operation_id": "retry_operation_01",
+		"file_id": "file_report_01",
+		"direction": "player_to_character",
+		"conversation_id": "outgoing_file_chat",
+		"sender_id": "player",
+		"recipient_id": "eric",
+		"status": "failed",
+		"attempt_count": 1
+	}]
+	var retry_messages: Array[Dictionary] = [{
+		"type": "attachment",
+		"transfer_event_id": "retry_event_01",
+		"transfer_operation_id": "retry_operation_01",
+		"file_id": "file_report_01",
+		"sender_id": "player",
+		"recipient_id": "eric",
+		"incoming": false,
+		"transfer_status": "failed"
+	}]
+	app.set("file_transfer_events", retry_events)
+	app.set("chat_messages", retry_messages)
+	app.call("_retry_episode_file_transfer", "retry_event_01")
+	await process_frame
+	var retried_events: Array = app.get("file_transfer_events")
+	var retried_messages: Array = app.get("chat_messages")
+	var retried_state: Dictionary = retry_state.call("get_file_transfer", "retry_operation_01")
+	if str(retried_events[0].get("status", "")) != "pending" or int(retried_events[0].get("attempt_count", 0)) != 2 or str(retried_messages[0].get("transfer_status", "")) != "pending" or str(retried_state.get("status", "")) != "pending" or int(retried_state.get("attempt_count", 0)) != 2:
+		_fail("Retry state mismatch: event=" + str(retried_events[0]) + " message=" + str(retried_messages[0]) + " engine=" + str(retried_state) + " command=" + str(app.call("request_engine_command", "file.transfer.retry", {"transfer_id": "retry_operation_01"})))
+		return
+	print("PLAYER_FILE_TRANSFER_RETRY_UI_RUNTIME_INTEGRATION_OK")
+
 	app.set("active_attachment", {"filename": "viewer_test.bin", "category": "unknown", "asset": "res://missing_viewer_test.bin", "transfer_event": {"status": "delivered"}})
 	app.call("show_screen", "attachment_viewer")
 	await process_frame
@@ -1108,9 +1350,10 @@ func _run() -> void:
 	if not is_instance_valid(premium_button):
 		_fail("Premium choice button was not found")
 		return
-	premium_button.pressed.emit()
-	await process_frame
-	if app.get("choice_layer").get_child_count() == 0 or int(app.get("gems")) != premium_gems_before or not _contains_text(app.get("toast_layer"), "Not enough diamonds."):
+	if not premium_button.disabled or not _contains_text(app.get("choice_layer"), "NEED") or not _contains_text(app.get("choice_layer"), "DIAMONDS AVAILABLE:"):
+		_fail("Unaffordable premium choices must show the balance shortfall and remain disabled before selection")
+		return
+	if app.get("choice_layer").get_child_count() == 0 or int(app.get("gems")) != premium_gems_before:
 		_fail("Insufficient premium balance must preserve the choice sheet and never deduct diamonds")
 		return
 	var free_choice_button := _find_button(app.get("choice_layer"), "I don't know")
@@ -1130,6 +1373,116 @@ func _run() -> void:
 		return
 	NightwireUIOverlays.close(app.get("choice_layer"))
 	await create_timer(0.35).timeout
+
+	# Exercise the premium-choice sheet against the real episode runtime, not
+	# only the disconnected UI preview path.
+	var fixture_file := FileAccess.open("res://tests/fixtures/episodes/episode_smoke/episode.json", FileAccess.READ)
+	if fixture_file == null:
+		_fail("Premium-choice UI integration fixture could not be opened.")
+		return
+	var fixture_parse := JSON.new()
+	if fixture_parse.parse(fixture_file.get_as_text()) != OK or not fixture_parse.data is Dictionary:
+		_fail("Premium-choice UI integration fixture is invalid JSON.")
+		return
+	fixture_file.close()
+	var premium_episode: Dictionary = fixture_parse.data
+	var premium_episode_conversations: Array = premium_episode.get("conversations", [])
+	if premium_episode_conversations.is_empty():
+		_fail("Premium-choice UI integration fixture has no conversation.")
+		return
+	premium_episode_conversations[0]["choice_prompts"] = [{
+		"id": "ui_premium_prompt",
+		"choices": [{
+			"id": "ui_premium_choice",
+			"text": "Reveal the hidden record",
+			"cost_type": "premium",
+			"currency_id": "gems",
+			"price": 10,
+			"condition": true
+		}]
+	}]
+	premium_episode["conversations"] = premium_episode_conversations
+	var premium_activation: Dictionary = app.get("episode_runtime").call("activate_episode", premium_episode)
+	if str(premium_activation.get("status", "")) != "accepted":
+		_fail("UI premium-choice fixture could not activate in the episode runtime.")
+		return
+	app.get("episode_runtime").get("player_state").call("add_currency", "gems", 12)
+	app.get("episode_runtime").call("open_conversation", "intro_chat")
+	await process_frame
+	app.call("_open_response_choices")
+	await process_frame
+	var affordable_premium_button := _find_button(app.get("choice_layer"), "Reveal the hidden record")
+	if not is_instance_valid(affordable_premium_button) or affordable_premium_button.disabled:
+		_fail("An affordable episode premium choice must be selectable in the live UI.")
+		return
+	if not _contains_text(app.get("choice_layer"), "DIAMONDS AVAILABLE: 12"):
+		_fail("Premium choice sheet did not display the live runtime diamond balance.")
+		return
+	affordable_premium_button.pressed.emit()
+	await process_frame
+	if app.get("episode_runtime").get("player_state").call("get_currency", "gems") != 2:
+		_fail("Selecting an affordable premium choice did not deduct its configured diamond price.")
+		return
+	if not app.get("episode_runtime").get("player_state").call("has_episode_choice", "episode_smoke", "intro_chat", "ui_premium_prompt", "ui_premium_choice"):
+		_fail("Premium choice UI did not commit the selected episode branch.")
+		return
+	var premium_ui_messages: Array = app.get("episode_runtime").get("runtime_state").get("conversation_overrides", {}).get("intro_chat", {}).get("messages", [])
+	if premium_ui_messages.is_empty() or str(premium_ui_messages.back().get("choice_id", "")) != "ui_premium_choice":
+		_fail("Premium choice UI did not append the selected response to the live conversation.")
+		return
+	# Let the choice-sheet close animation finish before opening the next
+	# fixture. This prevents overlapping overlay tweens in headless CI.
+	await create_timer(0.35).timeout
+	app.get("episode_runtime").call("deactivate_episode")
+
+	# Re-open the same fixture with a distinct premium branch and only nine gems.
+	# The UI must block the purchase before any runtime transaction is attempted.
+	premium_episode_conversations[0]["choice_prompts"] = [{
+		"id": "ui_premium_insufficient_prompt",
+		"choices": [{
+			"id": "ui_premium_insufficient_choice",
+			"text": "Unlock the sealed archive",
+			"cost_type": "premium",
+			"currency_id": "gems",
+			"price": 10,
+			"condition": true
+		}]
+	}]
+	premium_episode["conversations"] = premium_episode_conversations
+	var premium_player_state = app.get("episode_runtime").get("player_state")
+	var current_gem_balance: int = int(premium_player_state.call("get_currency", "gems"))
+	if current_gem_balance < 9:
+		premium_player_state.call("add_currency", "gems", 9 - current_gem_balance)
+	elif current_gem_balance > 9:
+		premium_player_state.call("try_spend_currency", "gems", current_gem_balance - 9)
+	if premium_player_state.call("get_currency", "gems") != 9:
+		_fail("Insufficient-balance test could not establish an exact nine-diamond balance.")
+		return
+	var insufficient_activation: Dictionary = app.get("episode_runtime").call("activate_episode", premium_episode)
+	if str(insufficient_activation.get("status", "")) != "accepted":
+		_fail("Insufficient-balance premium fixture could not activate.")
+		return
+	app.get("episode_runtime").call("open_conversation", "intro_chat")
+	await process_frame
+	app.call("_open_response_choices")
+	await process_frame
+	var unaffordable_premium_button := _find_button(app.get("choice_layer"), "Unlock the sealed archive")
+	if not is_instance_valid(unaffordable_premium_button) or not unaffordable_premium_button.disabled:
+		_fail("A premium choice costing more than the live balance must be disabled.")
+		return
+	if not _contains_text(app.get("choice_layer"), "DIAMONDS AVAILABLE: 9"):
+		_fail("Insufficient-balance premium sheet did not display the exact live balance.")
+		return
+	if app.get("episode_runtime").get("player_state").call("get_currency", "gems") != 9:
+		_fail("Rendering an unaffordable premium choice changed the diamond balance.")
+		return
+	if app.get("episode_runtime").get("player_state").call("has_episode_choice", "episode_smoke", "intro_chat", "ui_premium_insufficient_prompt", "ui_premium_insufficient_choice"):
+		_fail("An unaffordable premium choice must not commit its episode branch.")
+		return
+	app.get("episode_runtime").call("deactivate_episode")
+	print("PREMIUM_CHOICE_LIVE_UI_TRANSACTION_OK")
+	print("PREMIUM_CHOICE_INSUFFICIENT_BALANCE_GUARD_OK")
+
 	app.call("_open_drawer")
 	await process_frame
 	var drawer_layer := app.get("drawer_layer") as CanvasLayer
@@ -1139,12 +1492,49 @@ func _run() -> void:
 	app.call("_close_drawer")
 	await create_timer(0.35).timeout
 
-	# Exercise the responsive canvas at compact, reference and tall portrait logical sizes.
+	# Exercise compact, reference and tall portrait logical sizes, including the dialer.
 	var window := app.get_window()
 	var original_scale_size := window.content_scale_size
-	for layout_size in [Vector2i(360, 800), Vector2i(480, 1066), Vector2i(432, 960)]:
+	var original_window_size := window.size
+	app.call("configure_episode_features", {
+		"puzzle": "unlocked", "webfox": "unlocked", "map": "unlocked",
+		"gallery": "unlocked", "evidence": "unlocked", "character_profiles": "unlocked",
+		"media_folders": "unlocked", "calls": "unlocked",
+		"achievements": "unlocked", "stories": "unlocked"
+	})
+	app.set("active_attachment", {"filename": "responsive_test.bin", "category": "unknown", "asset": "", "transfer_event": {"status": "delivered"}})
+	for layout_size in [Vector2i(320, 568), Vector2i(360, 640), Vector2i(360, 800), Vector2i(480, 1066), Vector2i(432, 960)]:
+		window.size = layout_size
 		window.content_scale_size = layout_size
-		for layout_screen in ["home", "chat", "profile", "apps", "shop"]:
+		await process_frame
+		await process_frame
+		var expected_key_size: Vector2 = app.call("_responsive_dialer_key_size", Vector2(layout_size))
+		if expected_key_size.x * 3.0 + 2.0 * 8.0 > float(layout_size.x) - 32.0 or expected_key_size.y < 40.0 or expected_key_size.y > 68.0:
+			_fail("Responsive dialer key dimensions exceed compact viewport constraints at %s" % str(layout_size))
+			return
+		if layout_size == Vector2i(320, 568):
+			var long_choice_list: Array[Dictionary] = []
+			for choice_index in range(10):
+				long_choice_list.append({"id": "choice_%d" % choice_index, "text": "Response option %d" % choice_index, "cost_type": "free"})
+			NightwireUIOverlays.show_episode_choice_sheet(app.get("choice_layer"), long_choice_list, func(_choice: Dictionary): return true)
+			await create_timer(0.35).timeout
+			await process_frame
+			var choice_layer := app.get("choice_layer") as CanvasLayer
+			var choice_sheet := choice_layer.get_child(1) as Control
+			var choice_margin := choice_sheet.get_child(0) as MarginContainer
+			var choice_body := choice_margin.get_child(0) as VBoxContainer
+			var choice_scroll := choice_body.get_child(1) as ScrollContainer
+			var choice_viewport := app.get_viewport().get_visible_rect().size
+			var sheet_rect := choice_sheet.get_global_rect()
+			if choice_scroll.size.y <= 0.0 or sheet_rect.position.y < -2.0 or sheet_rect.end.y > choice_viewport.y + 2.0:
+				_fail("Long episode choice sheet bounds invalid: scroll=%s sheet=%s viewport=%s" % [str(choice_scroll.size), str(sheet_rect), str(choice_viewport)])
+				return
+			if (choice_scroll.get_child(0) as VBoxContainer).get_child_count() != 10:
+				_fail("Responsive choice sheet lost episode-authored options")
+				return
+			NightwireUIOverlays.close(choice_layer)
+			await create_timer(0.35).timeout
+		for layout_screen in ["splash", "title", "consent", "home", "chat", "profile", "customize", "apps", "settings", "shop", "call", "puzzle", "webfox", "map", "achievements", "story", "gallery", "character_profile", "media_folder", "attachment_viewer", "incoming_call", "active_call", "outgoing_call", "scripted_call", "voicemail"]:
 			app.call("show_screen", layout_screen)
 			await process_frame
 			var viewport_size := app.get_viewport().get_visible_rect().size
@@ -1154,9 +1544,21 @@ func _run() -> void:
 				_fail("Responsive layout produced an empty viewport or page at %s on %s" % [str(layout_size), layout_screen])
 				return
 			if page.size.x > viewport_size.x + 2.0 or page.size.y > viewport_size.y + 2.0:
-				_fail("Screen root exceeded its viewport at %s on %s" % [str(layout_size), layout_screen])
+				var child_metrics := PackedStringArray()
+				for page_child in page.get_children():
+					child_metrics.append("%s min=%s size=%s" % [page_child.name, str(page_child.get_combined_minimum_size()), str(page_child.size)])
+				_fail("Screen root exceeded its viewport at %s on %s: page=%s viewport=%s min=%s children=%s" % [str(layout_size), layout_screen, str(page.size), str(viewport_size), str(page.get_combined_minimum_size()), "; ".join(child_metrics)])
 				return
+			if layout_screen == "call":
+				var dialer_center := page.get_child(2) as CenterContainer
+				var dialer_grid := dialer_center.get_child(0) as GridContainer
+				for key_button in dialer_grid.get_children():
+					var key_rect := (key_button as Control).get_global_rect()
+					if key_rect.position.x < -2.0 or key_rect.end.x > viewport_size.x + 2.0:
+						_fail("Dialer key extends beyond the viewport at %s" % str(layout_size))
+						return
 	window.content_scale_size = original_scale_size
+	window.size = original_window_size
 	await process_frame
 	print("RESPONSIVE_PORTRAIT_LAYOUT_SMOKE_OK")
 

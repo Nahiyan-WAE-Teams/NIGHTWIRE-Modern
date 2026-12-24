@@ -1,21 +1,50 @@
-name: NIGHTWIRE UI validation
-
-concurrency:
-  group: nightwire-ui-validation-${{ github.ref }}
-  cancel-in-progress: true
+name: NIGHTWIRE validation
 
 on:
-  push:
-    branches: [main]
+  # Validate when a PR is first opened or made ready, not on every commit.
+  # Milestone checks are started manually with workflow_dispatch.
   pull_request:
     branches: [main]
+    types: [opened, reopened, ready_for_review, synchronize]
+    paths:
+      - 'scripts/**'
+      - 'tests/**'
+      - 'episodes/**'
+      - 'scenes/**'
+      - 'assets/**'
+      - 'addons/**'
+      - '**/*.gd'
+      - '**/*.json'
+      - '**/*.tscn'
+      - '**/*.tres'
+      - '**/*.godot'
+      - '**/*.gdshader'
+      - '**/*.cfg'
+      - 'project.godot'
+      - 'export_presets.cfg'
+      - '.github/workflows/**'
   workflow_dispatch:
+    inputs:
+      suite:
+        description: Test suite to run at this development checkpoint
+        required: true
+        default: full
+        type: choice
+        options:
+          - full
+          - project
+          - ui
+          - engine
+          - world
 
 jobs:
-  validate-project:
-    name: Godot project, script, and startup validation
+  validate:
+    name: NIGHTWIRE ${{ github.event_name == 'workflow_dispatch' && inputs.suite || 'full' }} validation
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
     container:
       image: barichello/godot-ci:4.3
     steps:
@@ -24,20 +53,41 @@ jobs:
 
       - name: Validate project and parse scripts
         run: |
+          set -o pipefail
           godot --headless --editor --quit --path . 2>&1 | tee /tmp/nightwire-parse.log
           if grep -E 'SCRIPT ERROR:|ERROR:' /tmp/nightwire-parse.log; then exit 1; fi
 
       - name: Smoke-test main scene startup
+        if: github.event_name == 'pull_request' || inputs.suite == 'full' || inputs.suite == 'project'
         run: |
+          set -o pipefail
           godot --headless --path . --quit-after 180 2>&1 | tee /tmp/nightwire-startup.log
           if grep -E 'SCRIPT ERROR:|ERROR:' /tmp/nightwire-startup.log; then exit 1; fi
+          grep -q 'run/main_scene="res://scenes/main.tscn"' project.godot
 
       - name: Exercise every UI screen and core interactions
+        if: github.event_name == 'pull_request' || inputs.suite == 'full' || inputs.suite == 'ui'
         run: |
+          set -o pipefail
           godot --headless --path . --script res://tests/ui_navigation_smoke.gd --quit-after 6000 2>&1 | tee /tmp/nightwire-ui-smoke.log
           grep -q 'NIGHTWIRE_UI_SMOKE_TEST: PASS' /tmp/nightwire-ui-smoke.log
+          # Ignore known Godot teardown resource warnings; test assertions and script errors remain fatal.
+          if grep -E 'SCRIPT ERROR:|ERROR:' /tmp/nightwire-ui-smoke.log | grep -v 'resources still in use at exit'; then exit 1; fi
 
-      - name: Confirm main scene is configured
-        run: grep -q 'run/main_scene="res://scenes/main.tscn"' project.godot
+      - name: Exercise episode runtime, state, conditions and transactions
+        if: github.event_name == 'pull_request' || inputs.suite == 'full' || inputs.suite == 'engine'
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/engine_runtime_smoke.gd --quit-after 6000 2>&1 | tee /tmp/nightwire-engine-smoke.log
+          grep -q 'NIGHTWIRE_ENGINE_SMOKE_TEST: PASS' /tmp/nightwire-engine-smoke.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' /tmp/nightwire-engine-smoke.log; then exit 1; fi
 
-# This workflow deliberately does not export APK or AAB files.
+      - name: Exercise episode-driven world and hacker NPC
+        if: github.event_name == 'pull_request' || inputs.suite == 'full' || inputs.suite == 'world'
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/world_director_smoke.gd --quit-after 1200 2>&1 | tee /tmp/nightwire-world-smoke.log
+          grep -q 'NIGHTWIRE_WORLD_DIRECTOR_TEST: PASS' /tmp/nightwire-world-smoke.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' /tmp/nightwire-world-smoke.log; then exit 1; fi
+
+# Android preview APK builds are manual only via workflow_dispatch; CI validation remains tests only.
