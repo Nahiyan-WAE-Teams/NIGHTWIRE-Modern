@@ -109,7 +109,15 @@ func _run() -> void:
 	if not greybridge_contractor_prompt_found:
 		_fail("Signal Zero is missing the Greybridge contractor credential investigation.")
 		return
-	for event_id in ["decode_annex_operator_tag", "trace_annex_second_device", "correlate_greybridge_maintenance", "recover_greybridge_access_ledger", "identify_greybridge_vendor", "reconstruct_greybridge_invoice"]:
+	var greybridge_origin_prompt_found := false
+	for prompt in signal_zero_maya.get("choice_prompts", []):
+		if str(prompt.get("id", "")) == "greybridge_credential_origin":
+			greybridge_origin_prompt_found = true
+			break
+	if not greybridge_origin_prompt_found:
+		_fail("Signal Zero is missing the AFS-17 credential-origin decision.")
+		return
+	for event_id in ["decode_annex_operator_tag", "trace_annex_second_device", "correlate_greybridge_maintenance", "recover_greybridge_access_ledger", "identify_greybridge_vendor", "reconstruct_greybridge_invoice", "audit_asterion_credential_issue", "trace_asterion_credential_approval"]:
 		if not production_event_ids.has(event_id):
 			_fail("Signal Zero is missing the Greybridge relay investigation event: " + event_id)
 			return
@@ -136,6 +144,14 @@ func _run() -> void:
 			break
 	if not asterion_credential_evidence_found:
 		_fail("Asterion contractor credential evidence is missing or hidden from the hacker.")
+		return
+	var ethan_authorization_evidence_found := false
+	for evidence in signal_zero_data.get("evidence", []):
+		if str(evidence.get("id", "")) == "ethan_post_disappearance_authorization" and bool(evidence.get("visible_to_hacker", false)):
+			ethan_authorization_evidence_found = true
+			break
+	if not ethan_authorization_evidence_found:
+		_fail("Post-disappearance Ethan authorization evidence is missing or hidden from the hacker.")
 		return
 	print("SIGNAL_ZERO_GREYBRIDGE_RELAY_STORY_VALIDATION_OK")
 	print("SIGNAL_ZERO_RIVERSIDE_ANNEX_STORY_VALIDATION_OK")
