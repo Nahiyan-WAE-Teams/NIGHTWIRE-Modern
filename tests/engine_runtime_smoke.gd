@@ -347,6 +347,19 @@ func _run() -> void:
 		_fail("Duplicate message command created a duplicate message")
 		return
 
+	var active_conversation_before_choice := runtime.active_conversation_id
+	var gems_before_inactive_choice := runtime.player_state.get_currency("gems")
+	runtime.active_conversation_id = "closed_chat"
+	var inactive_conversation_choice := runtime.submit_command({
+		"command_id": "choice-inactive-conversation",
+		"command_type": "choice.submit",
+		"payload": {"conversation_id": "intro_chat", "prompt_id": "intro_prompt", "choice_id": "say_hello"}
+	})
+	runtime.active_conversation_id = active_conversation_before_choice
+	if str(inactive_conversation_choice.get("code", "")) != "conversation_unavailable" or runtime.player_state.has_episode_choice("episode_smoke", "intro_chat", "intro_prompt", "say_hello") or runtime.player_state.get_currency("gems") != gems_before_inactive_choice:
+		_fail("A choice from a conversation that is not open must be rejected without applying story or currency changes.")
+		return
+
 	var choice_result := runtime.submit_command({
 		"command_id": "choice-001",
 		"command_type": "choice.submit",
