@@ -98,16 +98,36 @@ func load_installed_episode(episode_id: String) -> Dictionary:
 	var installed_absolute := ProjectSettings.globalize_path(installed_path)
 	var backup_absolute := ProjectSettings.globalize_path(backup_path)
 	var staged_absolute := ProjectSettings.globalize_path(staged_path)
-	if not FileAccess.file_exists(installed_path) and FileAccess.file_exists(backup_path):
+	if FileAccess.file_exists(installed_path):
+		var installed_result := load_episode_file(installed_path)
+		if str(installed_result.get("status", "")) == "accepted":
+			if FileAccess.file_exists(backup_path):
+				DirAccess.remove_absolute(backup_absolute)
+			if FileAccess.file_exists(staged_path):
+				DirAccess.remove_absolute(staged_absolute)
+			return installed_result
+		if FileAccess.file_exists(backup_path):
+			DirAccess.remove_absolute(installed_absolute)
+			var recovery_error := DirAccess.rename_absolute(backup_absolute, installed_absolute)
+			if recovery_error != OK:
+				return _failure("install_recovery_failed", "The installed episode is invalid and its previous version could not be restored.")
+			var recovered_result := load_episode_file(installed_path)
+			if str(recovered_result.get("status", "")) == "accepted":
+				if FileAccess.file_exists(staged_path):
+					DirAccess.remove_absolute(staged_absolute)
+				return recovered_result
+			return _failure("install_recovery_invalid", "The previous episode package was restored but failed validation.")
+		return installed_result
+	if FileAccess.file_exists(backup_path):
 		var recovery_error := DirAccess.rename_absolute(backup_absolute, installed_absolute)
 		if recovery_error != OK:
 			return _failure("install_recovery_failed", "The previous episode package exists but could not be restored.")
-	elif FileAccess.file_exists(installed_path) and FileAccess.file_exists(backup_path):
-		DirAccess.remove_absolute(backup_absolute)
-	if FileAccess.file_exists(installed_path):
-		if FileAccess.file_exists(staged_path):
-			DirAccess.remove_absolute(staged_absolute)
-		return load_episode_file(installed_path)
+		var recovered_result := load_episode_file(installed_path)
+		if str(recovered_result.get("status", "")) == "accepted":
+			if FileAccess.file_exists(staged_path):
+				DirAccess.remove_absolute(staged_absolute)
+			return recovered_result
+		return _failure("install_recovery_invalid", "The previous episode package was restored but failed validation.")
 	if FileAccess.file_exists(staged_path):
 		DirAccess.remove_absolute(staged_absolute)
 	var bundled_path := "res://episodes/" + episode_id + "/episode.json"
