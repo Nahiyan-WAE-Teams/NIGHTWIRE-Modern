@@ -1239,9 +1239,10 @@ func _run() -> void:
 	if not is_instance_valid(premium_button):
 		_fail("Premium choice button was not found")
 		return
-	premium_button.pressed.emit()
-	await process_frame
-	if app.get("choice_layer").get_child_count() == 0 or int(app.get("gems")) != premium_gems_before or not _contains_text(app.get("toast_layer"), "Not enough diamonds."):
+	if not premium_button.disabled or not _contains_text(app.get("choice_layer"), "NEED") or not _contains_text(app.get("choice_layer"), "DIAMONDS AVAILABLE:"):
+		_fail("Unaffordable premium choices must show the balance shortfall and remain disabled before selection")
+		return
+	if app.get("choice_layer").get_child_count() == 0 or int(app.get("gems")) != premium_gems_before:
 		_fail("Insufficient premium balance must preserve the choice sheet and never deduct diamonds")
 		return
 	var free_choice_button := _find_button(app.get("choice_layer"), "I don't know")
