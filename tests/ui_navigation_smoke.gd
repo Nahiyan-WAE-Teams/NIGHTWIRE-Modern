@@ -1371,6 +1371,9 @@ func _run() -> void:
 	if premium_ui_messages.is_empty() or str(premium_ui_messages.back().get("choice_id", "")) != "ui_premium_choice":
 		_fail("Premium choice UI did not append the selected response to the live conversation.")
 		return
+	# Let the choice-sheet close animation finish before opening the next
+	# fixture. This prevents overlapping overlay tweens in headless CI.
+	await create_timer(0.35).timeout
 	app.get("episode_runtime").call("deactivate_episode")
 
 	# Re-open the same fixture with a distinct premium branch and only nine gems.
