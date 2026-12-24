@@ -322,6 +322,31 @@
               "outcome_event_id": "inspect_northline_dispatch"
             }
           ]
+        },
+        {
+          "id": "northline_reveal",
+          "choices": [
+            {
+              "id": "inspect_manifest_copy",
+              "text": "Ask the hacker to reconstruct the torn manifest.",
+              "cost_type": "free",
+              "condition": {
+                "op": "event_completed",
+                "event_id": "observe_northline_yard"
+              },
+              "outcome_event_id": "reconstruct_northline_manifest"
+            },
+            {
+              "id": "verify_dispatch_signature",
+              "text": "Compare the initials against Ethan's archived signature.",
+              "cost_type": "free",
+              "condition": {
+                "op": "event_completed",
+                "event_id": "inspect_northline_dispatch"
+              },
+              "outcome_event_id": "verify_northline_manifest"
+            }
+          ]
         }
       ]
     },
@@ -1056,6 +1081,112 @@
           }
         }
       ]
+    },
+    {
+      "id": "reconstruct_northline_manifest",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "northline_manifest_reconstructed",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "signal_zero_major_reveal",
+          "value": "m_vale"
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_manifest_yard_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The van dropped a folded sheet when it pulled away. I couldn't reach it, but the camera reflection caught enough for the hacker to rebuild the missing line."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_manifest_yard_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The recipient is listed as M. VALE. And there's a note beside it: 'Do not contact Maya.' Why would Ethan leave that?"
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "The manifest entry was created using Ethan's account after his reported disappearance. That does not prove Ethan was present. It proves someone still had access, and they knew your name mattered."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "m_vale_manifest_fragment"
+          }
+        }
+      ]
+    },
+    {
+      "id": "verify_northline_manifest",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "northline_manifest_verified",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "signal_zero_major_reveal",
+          "value": "m_vale"
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_manifest_dispatch_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The initials on the carbon copy don't match Ethan's signature. But the terminal record confirms the manifest was authorized through his account after he vanished."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_manifest_dispatch_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The recipient field says M. VALE. Under it, someone wrote: 'Do not contact Maya.' I think this was meant to keep me away from whoever Vale is."
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "The account authorization is real; the signature is not. Someone used Ethan's credentials to route a shipment to M. Vale and added a warning specifically naming Maya. This is deliberate containment."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "m_vale_manifest_fragment"
+          }
+        }
+      ]
     }
   ],
   "typing_capabilities": {
@@ -1131,6 +1262,13 @@
       "id": "forged_collection_signature",
       "title": "Forged collection signature",
       "description": "A carbon copy from Northline's dispatch log carries Ethan's initials, but the handwriting does not match his archived records.",
+      "source_conversation_id": "maya_chat",
+      "visible_to_hacker": true
+    },
+    {
+      "id": "m_vale_manifest_fragment",
+      "title": "Manifest fragment: M. Vale",
+      "description": "A Northline freight record authorized through Ethan's account after his disappearance names M. Vale as recipient. A handwritten note reads: 'Do not contact Maya.' The account may have been used by someone else.",
       "source_conversation_id": "maya_chat",
       "visible_to_hacker": true
     }
