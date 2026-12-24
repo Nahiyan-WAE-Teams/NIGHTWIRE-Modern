@@ -132,6 +132,17 @@ static func show_episode_choice_sheet(layer: CanvasLayer, choices: Array, choose
 	body.add_theme_constant_override("separation", 10)
 	margin.add_child(body)
 	body.add_child(NightwireUITheme.make_label("CHOOSE YOUR RESPONSE", 12, Color("#B8A0E8"), true))
+	for balance_choice_value in choices:
+		if not balance_choice_value is Dictionary:
+			continue
+		var balance_choice: Dictionary = balance_choice_value
+		if str(balance_choice.get("cost_type", "")) != "premium":
+			continue
+		var currency_id := str(balance_choice.get("currency_id", balance_choice.get("currency", "gems"))).to_lower()
+		var currency_label := "DIAMONDS" if currency_id in ["gem", "gems", "diamond", "diamonds"] else currency_id.to_upper()
+		var available_balance := int(balance_choice.get("available_balance", 0))
+		body.add_child(NightwireUITheme.make_label(currency_label + " AVAILABLE: " + str(available_balance), 11, Color("#C9B9E8"), true))
+		break
 	var sheet_height := _responsive_sheet_height(layer)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size.y = maxf(48.0, sheet_height - 104.0)
