@@ -524,7 +524,11 @@ func _valid_id(value: String) -> bool:
 	return regex.search(value) != null
 
 func _valid_relative_path(value: String) -> bool:
-	return not value.is_empty() and not value.begins_with("/") and not value.contains("..") and not value.contains("://") and not value.contains("\\")
+	if value.is_empty() or value.begins_with("/") or value.contains("..") or value.contains("\\") or not value.ends_with(".json"):
+		return false
+	var regex := RegEx.new()
+	regex.compile("^[A-Za-z0-9_-][A-Za-z0-9_./-]*\\.json$")
+	return regex.search(value) != null
 
 func _failure(errors: Array[String]) -> Dictionary:
 	return {"ok": false, "errors": errors}
