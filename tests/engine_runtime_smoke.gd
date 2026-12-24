@@ -101,7 +101,15 @@ func _run() -> void:
 	if not greybridge_investigation_prompt_found:
 		_fail("Signal Zero is missing the Greybridge follow-up investigation decision.")
 		return
-	for event_id in ["decode_annex_operator_tag", "trace_annex_second_device", "correlate_greybridge_maintenance", "recover_greybridge_access_ledger"]:
+	var greybridge_contractor_prompt_found := false
+	for prompt in signal_zero_maya.get("choice_prompts", []):
+		if str(prompt.get("id", "")) == "greybridge_contractor_trace":
+			greybridge_contractor_prompt_found = true
+			break
+	if not greybridge_contractor_prompt_found:
+		_fail("Signal Zero is missing the Greybridge contractor credential investigation.")
+		return
+	for event_id in ["decode_annex_operator_tag", "trace_annex_second_device", "correlate_greybridge_maintenance", "recover_greybridge_access_ledger", "identify_greybridge_vendor", "reconstruct_greybridge_invoice"]:
 		if not production_event_ids.has(event_id):
 			_fail("Signal Zero is missing the Greybridge relay investigation event: " + event_id)
 			return
@@ -120,6 +128,14 @@ func _run() -> void:
 			break
 	if not greybridge_maintenance_evidence_found:
 		_fail("Greybridge contractor maintenance evidence is missing or hidden from the hacker.")
+		return
+	var asterion_credential_evidence_found := false
+	for evidence in signal_zero_data.get("evidence", []):
+		if str(evidence.get("id", "")) == "asterion_contractor_credential" and bool(evidence.get("visible_to_hacker", false)):
+			asterion_credential_evidence_found = true
+			break
+	if not asterion_credential_evidence_found:
+		_fail("Asterion contractor credential evidence is missing or hidden from the hacker.")
 		return
 	print("SIGNAL_ZERO_GREYBRIDGE_RELAY_STORY_VALIDATION_OK")
 	print("SIGNAL_ZERO_RIVERSIDE_ANNEX_STORY_VALIDATION_OK")
