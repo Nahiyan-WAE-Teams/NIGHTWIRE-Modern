@@ -617,6 +617,33 @@
               "outcome_event_id": "reconstruct_greybridge_invoice"
             }
           ]
+        },
+        {
+          "id": "greybridge_credential_origin",
+          "choices": [
+            {
+              "id": "audit_credential_issue",
+              "text": "Audit the issue record for temporary credential AFS-17.",
+              "cost_type": "free",
+              "condition": {
+                "op": "flag_equals",
+                "id": "greybridge_vendor_identified",
+                "value": true
+              },
+              "outcome_event_id": "audit_asterion_credential_issue"
+            },
+            {
+              "id": "trace_credential_approval",
+              "text": "Trace the Northline approval attached to AFS-17.",
+              "cost_type": "free",
+              "condition": {
+                "op": "flag_equals",
+                "id": "greybridge_vendor_identified",
+                "value": true
+              },
+              "outcome_event_id": "trace_asterion_credential_approval"
+            }
+          ]
         }
       ]
     },
@@ -2395,6 +2422,128 @@
           }
         }
       ]
+    },
+    {
+      "id": "audit_asterion_credential_issue",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "asterion_credential_origin_found",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "asterion_credential_approver",
+          "value": "ETHAN_COLE"
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_asterion_issue_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The issue record survived in a contractor cache. AFS-17 was released against a Northline emergency authorization, not Asterion's normal supervisor approval."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_asterion_issue_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The authorization reference is Ethan's employee number. The timestamp is two days after he disappeared."
+          }
+        },
+        {
+          "type": "show_notification",
+          "notification": {
+            "title": "IDENTITY ANOMALY",
+            "body": "Ethan's employee ID authorized the AFS-17 credential after his disappearance.",
+            "conversation_id": "maya_chat"
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "That proves his identifier was used. It does not prove Ethan was present, alive, or the person who approved it. Someone may have reused his credentials. Preserve the timestamp and authorization chain."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "ethan_post_disappearance_authorization"
+          }
+        }
+      ]
+    },
+    {
+      "id": "trace_asterion_credential_approval",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "asterion_credential_origin_found",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "asterion_credential_approver",
+          "value": "ETHAN_COLE"
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_asterion_approval_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The approval chain runs through Northline's emergency access system. Its audit entry points to Ethan's employee identifier, even though his account should have been frozen."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_asterion_approval_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The approval happened two days after he vanished. Either the account was never properly disabled, or someone found a way to make it look active."
+          }
+        },
+        {
+          "type": "show_notification",
+          "notification": {
+            "title": "IDENTITY ANOMALY",
+            "body": "A post-disappearance Greybridge approval carries Ethan's employee identifier.",
+            "conversation_id": "maya_chat"
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "An account identifier is not a witness. Don't jump to the conclusion that Ethan authorized this. We need the physical or administrative trail behind the approval."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "ethan_post_disappearance_authorization"
+          }
+        }
+      ]
     }
   ],
   "typing_capabilities": {
@@ -2554,6 +2703,13 @@
       "id": "asterion_contractor_credential",
       "title": "Asterion Field Services: temporary credential",
       "description": "Asterion Field Services billed Northline for Greybridge relay maintenance. Temporary site credential AFS-17 was issued for the relevant service window, but the archived holder field is masked. The invoice and contractor identity do not establish who operated the remote session.",
+      "source_conversation_id": "maya_chat",
+      "visible_to_hacker": true
+    },
+    {
+      "id": "ethan_post_disappearance_authorization",
+      "title": "Ethan's identifier used after disappearance",
+      "description": "The AFS-17 temporary credential was approved through Northline's emergency access system using Ethan Cole's employee identifier two days after he disappeared. The account should have been frozen. This establishes post-disappearance use of his identifier, not Ethan's physical presence or involvement.",
       "source_conversation_id": "maya_chat",
       "visible_to_hacker": true
     }
