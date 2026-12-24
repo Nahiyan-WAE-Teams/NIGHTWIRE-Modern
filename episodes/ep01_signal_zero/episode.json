@@ -644,6 +644,33 @@
               "outcome_event_id": "trace_asterion_credential_approval"
             }
           ]
+        },
+        {
+          "id": "northline_freeze_audit",
+          "choices": [
+            {
+              "id": "recover_freeze_log",
+              "text": "Recover the original freeze record for Ethan's account.",
+              "cost_type": "free",
+              "condition": {
+                "op": "flag_equals",
+                "id": "asterion_credential_origin_found",
+                "value": true
+              },
+              "outcome_event_id": "recover_ethan_freeze_log"
+            },
+            {
+              "id": "compare_override_signature",
+              "text": "Compare the emergency authorization with Northline's override registry.",
+              "cost_type": "free",
+              "condition": {
+                "op": "flag_equals",
+                "id": "asterion_credential_origin_found",
+                "value": true
+              },
+              "outcome_event_id": "compare_northline_override_signature"
+            }
+          ]
         }
       ]
     },
@@ -2544,6 +2571,128 @@
           }
         }
       ]
+    },
+    {
+      "id": "recover_ethan_freeze_log",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "ethan_freeze_override_found",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "northline_override_account",
+          "value": "M_VALE"
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_freeze_log_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "I recovered the freeze record. Ethan's account was disabled the morning after he disappeared, exactly as the official report claimed."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_freeze_log_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "But the freeze was reversed through an emergency exception. The approval references M. Vale's former compliance account, months after her resignation."
+          }
+        },
+        {
+          "type": "show_notification",
+          "notification": {
+            "title": "OVERRIDE DETECTED",
+            "body": "Ethan's account freeze was reversed using Mara Vale's former account.",
+            "conversation_id": "maya_chat"
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "This is an account reference, not proof Mara was at the keyboard. Her account may have been reused or left active. We need the override's origin and device trail."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "mara_account_override_after_resignation"
+          }
+        }
+      ]
+    },
+    {
+      "id": "compare_northline_override_signature",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "ethan_freeze_override_found",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "northline_override_account",
+          "value": "M_VALE"
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_override_registry_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The emergency authorization matches a retired Northline compliance account assigned to Mara Vale."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_override_registry_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The registry says the account should have been disabled when she resigned. Someone used its signature to reverse Ethan's freeze after he vanished."
+          }
+        },
+        {
+          "type": "show_notification",
+          "notification": {
+            "title": "OVERRIDE DETECTED",
+            "body": "A retired Mara Vale account reversed Ethan's freeze.",
+            "conversation_id": "maya_chat"
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "A signature can be copied. Do not treat the account owner as the operator. Trace where the override originated before confronting anyone."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "mara_account_override_after_resignation"
+          }
+        }
+      ]
     }
   ],
   "typing_capabilities": {
@@ -2710,6 +2859,13 @@
       "id": "ethan_post_disappearance_authorization",
       "title": "Ethan's identifier used after disappearance",
       "description": "The AFS-17 temporary credential was approved through Northline's emergency access system using Ethan Cole's employee identifier two days after he disappeared. The account should have been frozen. This establishes post-disappearance use of his identifier, not Ethan's physical presence or involvement.",
+      "source_conversation_id": "maya_chat",
+      "visible_to_hacker": true
+    },
+    {
+      "id": "mara_account_override_after_resignation",
+      "title": "Retired account reversed Ethan's freeze",
+      "description": "Ethan's account was frozen after his disappearance, then reopened through an emergency exception referencing Mara Vale's retired Northline compliance account. The override occurred after her resignation. The account owner and the person who used the credential are not yet established.",
       "source_conversation_id": "maya_chat",
       "visible_to_hacker": true
     }
