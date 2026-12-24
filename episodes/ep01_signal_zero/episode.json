@@ -347,6 +347,33 @@
               "outcome_event_id": "verify_northline_manifest"
             }
           ]
+        },
+        {
+          "id": "vale_identity",
+          "choices": [
+            {
+              "id": "search_staff_roster",
+              "text": "Search Northline's archived staff roster.",
+              "cost_type": "free",
+              "condition": {
+                "op": "flag_equals",
+                "id": "northline_manifest_recovered",
+                "value": true
+              },
+              "outcome_event_id": "identify_mara_vale_roster"
+            },
+            {
+              "id": "trace_badge_number",
+              "text": "Trace the badge reference on the manifest.",
+              "cost_type": "free",
+              "condition": {
+                "op": "flag_equals",
+                "id": "northline_manifest_recovered",
+                "value": true
+              },
+              "outcome_event_id": "identify_mara_vale_badge"
+            }
+          ]
         }
       ]
     },
@@ -1087,6 +1114,11 @@
       "effects": [
         {
           "type": "set_flag",
+          "flag_id": "northline_manifest_recovered",
+          "value": true
+        },
+        {
+          "type": "set_flag",
           "flag_id": "northline_manifest_reconstructed",
           "value": true
         },
@@ -1140,6 +1172,11 @@
       "effects": [
         {
           "type": "set_flag",
+          "flag_id": "northline_manifest_recovered",
+          "value": true
+        },
+        {
+          "type": "set_flag",
           "flag_id": "northline_manifest_verified",
           "value": true
         },
@@ -1184,6 +1221,112 @@
           "action": {
             "type": "hacker.discover_evidence",
             "evidence_id": "m_vale_manifest_fragment"
+          }
+        }
+      ]
+    },
+    {
+      "id": "identify_mara_vale_roster",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "mara_vale_identified",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "signal_zero_vale_identity",
+          "value": "mara_vale"
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_vale_roster_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "Found her. Mara Vale. Northline's former compliance officer. Her profile says she left the company, but the archive has no forwarding address."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_vale_roster_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "Her resignation was filed the morning after Ethan disappeared. That's not a coincidence. Someone in compliance knew what happened."
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "Mara Vale approved restricted freight exceptions. Her resignation was processed using an internal override, not a normal HR workflow. Someone wanted her departure to leave as little trace as possible."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "mara_vale_personnel_record"
+          }
+        }
+      ]
+    },
+    {
+      "id": "identify_mara_vale_badge",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "mara_vale_identified",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "signal_zero_vale_identity",
+          "value": "mara_vale"
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_vale_badge_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The badge reference resolves to Mara Vale. She had access to Northline's restricted freight floor, including the dispatch archive."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_vale_badge_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "Her badge was deactivated the morning after Ethan vanished. The deactivation request came from an administrator account, not from Mara."
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "The badge was disabled by an administrator after Ethan disappeared. That could be routine cleanup, or someone erasing a route back to Mara. We need her own account before deciding."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "mara_vale_badge_trace"
           }
         }
       ]
@@ -1269,6 +1412,20 @@
       "id": "m_vale_manifest_fragment",
       "title": "Manifest fragment: M. Vale",
       "description": "A Northline freight record authorized through Ethan's account after his disappearance names M. Vale as recipient. A handwritten note reads: 'Do not contact Maya.' The account may have been used by someone else.",
+      "source_conversation_id": "maya_chat",
+      "visible_to_hacker": true
+    },
+    {
+      "id": "mara_vale_personnel_record",
+      "title": "Mara Vale: personnel record",
+      "description": "Northline's former compliance officer resigned the morning after Ethan disappeared. Her departure was processed through an internal override, and no forwarding address remains.",
+      "source_conversation_id": "maya_chat",
+      "visible_to_hacker": true
+    },
+    {
+      "id": "mara_vale_badge_trace",
+      "title": "Mara Vale: badge trace",
+      "description": "Mara Vale's restricted-floor badge was deactivated by an administrator the morning after Ethan disappeared, rather than through a request from Mara.",
       "source_conversation_id": "maya_chat",
       "visible_to_hacker": true
     }
