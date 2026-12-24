@@ -446,6 +446,78 @@
               "outcome_event_id": "trace_admin_terminal"
             }
           ]
+        },
+        {
+          "id": "annex_entry",
+          "choices": [
+            {
+              "id": "enter_control_room",
+              "text": "Use the OPS-04 audit to enter the control room.",
+              "cost_type": "free",
+              "condition": {
+                "op": "flag_equals",
+                "id": "northline_admin_override_reconstructed",
+                "value": true
+              },
+              "outcome_event_id": "enter_riverside_control_room"
+            },
+            {
+              "id": "follow_device_trace",
+              "text": "Follow the R-04 hardware trace into the annex.",
+              "cost_type": "free",
+              "condition": {
+                "op": "flag_equals",
+                "id": "northline_admin_terminal_traced",
+                "value": true
+              },
+              "outcome_event_id": "enter_riverside_by_terminal"
+            }
+          ]
+        },
+        {
+          "id": "annex_confrontation",
+          "choices": [
+            {
+              "id": "challenge_operator",
+              "text": "Step into the light and demand to know who is using OPS-04.",
+              "cost_type": "free",
+              "condition": {
+                "any": [
+                  {
+                    "op": "flag_equals",
+                    "id": "riverside_annex_entered_audit",
+                    "value": true
+                  },
+                  {
+                    "op": "flag_equals",
+                    "id": "riverside_annex_entered_terminal",
+                    "value": true
+                  }
+                ]
+              },
+              "outcome_event_id": "challenge_annex_operator"
+            },
+            {
+              "id": "record_operator",
+              "text": "Stay hidden and record the operator before they notice you.",
+              "cost_type": "free",
+              "condition": {
+                "any": [
+                  {
+                    "op": "flag_equals",
+                    "id": "riverside_annex_entered_audit",
+                    "value": true
+                  },
+                  {
+                    "op": "flag_equals",
+                    "id": "riverside_annex_entered_terminal",
+                    "value": true
+                  }
+                ]
+              },
+              "outcome_event_id": "record_annex_operator"
+            }
+          ]
         }
       ]
     },
@@ -1614,6 +1686,250 @@
           }
         }
       ]
+    },
+    {
+      "id": "enter_riverside_control_room",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "riverside_annex_entered_audit",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "signal_zero_annex_entry",
+          "value": "ops04_audit"
+        },
+        {
+          "type": "show_notification",
+          "notification": {
+            "title": "UNKNOWN",
+            "body": "The annex control room is active. Someone is inside.",
+            "conversation_id": "maya_chat"
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_annex_audit_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The side door was still on the old Northline access list. The control room lights are on. This place was never really shut down."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_annex_audit_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "There are live dispatch screens, fresh coffee, and a jacket over the chair. Someone left in a hurry."
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "Do not touch the console yet. The audit gives us a legitimate access trail, but the person inside may still have remote visibility."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "riverside_annex_live_control_room"
+          }
+        }
+      ]
+    },
+    {
+      "id": "enter_riverside_by_terminal",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "riverside_annex_entered_terminal",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "signal_zero_annex_entry",
+          "value": "r04_fingerprint"
+        },
+        {
+          "type": "show_notification",
+          "notification": {
+            "title": "UNKNOWN",
+            "body": "R-04 is transmitting. The annex is occupied.",
+            "conversation_id": "maya_chat"
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_annex_trace_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The R-04 signal led me to a service entrance behind the loading ramp. The terminal is drawing power. I can hear a fan running inside."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_annex_trace_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "There's movement behind the frosted glass. The room is active, even though the building register says it has been empty for six months."
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "The fingerprint is live, not merely archived. Someone is using the original terminal now. Keep your phone silent."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "riverside_annex_live_control_room"
+          }
+        }
+      ]
+    },
+    {
+      "id": "challenge_annex_operator",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "annex_operator_confronted",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "signal_zero_annex_encounter",
+          "value": "direct_confrontation"
+        },
+        {
+          "type": "show_notification",
+          "notification": {
+            "title": "UNKNOWN",
+            "body": "Movement detected inside the annex.",
+            "conversation_id": "maya_chat"
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_annex_confront_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "I stepped into the doorway. The person at the console froze, then slowly turned the monitor away from me."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_annex_confront_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "I asked who was using OPS-04. They said, 'You should have stayed with the story they gave you.' Then the emergency lights came on."
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "Maya, leave now. I caught a partial session header before the console dropped. It carries an internal operator tag, but I need time to verify it."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "annex_operator_session_header"
+          }
+        }
+      ]
+    },
+    {
+      "id": "record_annex_operator",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "annex_operator_recorded",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "signal_zero_annex_encounter",
+          "value": "covert_recording"
+        },
+        {
+          "type": "show_notification",
+          "notification": {
+            "title": "UNKNOWN",
+            "body": "A second device just connected to the annex network.",
+            "conversation_id": "maya_chat"
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_annex_record_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "I stayed behind the glass and started recording. The operator never showed their face, but I captured the screen and the reflection in the dark window."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_annex_record_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "A second device connected while the operator opened Ethan's file. The screen flashed a session label before the feed cut out."
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "Good. You have a recording and a second device signature. Do not assume the operator and the person controlling the session are the same individual."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "annex_operator_session_header"
+          }
+        }
+      ]
     }
   ],
   "typing_capabilities": {
@@ -1738,6 +2054,20 @@
       "id": "riverside_terminal_fingerprint",
       "title": "Riverside Annex terminal fingerprint",
       "description": "The hardware fingerprint attached to Ethan's cloned credentials matches terminal R-04, registered to Northline's supposedly decommissioned Riverside Annex control room.",
+      "source_conversation_id": "maya_chat",
+      "visible_to_hacker": true
+    },
+    {
+      "id": "riverside_annex_live_control_room",
+      "title": "Riverside Annex: live control room",
+      "description": "Fresh activity inside the supposedly decommissioned annex confirms that Northline's old control room remains operational.",
+      "source_conversation_id": "maya_chat",
+      "visible_to_hacker": true
+    },
+    {
+      "id": "annex_operator_session_header",
+      "title": "Annex operator session header",
+      "description": "A partial live session header captured during the Riverside Annex encounter. It contains an internal operator tag and a second device reference, but does not yet identify the person behind the session.",
       "source_conversation_id": "maya_chat",
       "visible_to_hacker": true
     }
