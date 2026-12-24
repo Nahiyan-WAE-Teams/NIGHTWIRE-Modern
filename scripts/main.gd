@@ -983,6 +983,9 @@ func show_screen(screen_name: String) -> void:
 	if screen_name == "chat":
 		_build_chat_screen(page)
 		return
+	if screen_name == "episode_complete":
+		_build_episode_complete(page)
+		return
 	if screen_name == "character_profile":
 		_build_character_profile_screen(page)
 		return
@@ -1040,6 +1043,69 @@ func show_screen(screen_name: String) -> void:
 	_build_bottom_nav(page)
 	if screen_name == "home":
 		call_deferred("_maybe_show_home_notification")
+
+
+func _build_episode_complete(page: VBoxContainer) -> void:
+	var state: Dictionary = episode_runtime.runtime_state if is_instance_valid(episode_runtime) else {}
+	var ending_id := str(state.get("variables", {}).get("episode_ending", ""))
+	var ending_title := "THE EVIDENCE IS PRESERVED"
+	var ending_copy := "The archive is sealed and a verified copy has left Northline's reach. A message from Ethan's old number has arrived, but its source is not authenticated."
+	if ending_id == "signal_followed":
+		ending_title = "THE SIGNAL WAS FOLLOWED"
+		ending_copy = "The signal led to a warning from Ethan's old number. It may be genuine, spoofed, or planted. Its sender remains unknown."
+	var header := _panel(Color("#141A2A"), 0)
+	var header_box := _padded_box(header, 18, 14, 18, 14)
+	var header_row := HBoxContainer.new()
+	header_box.add_child(header_row)
+	var back := _button("‹", Color("#141A2A"), func(): show_screen("home"))
+	back.custom_minimum_size.x = 42
+	header_row.add_child(back)
+	var heading := _label("NIGHTWIRE", 17, WHITE, true)
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	header_row.add_child(heading)
+	page.add_child(header)
+	var spacer := Control.new()
+	spacer.custom_minimum_size.y = 28
+	page.add_child(spacer)
+	var title := _label("SIGNAL ZERO", 28, WHITE, true)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	page.add_child(title)
+	var complete := _label("EPISODE COMPLETE", 12, Color("#FFC93C"), true)
+	complete.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	page.add_child(complete)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(scroll)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 22)
+	margin.add_theme_constant_override("margin_right", 22)
+	margin.add_theme_constant_override("margin_top", 24)
+	margin.add_theme_constant_override("margin_bottom", 24)
+	scroll.add_child(margin)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 16)
+	margin.add_child(content)
+	var finale_card := _panel(Color("#1B2233"), 18)
+	var finale_box := _padded_box(finale_card, 18, 18, 18, 18)
+	finale_box.add_child(_label(ending_title, 16, Color("#E85CC0"), true))
+	var description := _label(ending_copy, 13, Color("#F2E8D5"))
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	finale_box.add_child(description)
+	content.add_child(finale_card)
+	var unresolved := _panel(Color("#0F1424"), 16)
+	var unresolved_box := _padded_box(unresolved, 16, 14, 16, 14)
+	unresolved_box.add_child(_label("STILL UNRESOLVED", 12, Color("#FFC93C"), true))
+	var cliffhanger := _label("Ethan's location is unknown. The identity behind the Northline access chain is unverified. The message source has not been authenticated.", 12, WHITE)
+	cliffhanger.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	unresolved_box.add_child(cliffhanger)
+	content.add_child(unresolved)
+	var credits := _label("NIGHTWIRE  •  SIGNAL ZERO\nA WAE STUDIO STORY", 10, MUTED, true)
+	credits.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	content.add_child(credits)
+	var footer := _button("RETURN TO MESSAGES", ACCENT, func(): show_screen("chat"))
+	footer.custom_minimum_size.y = 50
+	page.add_child(footer)
 
 func _build_splash(page: VBoxContainer) -> void:
 	page.add_theme_constant_override("separation", 0)
@@ -1194,6 +1260,14 @@ func _currency_pill(symbol: String, amount: String, tint: Color) -> Control:
 
 func _build_home(body: VBoxContainer) -> void:
 	_add_episode_banner(body)
+	if is_instance_valid(episode_runtime) and bool(episode_runtime.runtime_state.get("flags", {}).get("episode_complete", false)):
+		var ending_id := str(episode_runtime.runtime_state.get("variables", {}).get("episode_ending", ""))
+		var ending_card := _panel(Color("#1B2233"), 16)
+		var ending_box := _padded_box(ending_card, 14, 12, 14, 12)
+		ending_box.add_child(_label("SIGNAL ZERO  •  EPISODE COMPLETE", 12, Color("#FFC93C"), true))
+		ending_box.add_child(_label("Your choices have shaped the final lead. The next signal is waiting.", 11, WHITE))
+		ending_box.add_child(_button("VIEW FINALE  ›", ACCENT, func(): show_screen("episode_complete")))
+		body.add_child(ending_card)
 	if is_ui_feature_visible("stories") and not episode_stories.is_empty():
 		var stories_row := HBoxContainer.new()
 		stories_row.add_theme_constant_override("separation", 12)
