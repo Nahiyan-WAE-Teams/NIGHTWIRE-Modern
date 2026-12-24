@@ -41,6 +41,8 @@ func save_json(path: String, data: Dictionary) -> Dictionary:
 	return {"status": "accepted", "path": path}
 
 func load_json(path: String) -> Dictionary:
+	if path.is_empty():
+		return _failure("invalid_path", "Save path is empty.")
 	var selected_path := path
 	if not FileAccess.file_exists(selected_path):
 		if FileAccess.file_exists(path + ".bak"):
