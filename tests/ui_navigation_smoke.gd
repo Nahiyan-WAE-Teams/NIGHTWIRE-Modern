@@ -1262,7 +1262,7 @@ func _run() -> void:
 
 	# Exercise the complete UI-to-runtime retry path, including the runtime update signal.
 	var retry_runtime: Node = app.get("episode_runtime")
-	var retry_state: Node = retry_runtime.get("player_state")
+	var retry_state: Variant = retry_runtime.get("player_state")
 	var seeded_transfer := retry_state.call("set_file_transfer", "retry_operation_01", {
 		"sender_id": "player",
 		"recipient_id": "eric",
