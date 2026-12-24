@@ -1259,6 +1259,52 @@ func _run() -> void:
 	if str(cancelled_events[0].get("status", "")) != "cancelled" or not _contains_text(app.get("root_layer"), "TRANSFER CANCELLED"):
 		_fail("Pending player transfer cancellation did not produce an explicit cancelled state")
 		return
+
+	# Exercise the complete UI-to-runtime retry path, including the runtime update signal.
+	var retry_runtime: Node = app.get("episode_runtime")
+	var retry_state: Node = retry_runtime.get("player_state")
+	var seeded_transfer := retry_state.call("set_file_transfer", "retry_operation_01", {
+		"sender_id": "player",
+		"recipient_id": "eric",
+		"conversation_id": "outgoing_file_chat",
+		"status": "failed",
+		"attempt_count": 1,
+		"file_id": "file_report_01"
+	})
+	if str(seeded_transfer.get("status", "")) != "accepted":
+		_fail("Retry UI fixture could not seed a failed player transfer in engine state")
+		return
+	app.set("file_transfer_events", [{
+		"id": "retry_event_01",
+		"operation_id": "retry_operation_01",
+		"file_id": "file_report_01",
+		"direction": "player_to_character",
+		"conversation_id": "outgoing_file_chat",
+		"sender_id": "player",
+		"recipient_id": "eric",
+		"status": "failed",
+		"attempt_count": 1
+	}])
+	app.set("chat_messages", [{
+		"type": "attachment",
+		"transfer_event_id": "retry_event_01",
+		"transfer_operation_id": "retry_operation_01",
+		"file_id": "file_report_01",
+		"sender_id": "player",
+		"recipient_id": "eric",
+		"incoming": false,
+		"transfer_status": "failed"
+	}])
+	app.call("_retry_episode_file_transfer", "retry_event_01")
+	await process_frame
+	var retried_events: Array = app.get("file_transfer_events")
+	var retried_messages: Array = app.get("chat_messages")
+	var retried_state: Dictionary = retry_state.call("get_file_transfer", "retry_operation_01")
+	if str(retried_events[0].get("status", "")) != "pending" or int(retried_events[0].get("attempt_count", 0)) != 2 or str(retried_messages[0].get("transfer_status", "")) != "pending" or str(retried_state.get("status", "")) != "pending" or int(retried_state.get("attempt_count", 0)) != 2:
+		_fail("Retry action must update engine state, chat message, transfer card, and attempt count together")
+		return
+	print("PLAYER_FILE_TRANSFER_RETRY_UI_RUNTIME_INTEGRATION_OK")
+
 	app.set("active_attachment", {"filename": "viewer_test.bin", "category": "unknown", "asset": "res://missing_viewer_test.bin", "transfer_event": {"status": "delivered"}})
 	app.call("show_screen", "attachment_viewer")
 	await process_frame
