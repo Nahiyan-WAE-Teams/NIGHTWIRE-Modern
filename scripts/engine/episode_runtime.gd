@@ -309,6 +309,50 @@ func save_player(path: String = "user://saves/player_state.json") -> Dictionary:
 func load_player(path: String = "user://saves/player_state.json") -> Dictionary:
 	return save_service.load_player_state(player_state, path)
 
+func save_slot(slot: int) -> Dictionary:
+	if not active_episode_id.is_empty():
+		_persist_runtime_progress()
+	var result := save_service.save_slot(player_state, slot, active_episode_id)
+	if str(result.get("status", "")) == "accepted":
+		save_player()
+	return result
+
+func load_slot(slot: int) -> Dictionary:
+	var slot_data := save_service.load_slot(slot)
+	if str(slot_data.get("status", "")) != "accepted":
+		return slot_data
+	var episode_id := str(slot_data.get("episode_id", ""))
+	var episode_data: Dictionary = {}
+	if not episode_id.is_empty():
+		var installed := package_store.load_installed_episode(episode_id)
+		if str(installed.get("status", "")) != "accepted":
+			return _reject("saved_episode_unavailable", "The episode required by this save is not installed.")
+		episode_data = installed.get("episode", {})
+		if str(episode_data.get("id", "")) != episode_id:
+			return _reject("saved_episode_mismatch", "The installed episode does not match this save.")
+	var previous_player_state := player_state.snapshot()
+	var previous_episode := active_episode.duplicate(true)
+	if not active_episode.is_empty():
+		deactivate_episode()
+	player_state.reset(slot_data.get("player_state", {}))
+	if not episode_id.is_empty():
+		var activation := activate_episode(episode_data)
+		if str(activation.get("status", "")) != "accepted":
+			player_state.reset(previous_player_state)
+			if not previous_episode.is_empty():
+				activate_episode(previous_episode)
+			return _reject("saved_episode_activation_failed", "The saved episode could not be restored.")
+	else:
+		active_episode = {}
+		active_episode_id = ""
+		active_conversation_id = ""
+		runtime_state.clear()
+		_processed_commands.clear()
+		_dispatching_events.clear()
+		if is_instance_valid(ui_root) and ui_root.has_method("configure_episode_features"):
+			ui_root.call("configure_episode_features", {})
+	return {"status": "accepted", "slot": slot, "episode_id": episode_id, "saved_at_unix": int(slot_data.get("saved_at_unix", 0))}
+
 func _route_command_internal(command: Dictionary) -> Dictionary:
 	var command_type := str(command.get("command_type", ""))
 	var payload: Dictionary = command.get("payload", {})
