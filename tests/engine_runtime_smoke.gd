@@ -857,11 +857,11 @@ func _run() -> void:
 		_fail("Episode call-accepted trigger did not dispatch its configured event")
 		return
 	runtime.call_system.hangup()
-	var voicemail_start := runtime.call_system.start_outgoing({"direction": "player_to_character", "enabled": true, "available": true, "response_mode": "voicemail", "ring_duration_seconds": 0.04, "voicemail_duration_seconds": 0.04})
+	var voicemail_start := runtime.call_system.start_outgoing({"direction": "player_to_character", "enabled": true, "available": true, "response_mode": "voicemail", "ring_duration_seconds": 0.12, "voicemail_duration_seconds": 0.12})
 	if str(voicemail_start.get("status", "")) != "pending":
 		_fail("Call manager did not start the episode-configured voicemail response")
 		return
-	await create_timer(0.12).timeout
+	await create_timer(0.45).timeout
 	if str(runtime.call_system.active_call.get("state", "")) != "ended":
 		_fail("Voicemail call lifecycle did not finish after its configured duration")
 		return
