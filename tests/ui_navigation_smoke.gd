@@ -1350,7 +1350,15 @@ func _run() -> void:
 		}]
 	}]
 	premium_episode["conversations"] = premium_episode_conversations
-	app.get("episode_runtime").get("player_state").call("add_currency", "gems", 7)
+	var premium_player_state = app.get("episode_runtime").get("player_state")
+	var current_gem_balance := premium_player_state.call("get_currency", "gems")
+	if current_gem_balance < 9:
+		premium_player_state.call("add_currency", "gems", 9 - current_gem_balance)
+	elif current_gem_balance > 9:
+		premium_player_state.call("try_spend_currency", "gems", current_gem_balance - 9)
+	if premium_player_state.call("get_currency", "gems") != 9:
+		_fail("Insufficient-balance test could not establish an exact nine-diamond balance.")
+		return
 	var insufficient_activation: Dictionary = app.get("episode_runtime").call("activate_episode", premium_episode)
 	if str(insufficient_activation.get("status", "")) != "accepted":
 		_fail("Insufficient-balance premium fixture could not activate.")
