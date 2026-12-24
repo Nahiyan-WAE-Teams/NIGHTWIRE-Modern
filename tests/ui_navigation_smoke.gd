@@ -548,6 +548,26 @@ func _run() -> void:
 			return
 		print("UI_SCREEN_OK: ", screen)
 
+	# Render recovered intelligence through the same world snapshot consumed in-game.
+	var evidence_director = app.get("episode_runtime").get("world_director")
+	var board_evidence := {"id": "board_test_evidence", "title": "Recovered station note", "description": "A note links Ethan's last stop to the old station.", "source_conversation_id": "ethan_chat"}
+	evidence_director.call("configure_episode", {"npc_profiles": []}, {"hacker_intelligence": [{"actor_id": "unknown_hacker", "evidence": [board_evidence]}]})
+	app.call("show_screen", "evidence")
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "Recovered station note") or not _contains_text(app.get("root_layer"), "A note links Ethan's last stop to the old station.") or not _contains_text(app.get("root_layer"), "SOURCE  •  ETHAN CHAT"):
+		_fail("Evidence board did not render recovered evidence title, description and source.")
+		return
+	var evidence_back := _find_button(app.get("root_layer"), "‹")
+	if not is_instance_valid(evidence_back):
+		_fail("Evidence board is missing its back navigation.")
+		return
+	evidence_back.pressed.emit()
+	await process_frame
+	if str(app.get("current_screen")) != "apps":
+		_fail("Evidence board back navigation did not return to Apps.")
+		return
+	print("RECOVERED_EVIDENCE_BOARD_RENDER_AND_NAVIGATION_OK")
+
 	app.call("_handle_drawer_action", "Subtitles: Off")
 	await process_frame
 	var subtitles_dialog: ConfirmationDialog
