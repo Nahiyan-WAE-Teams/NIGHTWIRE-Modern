@@ -111,8 +111,13 @@ func _run() -> void:
 	for message_value in supportive_messages:
 		if message_value is Dictionary and str(message_value.get("text", "")).contains("not to trust the first explanation"):
 			warning_reply_found = true
-	if str(warning_choice.get("status", "")) != "accepted" or not warning_reply_found or not bool(signal_zero_runtime.runtime_state.get("flags", {}).get("ethan_warning_confirmed", false)):
-		_fail("Signal Zero's warning branch did not persist its dialogue and story flag.")
+	var hidden_hacker_messages: Array = signal_zero_runtime.runtime_state.get("conversation_overrides", {}).get("unknown_chat", {}).get("messages", [])
+	var hacker_warning_found := false
+	for message_value in hidden_hacker_messages:
+		if message_value is Dictionary and str(message_value.get("sender_id", "")) == "unknown_hacker" and str(message_value.get("text", "")).contains("recovered messages"):
+			hacker_warning_found = true
+	if str(warning_choice.get("status", "")) != "accepted" or not warning_reply_found or not hacker_warning_found or not bool(signal_zero_runtime.runtime_state.get("flags", {}).get("ethan_warning_confirmed", false)):
+		_fail("Signal Zero's warning branch did not persist Maya's reply, the hidden hacker guidance, and the story flag.")
 		return
 	signal_zero_runtime.queue_free()
 	var evidence_runtime := NightwireEpisodeRuntime.new()
@@ -138,8 +143,13 @@ func _run() -> void:
 		"prompt_id": "maya_next_step",
 		"choice_id": "request_card_photo"
 	}))
-	if str(evidence_choice.get("status", "")) != "accepted" or str(card_choice.get("status", "")) != "accepted" or str(photo_prompt.get("choice_prompt_id", "")) != "maya_next_step" or str(photo_choice.get("status", "")) != "accepted" or not bool(evidence_runtime.runtime_state.get("flags", {}).get("card_photo_requested", false)):
-		_fail("Signal Zero's evidence and card-photo branch did not complete correctly.")
+	var evidence_hacker_messages: Array = evidence_runtime.runtime_state.get("conversation_overrides", {}).get("unknown_chat", {}).get("messages", [])
+	var hacker_photo_guidance_found := false
+	for message_value in evidence_hacker_messages:
+		if message_value is Dictionary and str(message_value.get("sender_id", "")) == "unknown_hacker" and str(message_value.get("text", "")).contains("number on its back"):
+			hacker_photo_guidance_found = true
+	if str(evidence_choice.get("status", "")) != "accepted" or str(card_choice.get("status", "")) != "accepted" or str(photo_prompt.get("choice_prompt_id", "")) != "maya_next_step" or str(photo_choice.get("status", "")) != "accepted" or not bool(evidence_runtime.runtime_state.get("flags", {}).get("card_photo_requested", false)) or not hacker_photo_guidance_found:
+		_fail("Signal Zero's evidence branch did not complete or reveal its episode-authorized hidden hacker guidance.")
 		return
 	evidence_runtime.queue_free()
 	print("SIGNAL_ZERO_BOTH_BRANCHES_AND_FOLLOWUP_OK")
