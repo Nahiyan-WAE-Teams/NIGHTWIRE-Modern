@@ -137,6 +137,13 @@ func _run() -> void:
 		if not production_event_ids.has(event_id):
 			_fail("Signal Zero is missing the Greybridge relay investigation event: " + event_id)
 			return
+	if not production_prompt_ids.has("legacy_override_validation"):
+		_fail("Signal Zero is missing the legacy override validation decision.")
+		return
+	for event_id in ["recover_legacy_terminal_asset", "audit_emergency_token_renewal"]:
+		if not production_event_ids.has(event_id):
+			_fail("Signal Zero is missing legacy override validation event: " + event_id)
+			return
 	var greybridge_evidence_found := false
 	for evidence in signal_zero_data.get("evidence", []):
 		if str(evidence.get("id", "")) == "greybridge_relay_route" and bool(evidence.get("visible_to_hacker", false)):
@@ -176,6 +183,14 @@ func _run() -> void:
 			break
 	if not mara_override_evidence_found:
 		_fail("Retired Mara Vale account override evidence is missing or hidden from the hacker.")
+		return
+	var legacy_override_evidence_found := false
+	for evidence in signal_zero_data.get("evidence", []):
+		if str(evidence.get("id", "")) == "legacy_override_access_chain" and bool(evidence.get("visible_to_hacker", false)):
+			legacy_override_evidence_found = true
+			break
+	if not legacy_override_evidence_found:
+		_fail("Legacy override access-chain evidence is missing or hidden from the hacker.")
 		return
 	var mara_origin_evidence_found := false
 	for evidence in signal_zero_data.get("evidence", []):
