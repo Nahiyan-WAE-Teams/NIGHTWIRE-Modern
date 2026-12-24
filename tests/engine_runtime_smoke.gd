@@ -484,6 +484,32 @@ func _run() -> void:
 		_fail("Valid fixture episode did not load: " + str(loaded.get("errors", loaded.get("message", ""))))
 		return
 	var episode: Dictionary = loaded.get("episode", {})
+	var alternate_loaded := store.load_episode_file("res://tests/fixtures/episodes/episode_smoke_alt/episode.json")
+	if str(alternate_loaded.get("status", "")) != "accepted":
+		_fail("Second independent episode fixture failed package validation: " + str(alternate_loaded.get("errors", [])))
+		return
+	var alternate_runtime := NightwireEpisodeRuntime.new()
+	root.add_child(alternate_runtime)
+	if str(alternate_runtime.activate_episode(alternate_loaded.get("episode", {})).get("status", "")) != "accepted":
+		_fail("The reusable runtime could not activate a second distinct episode package.")
+		return
+	if str(alternate_runtime.open_conversation("alternate_chat").get("status", "")) != "accepted":
+		_fail("The reusable runtime could not open the second episode's conversation.")
+		return
+	var alternate_choice := alternate_runtime.submit_command(alternate_runtime.make_command("choice.submit", {
+		"conversation_id": "alternate_chat",
+		"prompt_id": "intro_prompt",
+		"choice_id": "say_hello"
+	}))
+	if str(alternate_choice.get("status", "")) != "accepted" or not bool(alternate_runtime.runtime_state.get("flags", {}).get("met_rhea", false)) or int(alternate_runtime.player_state.get_currency("coins")) != 2:
+		_fail("The second episode did not execute its own choice and economy outcome through the shared runtime.")
+		return
+	if alternate_runtime.player_state.get_episode_progress("episode_smoke").get("flags", {}).has("met_rhea"):
+		_fail("The second episode leaked story state into the first episode's progress namespace.")
+		return
+	alternate_runtime.deactivate_episode()
+	alternate_runtime.queue_free()
+	print("MULTI_EPISODE_RUNTIME_REUSE_AND_STATE_ISOLATION_OK")
 	var package_fixture := episode.duplicate(true)
 	package_fixture["id"] = "smoke_install_fixture"
 	var package_text := JSON.stringify(package_fixture)
