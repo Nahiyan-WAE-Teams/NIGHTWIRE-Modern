@@ -8,8 +8,8 @@
   "features": {
     "messenger": "unlocked",
     "profile": "unlocked",
-    "calls": "locked",
-    "evidence": "locked",
+    "calls": "included_locked",
+    "evidence": "included_locked",
     "map": "excluded",
     "shop": "unlocked",
     "puzzle": "excluded",
