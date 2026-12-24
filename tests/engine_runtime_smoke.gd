@@ -1091,7 +1091,7 @@ func _run() -> void:
 	if str(incoming_delivery.get("status", "")) != "accepted":
 		_fail("Episode-authored incoming transfer could not be marked delivered.")
 		return
-	var incoming_retry := runtime.file_transfer_system.create_episode_transfer(episode, runtime.player_state, {"event_id": "mara_sends_file", "operation_id": "mara-note-001"}, evaluator, {"player_state": runtime.player_state.snapshot(), "episode_state": runtime.runtime_state, "conversation_ids": ["intro_chat"]})
+	var incoming_retry := runtime.file_transfer_system.create_episode_transfer(episode, runtime.player_state, {"event_id": "mara_sends_note", "operation_id": "mara-note-001"}, evaluator, {"player_state": runtime.player_state.snapshot(), "episode_state": runtime.runtime_state, "conversation_ids": ["intro_chat"]})
 	if str(incoming_retry.get("status", "")) != "delivered" or not bool(incoming_retry.get("duplicate", false)):
 		_fail("Retrying a delivered episode-authored transfer must preserve its terminal status.")
 		return
