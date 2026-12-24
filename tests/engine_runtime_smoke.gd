@@ -1237,7 +1237,7 @@ func _run() -> void:
 		_fail("File transfer service did not create a second pending operation")
 		return
 	var delivery_effect: Dictionary = runtime.call("_apply_effect_internal", {"type": "update_file_transfer", "transfer_id": "transfer-002", "status": "delivered", "details": {"delivery_event_id": "delivery_test"}})
-	if str(delivery_effect.get("status", "")) != "accepted" or str(runtime.player_state.get_file_transfer("transfer-002").get("status", "")) != "delivered" or transfer_updates.size() != 1:
+	if str(delivery_effect.get("status", "")) != "accepted" or str(runtime.player_state.get_file_transfer("transfer-002").get("status", "")) != "delivered" or transfer_updates.size() != 2 or str(transfer_updates[1].get("status", "")) != "delivered":
 		_fail("Episode transfer outcome did not update player state and notify the UI")
 		return
 	var delivered_retry := runtime.file_transfer_system.request_transfer(episode, runtime.player_state, "send_field_note", "intro_chat", "transfer-002", evaluator, {"player_state": runtime.player_state.snapshot(), "episode_state": runtime.runtime_state, "conversation_ids": ["intro_chat"]})
