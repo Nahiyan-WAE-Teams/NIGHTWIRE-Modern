@@ -3487,7 +3487,7 @@ func _show_save_load_dialog() -> void:
 		slot_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		slot_row.add_child(slot_label)
 		var save_button := _button("SAVE", PURPLE, func():
-			_save_game_slot(slot_number, slot_label)
+			_save_game_slot(slot_number, slot_label, load_button)
 		)
 		save_button.custom_minimum_size.x = 66
 		slot_row.add_child(save_button)
@@ -3504,7 +3504,7 @@ func _show_save_load_dialog() -> void:
 	dialog.close_requested.connect(func(): dialog.queue_free())
 	_popup_dialog_responsive(dialog, Vector2i(390, 330))
 
-func _save_game_slot(slot_number: int, slot_label: Label) -> void:
+func _save_game_slot(slot_number: int, slot_label: Label, load_button: Button) -> void:
 	if not is_instance_valid(episode_runtime):
 		_toast("Save service is unavailable.")
 		return
@@ -3516,6 +3516,7 @@ func _save_game_slot(slot_number: int, slot_label: Label) -> void:
 	var saved_at := int(result.get("saved_at_unix", 0))
 	var date_text := Time.get_datetime_string_from_unix_time(saved_at, true) if saved_at > 0 else "Saved"
 	slot_label.text = "SLOT 0%d   •   %s\n%s" % [slot_number, episode_id if not episode_id.is_empty() else "PLAYER DATA", date_text]
+	load_button.disabled = false
 	_toast("Game progress saved to Slot 0%d." % slot_number)
 
 func _load_game_slot(slot_number: int, dialog: AcceptDialog) -> void:
