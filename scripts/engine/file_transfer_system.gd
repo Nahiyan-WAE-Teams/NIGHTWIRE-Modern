@@ -35,7 +35,10 @@ func request_transfer(episode: Dictionary, player_state: NightwirePlayerState, e
 		return _reject("file_not_available", "Transfer file is not available in this episode.")
 	var transfers: Dictionary = player_state.get_value("file_transfers", {})
 	if transfers.has(operation_id):
-		return {"status": "pending", "operation_id": operation_id, "duplicate": true, "data": transfers[operation_id].duplicate(true)}
+		var existing_transfer: Variant = transfers[operation_id]
+		if not existing_transfer is Dictionary:
+			return _reject("invalid_existing_transfer", "Existing transfer state is malformed.")
+		return {"status": str(existing_transfer.get("status", "rejected")), "operation_id": operation_id, "duplicate": true, "data": existing_transfer.duplicate(true)}
 	var transfer := {
 		"operation_id": operation_id,
 		"event_id": event_id,
