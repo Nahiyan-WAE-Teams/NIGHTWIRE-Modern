@@ -522,6 +522,18 @@
               "text": "Do not forward that photograph anywhere else. The mark on the card is not random. I need the number on its back, not the image itself."
             }
           }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "mysterious_card_photo"
+          }
+        },
+        {
+          "type": "unlock_feature",
+          "feature_id": "evidence"
         }
       ]
     }
@@ -551,6 +563,13 @@
       "title": "Deleted message from Ethan",
       "description": "A recovered message warns against accepting the first explanation.",
       "source_conversation_id": "ethan_chat",
+      "visible_to_hacker": true
+    },
+    {
+      "id": "mysterious_card_photo",
+      "title": "Photograph of the marked card",
+      "description": "Maya's photograph shows a deliberate symbol and a handwritten number on the reverse. The number has not yet been identified.",
+      "source_conversation_id": "maya_chat",
       "visible_to_hacker": true
     }
   ],
