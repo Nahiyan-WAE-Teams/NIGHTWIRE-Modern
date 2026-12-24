@@ -457,6 +457,18 @@
               "text": "That warning matches a phrase in Ethan's recovered messages. I am comparing the timestamps now. Do not tell Maya I have access to this yet."
             }
           }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "ethan_deleted_message"
+          }
+        },
+        {
+          "type": "unlock_feature",
+          "feature_id": "evidence"
         }
       ]
     },
