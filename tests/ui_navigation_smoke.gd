@@ -110,6 +110,7 @@ func _run() -> void:
 
 	app.call("configure_episode_features", {
 		"puzzle": "included_locked",
+		"evidence": "unlocked",
 		"webfox": "unlocked",
 		"map": "excluded",
 		"gallery": "temporarily_unavailable",
@@ -522,7 +523,7 @@ func _run() -> void:
 		]
 	})
 
-	var screens := ["splash", "title", "consent", "home", "profile", "customize", "apps", "call", "shop", "chat", "character_profile", "media_folder", "settings", "puzzle", "webfox", "map", "achievements", "story", "gallery"]
+	var screens := ["splash", "title", "consent", "home", "profile", "customize", "apps", "call", "shop", "chat", "character_profile", "media_folder", "settings", "puzzle", "webfox", "map", "achievements", "story", "gallery", "evidence"]
 	for screen in screens:
 		app.call("show_screen", screen)
 		await process_frame
@@ -541,6 +542,9 @@ func _run() -> void:
 			return
 		if screen == "achievements" and not _contains_text(root_layer, "LEVEL 4  •  RANK 1"):
 			_fail("Progression summary must come from episode/player data")
+			return
+		if screen == "evidence" and not _contains_text(root_layer, "NO RECOVERED EVIDENCE"):
+			_fail("Evidence board must render its empty state before any evidence is recovered")
 			return
 		print("UI_SCREEN_OK: ", screen)
 
@@ -607,7 +611,7 @@ func _run() -> void:
 		return
 	print("NOTIFICATION_PREFERENCE_DIALOG_OK")
 
-	var hidden_features := ["calls", "character_profiles", "media_folders", "achievements", "stories", "webfox", "map", "gallery", "puzzle"]
+	var hidden_features := ["evidence", "calls", "character_profiles", "media_folders", "achievements", "stories", "webfox", "map", "gallery", "puzzle"]
 	for feature_id in hidden_features:
 		app.get("feature_state").call("set_feature_state", feature_id, "excluded")
 	app.call("show_screen", "chat")
@@ -622,7 +626,7 @@ func _run() -> void:
 		return
 	app.call("show_screen", "apps")
 	await process_frame
-	for hidden_label in ["Call", "WebFox", "Map", "Gallery"]:
+	for hidden_label in ["Evidence", "Call", "WebFox", "Map", "Gallery"]:
 		if _contains_text(app.get("root_layer"), hidden_label):
 			_fail("Excluded app entry point remained visible: " + hidden_label)
 			return
@@ -675,6 +679,7 @@ func _run() -> void:
 		{"screen": "webfox", "expected": "apps"},
 		{"screen": "map", "expected": "apps"},
 		{"screen": "gallery", "expected": "apps"},
+		{"screen": "evidence", "expected": "apps"},
 		{"screen": "character_profile", "expected": "chat"},
 		{"screen": "media_folder", "expected": "character_profile"},
 		{"screen": "consent", "expected": "title"}
@@ -1241,7 +1246,7 @@ func _run() -> void:
 	var original_window_size := window.size
 	app.call("configure_episode_features", {
 		"puzzle": "unlocked", "webfox": "unlocked", "map": "unlocked",
-		"gallery": "unlocked", "character_profiles": "unlocked",
+		"gallery": "unlocked", "evidence": "unlocked", "character_profiles": "unlocked",
 		"media_folders": "unlocked", "calls": "unlocked",
 		"achievements": "unlocked", "stories": "unlocked"
 	})
