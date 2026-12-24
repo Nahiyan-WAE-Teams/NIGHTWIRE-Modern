@@ -96,7 +96,10 @@ func create_episode_transfer(episode: Dictionary, player_state: NightwirePlayerS
 		operation_id = str(episode.get("id", "episode")) + "-" + event_id + "-" + str(Time.get_ticks_usec())
 	var transfers: Dictionary = player_state.get_value("file_transfers", {})
 	if transfers.has(operation_id):
-		return {"status": "pending", "operation_id": operation_id, "duplicate": true, "data": transfers[operation_id].duplicate(true)}
+		var existing_transfer: Variant = transfers[operation_id]
+		if not existing_transfer is Dictionary:
+			return _reject("invalid_existing_transfer", "Existing transfer state is malformed.")
+		return {"status": str(existing_transfer.get("status", "rejected")), "operation_id": operation_id, "duplicate": true, "data": existing_transfer.duplicate(true)}
 	var transfer := {
 		"operation_id": operation_id,
 		"event_id": event_id,

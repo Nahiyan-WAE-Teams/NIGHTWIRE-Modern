@@ -1087,6 +1087,14 @@ func _run() -> void:
 	if str(incoming_file_event.get("status", "")) != "accepted" or created_transfers.size() != 1 or str(runtime.player_state.get_file_transfer("mara-note-001").get("direction", "")) != "character_to_player":
 		_fail("Episode-authored character-to-player file transfer was not created")
 		return
+	var incoming_delivery: Dictionary = runtime.call("_apply_effect_internal", {"type": "update_file_transfer", "transfer_id": "mara-note-001", "status": "delivered"})
+	if str(incoming_delivery.get("status", "")) != "accepted":
+		_fail("Episode-authored incoming transfer could not be marked delivered.")
+		return
+	var incoming_retry := runtime.file_transfer_system.create_episode_transfer(episode, runtime.player_state, {"event_id": "mara_sends_file", "operation_id": "mara-note-001"}, evaluator, {"player_state": runtime.player_state.snapshot(), "episode_state": runtime.runtime_state, "conversation_ids": ["intro_chat"]})
+	if str(incoming_retry.get("status", "")) != "delivered" or not bool(incoming_retry.get("duplicate", false)):
+		_fail("Retrying a delivered episode-authored transfer must preserve its terminal status.")
+		return
 	print("CHARACTER_TO_PLAYER_FILE_TRANSFER_OK")
 	print("REWARDS_MAP_CALL_AND_FILE_PERMISSIONS_OK")
 
