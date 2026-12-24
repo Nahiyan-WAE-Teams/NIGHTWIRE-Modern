@@ -155,6 +155,16 @@ func _run() -> void:
 	if str(terminal_followup_prompt.get("choice_prompt_id", "")) != "station_followup" or str(print_record_choice.get("status", "")) != "accepted" or not print_record_evidence_found or str(signal_zero_runtime.runtime_state.get("variables", {}).get("signal_zero_next_location", "")) != "northline_freight_yard":
 		_fail("Signal Zero terminal route did not connect its print record to the Northline freight lead.")
 		return
+	var dispatch_prompt := signal_zero_runtime.open_conversation("maya_chat")
+	var dispatch_choice := signal_zero_runtime.submit_command(signal_zero_runtime.make_command("choice.submit", {"conversation_id":"maya_chat","prompt_id":"northline_arrival","choice_id":"check_dispatch_office"}))
+	var dispatch_messages: Array = signal_zero_runtime.runtime_state.get("conversation_overrides", {}).get("unknown_chat", {}).get("messages", [])
+	var forged_signature_found := false
+	for message_value in dispatch_messages:
+		if message_value is Dictionary and str(message_value.get("text", "")).contains("Evidence discovered:") and str(message_value.get("text", "")).contains("Forged collection signature"):
+			forged_signature_found = true
+	if str(dispatch_prompt.get("choice_prompt_id", "")) != "northline_arrival" or str(dispatch_choice.get("status", "")) != "accepted" or not forged_signature_found or not bool(signal_zero_runtime.runtime_state.get("flags", {}).get("northline_dispatch_inspected", false)):
+		_fail("Signal Zero terminal route did not expose the Northline dispatch investigation and forged signature evidence.")
+		return
 	signal_zero_runtime.queue_free()
 	var evidence_runtime := NightwireEpisodeRuntime.new()
 	root.add_child(evidence_runtime)
@@ -222,6 +232,16 @@ func _run() -> void:
 			ticket_match_evidence_found = true
 	if str(locker_followup_prompt.get("choice_prompt_id", "")) != "station_followup" or str(ticket_match_choice.get("status", "")) != "accepted" or not ticket_match_evidence_found or str(evidence_runtime.runtime_state.get("variables", {}).get("signal_zero_next_location", "")) != "northline_freight_yard":
 		_fail("Signal Zero locker route did not connect its ticket to the Northline freight lead.")
+		return
+	var yard_prompt := evidence_runtime.open_conversation("maya_chat")
+	var yard_choice := evidence_runtime.submit_command(evidence_runtime.make_command("choice.submit", {"conversation_id":"maya_chat","prompt_id":"northline_arrival","choice_id":"watch_bay_six"}))
+	var yard_messages: Array = evidence_runtime.runtime_state.get("conversation_overrides", {}).get("unknown_chat", {}).get("messages", [])
+	var van_evidence_found := false
+	for message_value in yard_messages:
+		if message_value is Dictionary and str(message_value.get("text", "")).contains("Evidence discovered:") and str(message_value.get("text", "")).contains("Unmarked van at Bay 6"):
+			van_evidence_found = true
+	if str(yard_prompt.get("choice_prompt_id", "")) != "northline_arrival" or str(yard_choice.get("status", "")) != "accepted" or not van_evidence_found or not bool(evidence_runtime.runtime_state.get("flags", {}).get("northline_yard_observed", false)):
+		_fail("Signal Zero locker route did not expose the Northline yard investigation and van evidence.")
 		return
 	evidence_runtime.queue_free()
 	print("SIGNAL_ZERO_BOTH_BRANCHES_AND_FOLLOWUP_OK")
