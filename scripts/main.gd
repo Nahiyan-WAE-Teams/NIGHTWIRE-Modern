@@ -25,6 +25,7 @@ var root_layer: Control
 var active_page: Control
 var toast_layer: CanvasLayer
 var drawer_layer: CanvasLayer
+var modal_layer: CanvasLayer
 var notification_layer: CanvasLayer
 var choice_layer: CanvasLayer
 var notification_shown := false
@@ -822,6 +823,9 @@ func _build_layers() -> void:
 	toast_layer = CanvasLayer.new()
 	toast_layer.layer = 20
 	add_child(toast_layer)
+	modal_layer = CanvasLayer.new()
+	modal_layer.layer = 21
+	add_child(modal_layer)
 
 
 func _responsive_scale() -> float:
@@ -3726,11 +3730,11 @@ func _show_add_contact_dialog() -> void:
 	_popup_dialog_responsive(dialog, Vector2i(340, 190))
 
 func _show_save_load_dialog() -> void:
-	var dialog := AcceptDialog.new()
-	dialog.title = "SAVE / LOAD GAME PROGRESS"
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 10)
-	content.add_child(_label("Three local save slots. Story progress, choices, messages and player data are stored on this device.", 12, MUTED))
+	var intro := _label("Three local save slots. Story progress, choices, messages and player data are stored on this device.", 12, MUTED)
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(intro)
 	for index in range(3):
 		var slot_number := index + 1
 		var slot_info := episode_runtime.save_service.get_slot_info(slot_number) if is_instance_valid(episode_runtime) else {"status": "empty"}
@@ -3742,27 +3746,27 @@ func _show_save_load_dialog() -> void:
 			var date_text := Time.get_datetime_string_from_unix_time(saved_at, true) if saved_at > 0 else "Saved"
 			slot_description = (episode_id if not episode_id.is_empty() else "PLAYER DATA") + "\n" + date_text
 		var slot_row := HBoxContainer.new()
+		slot_row.add_theme_constant_override("separation", 6)
 		var slot_label := _label("SLOT 0%d   •   %s" % [slot_number, slot_description], 10, WHITE, true)
 		slot_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slot_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		slot_row.add_child(slot_label)
 		var load_button: Button
 		var save_button := _button("SAVE", PURPLE, func():
 			_save_game_slot(slot_number, slot_label, load_button)
 		)
-		save_button.custom_minimum_size.x = 66
+		save_button.custom_minimum_size.x = 62
+		save_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 		slot_row.add_child(save_button)
 		load_button = _button("LOAD", Color("#293247"), func():
-			_load_game_slot(slot_number, dialog)
+			_load_game_slot(slot_number, modal_layer)
 		)
-		load_button.custom_minimum_size.x = 66
+		load_button.custom_minimum_size.x = 62
+		load_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 		load_button.disabled = not is_saved
 		slot_row.add_child(load_button)
 		content.add_child(slot_row)
-	dialog.add_child(content)
-	add_child(dialog)
-	dialog.confirmed.connect(func(): dialog.queue_free())
-	dialog.close_requested.connect(func(): dialog.queue_free())
-	_popup_dialog_responsive(dialog, Vector2i(390, 330))
+	_show_custom_modal("SAVE / LOAD GAME PROGRESS", "", content, [{"text": "CLOSE", "color": NAVY, "action": func(): pass}])
 
 func _save_game_slot(slot_number: int, slot_label: Label, load_button: Button) -> void:
 	if not is_instance_valid(episode_runtime):
@@ -3779,7 +3783,7 @@ func _save_game_slot(slot_number: int, slot_label: Label, load_button: Button) -
 	load_button.disabled = false
 	_toast("Game progress saved to Slot 0%d." % slot_number)
 
-func _load_game_slot(slot_number: int, dialog: AcceptDialog) -> void:
+func _load_game_slot(slot_number: int, dialog: Node) -> void:
 	if not is_instance_valid(episode_runtime):
 		_toast("Save service is unavailable.")
 		return
@@ -3800,7 +3804,7 @@ func _load_game_slot(slot_number: int, dialog: AcceptDialog) -> void:
 	consent_decided = bool(saved_preferences.get("analytics_consent_decided", consent_decided))
 	analytics_allowed = bool(saved_preferences.get("analytics_allowed", analytics_allowed))
 	_save_profile_preferences()
-	dialog.queue_free()
+	_close_custom_modal()
 	show_screen(current_screen)
 	_toast("Slot 0%d loaded." % slot_number)
 
@@ -3839,28 +3843,81 @@ func _show_reward_reset_confirmation(reset_value: Variant) -> void:
 	dialog.canceled.connect(func(): dialog.queue_free())
 	_popup_dialog_responsive(dialog, Vector2i(350, 210))
 
+func _show_custom_modal(title: String, message: String, custom_content: Control = null, actions: Array = []) -> void:
+	_close_custom_modal()
+	var viewport_size := get_viewport_rect().size
+	var scrim := ColorRect.new()
+	scrim.color = Color(0.0, 0.0, 0.0, 0.62)
+	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	modal_layer.add_child(scrim)
+	var outside := Button.new()
+	outside.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	outside.flat = true
+	outside.pressed.connect(_close_custom_modal)
+	scrim.add_child(outside)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.offset_left = 16
+	center.offset_right = -16
+	center.offset_top = 20
+	center.offset_bottom = -20
+	center.mouse_filter = Control.MOUSE_FILTER_PASS
+	modal_layer.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size.x = minf(viewport_size.x * 0.88, 420.0)
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	panel.add_theme_stylebox_override("panel", NightwireUITheme.panel_style(Color("#20283B"), 18))
+	center.add_child(panel)
+	var margin := MarginContainer.new()
+	for edge in ["left", "right"]:
+		margin.add_theme_constant_override("margin_" + edge, 18)
+	margin.add_theme_constant_override("margin_top", 18)
+	margin.add_theme_constant_override("margin_bottom", 16)
+	panel.add_child(margin)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 12)
+	margin.add_child(body)
+	var heading := _label(title, 16, WHITE, true)
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(heading)
+	if not message.strip_edges().is_empty():
+		var description := _label(message, 12, MUTED)
+		description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body.add_child(description)
+	if custom_content != null:
+		custom_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		body.add_child(custom_content)
+	if not actions.is_empty():
+		var button_row := HBoxContainer.new()
+		button_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button_row.add_theme_constant_override("separation", 8)
+		body.add_child(button_row)
+		for action_data in actions:
+			var action_button := _button(str(action_data.get("text", "OK")), action_data.get("color", PURPLE), func():
+				_close_custom_modal()
+				var callback: Callable = action_data.get("action", Callable())
+				if callback.is_valid():
+					callback.call()
+			)
+			action_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			action_button.custom_minimum_size.x = 0
+			button_row.add_child(action_button)
+
+func _close_custom_modal() -> void:
+	if not is_instance_valid(modal_layer):
+		return
+	for child in modal_layer.get_children():
+		child.queue_free()
+
 func _show_info_dialog(title: String, message: String) -> void:
-	var dialog := AcceptDialog.new()
-	dialog.title = title
-	dialog.dialog_text = message
-	add_child(dialog)
-	dialog.confirmed.connect(func(): dialog.queue_free())
-	dialog.canceled.connect(func(): dialog.queue_free())
-	_popup_dialog_responsive(dialog, Vector2i(340, 190))
+	_show_custom_modal(title, message, null, [{"text": "OK", "color": PURPLE, "action": func(): pass}])
 
 func _show_destructive_confirmation(action: String) -> void:
-	var dialog := ConfirmationDialog.new()
-	dialog.title = action
-	dialog.dialog_text = "This action is not connected in the UI prototype. No progress or account data will be changed."
-	dialog.ok_button_text = "CONTINUE"
-	dialog.cancel_button_text = "CANCEL"
-	add_child(dialog)
-	dialog.confirmed.connect(func():
-		dialog.queue_free()
-		_toast(action + " is reserved for the game-storage phase.")
-	)
-	dialog.canceled.connect(func(): dialog.queue_free())
-	_popup_dialog_responsive(dialog, Vector2i(350, 190))
+	_show_custom_modal(action, "This action is not connected in the UI prototype. No progress or account data will be changed.", null, [
+		{"text": "CANCEL", "color": NAVY, "action": func(): pass},
+		{"text": "CONTINUE", "color": PURPLE, "action": func(): _toast(action + " is reserved for the game-storage phase.")}
+	])
 
 func _show_language_selector() -> void:
 	var dialog := AcceptDialog.new()
