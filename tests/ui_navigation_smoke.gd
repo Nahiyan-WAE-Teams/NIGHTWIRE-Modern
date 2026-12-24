@@ -591,7 +591,8 @@ func _run() -> void:
 	finale_state["variables"] = finale_variables
 	app.call("show_screen", "home")
 	await process_frame
-	if not _contains_text(app.get("root_layer"), "SIGNAL ZERO  •  EPISODE COMPLETE") or not _contains_text(app.get("root_layer"), "VIEW FINALE"):
+	var expected_finale_home_title := "%s  •  EPISODE COMPLETE" % str(finale_episode.get("title", "EPISODE")).to_upper()
+	if not _contains_text(app.get("root_layer"), expected_finale_home_title) or not _contains_text(app.get("root_layer"), "VIEW FINALE"):
 		_fail("Completed episode did not expose its finale entry point on the home screen.")
 		return
 	app.call("show_screen", "episode_complete")
