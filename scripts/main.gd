@@ -940,7 +940,7 @@ func show_screen(screen_name: String) -> void:
 		_stop_call_audio()
 	if current_screen == "attachment_viewer" and screen_name != "attachment_viewer":
 		_stop_attachment_media()
-	var screen_feature: String = str({"puzzle":"puzzle", "webfox":"webfox", "map":"map", "achievements":"achievements", "story":"stories", "gallery":"gallery"}.get(screen_name, ""))
+	var screen_feature: String = str({"puzzle":"puzzle", "webfox":"webfox", "map":"map", "achievements":"achievements", "story":"stories", "gallery":"gallery", "evidence":"evidence"}.get(screen_name, ""))
 	if not str(screen_feature).is_empty() and not is_ui_feature_visible(str(screen_feature)):
 		screen_name = "home"
 	if screen_name in ["call", "incoming_call", "active_call", "outgoing_call", "scripted_call", "voicemail"] and not is_ui_feature_visible("calls"):
@@ -987,7 +987,7 @@ func show_screen(screen_name: String) -> void:
 	if screen_name == "attachment_viewer":
 		_build_attachment_viewer(page)
 		return
-	if screen_name in ["puzzle", "webfox", "map", "achievements", "story", "gallery"]:
+	if screen_name in ["puzzle", "webfox", "map", "achievements", "story", "gallery", "evidence"]:
 		_build_dedicated_feature_screen(page, screen_name)
 		return
 	if screen_name == "call":
@@ -1745,6 +1745,9 @@ func _build_apps(body: VBoxContainer) -> void:
 				"gallery":
 					if is_ui_feature_visible("gallery"):
 						show_screen("gallery")
+				"evidence":
+					if is_ui_feature_visible("evidence"):
+						show_screen("evidence")
 				"map":
 					if is_ui_feature_visible("map"):
 						show_screen("map")
@@ -2919,7 +2922,7 @@ func _build_dedicated_feature_screen(page: VBoxContainer, screen_id: String) -> 
 	var back := _button("‹", NAVY, func(): show_screen("home" if screen_id in ["puzzle", "achievements"] else "apps"))
 	back.custom_minimum_size.x = 38
 	header_row.add_child(back)
-	var title_text: String = str({"puzzle":"DAILY REWARDS", "webfox":"WEBFOX", "map":"MAP", "achievements":"ACHIEVEMENTS", "gallery":"GALLERY"}.get(screen_id, "NIGHTWIRE"))
+	var title_text: String = str({"puzzle":"DAILY REWARDS", "webfox":"WEBFOX", "map":"MAP", "achievements":"ACHIEVEMENTS", "gallery":"GALLERY", "evidence":"EVIDENCE BOARD"}.get(screen_id, "NIGHTWIRE"))
 	var title_label := _label(title_text, 17, WHITE, true)
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header_row.add_child(title_label)
@@ -3024,6 +3027,8 @@ func _build_dedicated_feature_screen(page: VBoxContainer, screen_id: String) -> 
 					progress.value = clampf(float(achievement_data.get("progress", 0.0)), 0.0, 100.0)
 					achievement_box.add_child(progress)
 				body.add_child(achievement)
+		"evidence":
+			_build_evidence_board(body)
 		"gallery":
 			var grid := GridContainer.new()
 			grid.columns = 3
@@ -3053,6 +3058,48 @@ func _build_dedicated_feature_screen(page: VBoxContainer, screen_id: String) -> 
 				body.add_child(_label("No gallery media is available in this episode.", 12, MUTED))
 			else:
 				body.add_child(grid)
+
+func _build_evidence_board(body: VBoxContainer) -> void:
+	body.add_child(_label("RECOVERED INTELLIGENCE", 11, Color("#B58BFF"), true))
+	body.add_child(_label("Evidence recovered by the episode-authorized hacker appears here. Unverified leads remain hidden.", 12, MUTED))
+	var discovered: Array = []
+	if is_instance_valid(episode_runtime) and is_instance_valid(episode_runtime.world_director):
+		var world_snapshot: Dictionary = episode_runtime.world_director.snapshot()
+		for intelligence_value in world_snapshot.get("hacker_intelligence", []):
+			if not intelligence_value is Dictionary:
+				continue
+			for evidence_value in intelligence_value.get("evidence", []):
+				if not evidence_value is Dictionary:
+					continue
+				var evidence_id := str(evidence_value.get("id", ""))
+				var already_added := false
+				for existing_value in discovered:
+					if str(existing_value.get("id", "")) == evidence_id:
+						already_added = true
+						break
+				if not already_added and not evidence_id.is_empty():
+					discovered.append(evidence_value.duplicate(true))
+	if discovered.is_empty():
+		var empty_card := _panel(Color("#20283A"), 14)
+		var empty_box := _padded_box(empty_card, 16, 20, 16, 20)
+		var lock_label := _label("◈", 34, Color("#B58BFF"), true)
+		lock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty_box.add_child(lock_label)
+		empty_box.add_child(_label("NO RECOVERED EVIDENCE", 14, WHITE, true))
+		empty_box.add_child(_label("Keep investigating. The board updates when the story reveals verified evidence.", 12, MUTED))
+		body.add_child(empty_card)
+		return
+	for evidence_value in discovered:
+		var evidence: Dictionary = evidence_value
+		var card := _panel(Color("#20283A"), 14)
+		var card_box := _padded_box(card, 14, 14, 14, 14)
+		card_box.add_child(_label("✦  VERIFIED EVIDENCE", 10, Color("#B58BFF"), true))
+		card_box.add_child(_label(str(evidence.get("title", "Recovered evidence")), 16, WHITE, true))
+		card_box.add_child(_label(str(evidence.get("description", "No additional details available.")), 12, Color("#C0C7D5")))
+		var source_id := str(evidence.get("source_conversation_id", ""))
+		if not source_id.is_empty():
+			card_box.add_child(_label("SOURCE  •  " + source_id.replace("_", " ").to_upper(), 9, MUTED))
+		body.add_child(card)
 
 func _submit_webfox_search(raw_query: String) -> void:
 	var query := raw_query.strip_edges()
