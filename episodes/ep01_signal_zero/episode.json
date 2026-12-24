@@ -447,6 +447,16 @@
             "type": "text",
             "text": "I thought he was being dramatic. Now I'm not so sure."
           }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "That warning matches a phrase in Ethan's recovered messages. I am comparing the timestamps now. Do not tell Maya I have access to this yet."
+            }
+          }
         }
       ]
     },
@@ -489,6 +499,16 @@
             "sender_id": "maya",
             "type": "text",
             "text": "There's a number on the back. I couldn't match it to anyone Ethan knew."
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "Do not forward that photograph anywhere else. The mark on the card is not random. I need the number on its back, not the image itself."
+            }
           }
         }
       ]
