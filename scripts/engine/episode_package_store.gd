@@ -173,7 +173,7 @@ func get_released_catalogue(manifest_data: Dictionary, engine_version: String) -
 func _valid_episode_file_path(path: String) -> bool:
 	if not (path.begins_with("res://") or path.begins_with("user://")):
 		return false
-	if path.contains("\\\\") or path.contains("?") or path.contains("#"):
+	if path.contains("\\") or path.contains("?") or path.contains("#"):
 		return false
 	var separator := path.find("://")
 	var relative_path := path.substr(separator + 3)
