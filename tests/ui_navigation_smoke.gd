@@ -568,6 +568,16 @@ func _run() -> void:
 		return
 	print("RECOVERED_EVIDENCE_BOARD_RENDER_AND_NAVIGATION_OK")
 
+	# Episode permissions must block direct navigation to a still-locked feature.
+	app.call("configure_episode_features", {"evidence": "included_locked"})
+	app.call("show_screen", "evidence")
+	await process_frame
+	if str(app.get("current_screen")) != "home":
+		_fail("Direct navigation must not bypass the episode evidence unlock gate.")
+		return
+	app.call("configure_episode_features", {"evidence": "unlocked"})
+	print("EVIDENCE_FEATURE_LOCK_GATE_OK")
+
 	app.call("_handle_drawer_action", "Subtitles: Off")
 	await process_frame
 	var subtitles_dialog: ConfirmationDialog
