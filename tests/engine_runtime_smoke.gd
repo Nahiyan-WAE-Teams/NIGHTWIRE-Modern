@@ -55,6 +55,42 @@ func _run() -> void:
 		_fail("Malformed player economy, identity, inventory, or profile data was not normalized safely.")
 		return
 	print("NESTED_EPISODE_SAVE_NORMALIZATION_OK")
+	# Release-service configuration is HTTPS-only and rejects credential-bearing or
+	# ambiguous endpoints before any request can be made.
+	var release_client := NightwireEpisodeReleaseClient.new()
+	if str(release_client.configure("http://episodes.example.test", "1.0.0").get("code", "")) != "unsafe_endpoint":
+		_fail("Episode release client accepted a non-HTTPS endpoint.")
+		return
+	if str(release_client.configure("https://user:secret@episodes.example.test", "1.0.0").get("code", "")) != "unsafe_endpoint":
+		_fail("Episode release client accepted endpoint credentials.")
+		return
+	if str(release_client.configure("https://episodes.example.test/api?token=secret", "1.0.0").get("code", "")) != "unsafe_endpoint":
+		_fail("Episode release client accepted query parameters in its base endpoint.")
+		return
+	if str(release_client.configure("https://episodes.example.test/api#fragment", "1.0.0").get("code", "")) != "unsafe_endpoint":
+		_fail("Episode release client accepted a URL fragment in its base endpoint.")
+		return
+	if str(release_client.configure("https://episodes.example.test/api/", "1.0.0").get("status", "")) != "accepted" or release_client.base_url != "https://episodes.example.test/api":
+		_fail("Episode release client did not normalize a valid HTTPS base endpoint.")
+		return
+	if str(release_client.configure("https://episodes.example.test/api", "1.x").get("code", "")) != "invalid_engine_version":
+		_fail("Episode release client accepted an invalid engine version.")
+		return
+	release_client.free()
+	var release_manifest := {
+		"manifest_version": 1,
+		"episodes": [
+			{"id": "released_compatible", "version": "1.0.0", "released": true, "schema_version": 1, "package": "episodes/released_compatible/episode.json", "checksum": "a".repeat(64), "minimum_engine_version": "1.0.0"},
+			{"id": "unreleased", "version": "1.0.0", "released": false, "schema_version": 1, "package": "episodes/unreleased/episode.json", "checksum": "b".repeat(64), "minimum_engine_version": "1.0.0"},
+			{"id": "requires_newer_engine", "version": "1.0.0", "released": true, "schema_version": 1, "package": "episodes/requires_newer_engine/episode.json", "checksum": "c".repeat(64), "minimum_engine_version": "1.1.0"}
+		]
+	}
+	var release_catalogue := NightwireEpisodePackageStore.new().get_released_catalogue(release_manifest, "1.0.0")
+	var released_entries: Array = release_catalogue.get("episodes", [])
+	if str(release_catalogue.get("status", "")) != "accepted" or released_entries.size() != 1 or str(released_entries[0].get("id", "")) != "released_compatible":
+		_fail("Release catalogue exposed an unreleased or engine-incompatible episode.")
+		return
+	print("EPISODE_RELEASE_ENDPOINT_AND_CATALOGUE_GUARDS_OK")
 	var store := NightwireEpisodePackageStore.new()
 	var production_episode := store.load_episode_file("res://episodes/ep01_signal_zero/episode.json")
 	if str(production_episode.get("status", "")) != "accepted":
