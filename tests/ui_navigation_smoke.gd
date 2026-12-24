@@ -1301,7 +1301,7 @@ func _run() -> void:
 	var retried_messages: Array = app.get("chat_messages")
 	var retried_state: Dictionary = retry_state.call("get_file_transfer", "retry_operation_01")
 	if str(retried_events[0].get("status", "")) != "pending" or int(retried_events[0].get("attempt_count", 0)) != 2 or str(retried_messages[0].get("transfer_status", "")) != "pending" or str(retried_state.get("status", "")) != "pending" or int(retried_state.get("attempt_count", 0)) != 2:
-		_fail("Retry action must update engine state, chat message, transfer card, and attempt count together")
+		_fail("Retry state mismatch: event=" + str(retried_events[0]) + " message=" + str(retried_messages[0]) + " engine=" + str(retried_state) + " command=" + str(app.call("request_engine_command", "file.transfer.retry", {"transfer_id": "retry_operation_01"})))
 		return
 	print("PLAYER_FILE_TRANSFER_RETRY_UI_RUNTIME_INTEGRATION_OK")
 
