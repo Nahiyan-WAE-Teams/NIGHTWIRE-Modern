@@ -74,6 +74,12 @@ static func show_choice_sheet(layer: CanvasLayer, choices: Array, choose_action:
 	body.add_theme_constant_override("separation", 10)
 	margin.add_child(body)
 	body.add_child(NightwireUITheme.make_label("CHOOSE YOUR RESPONSE", 12, Color("#B8A0E8"), true))
+	for option_value in choices:
+		if option_value is Dictionary and str(option_value.get("cost_type", "invalid")) == "premium":
+			var currency_id := str(option_value.get("currency_id", "gems")).to_upper()
+			var balance := int(option_value.get("available_balance", 0))
+			body.add_child(NightwireUITheme.make_label(currency_id + " AVAILABLE: " + str(balance), 11, Color("#FFC93C"), true))
+			break
 	var sheet_height := _responsive_sheet_height(layer)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size.y = maxf(48.0, sheet_height - 104.0)
@@ -143,11 +149,16 @@ static func show_episode_choice_sheet(layer: CanvasLayer, choices: Array, choose
 		var cost_type := str(option_data.get("cost_type", "invalid"))
 		if label_text.is_empty() or cost_type not in ["free", "premium"]:
 			continue
+		var can_select := true
 		if cost_type == "premium":
 			var price := int(option_data.get("price", 0))
 			if price <= 0:
 				continue
+			var balance := int(option_data.get("available_balance", 0))
+			can_select = bool(option_data.get("affordable", true))
 			label_text += "     💎 " + str(price)
+			if not can_select:
+				label_text += "  • NEED " + str(price - balance) + " MORE"
 		else:
 			label_text += "     FREE"
 		var option_button := NightwireUITheme.make_button(label_text, Color("#252D40"), func():
@@ -156,6 +167,7 @@ static func show_episode_choice_sheet(layer: CanvasLayer, choices: Array, choose
 				return
 			close(layer)
 		)
+		option_button.disabled = not can_select
 		option_button.custom_minimum_size.y = 52
 		options.add_child(option_button)
 	var tween := layer.create_tween()

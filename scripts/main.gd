@@ -2434,6 +2434,13 @@ func _open_response_choices() -> void:
 		var submission_key := conversation_id + "::" + prompt_id + "::" + choice_id
 		if submitted_choice_ids.has(submission_key):
 			continue
+		if str(choice_data.get("cost_type", "invalid")) == "premium":
+			var currency_id := str(choice_data.get("currency_id", "gems"))
+			var balance := gems
+			if is_instance_valid(episode_runtime) and is_instance_valid(episode_runtime.player_state):
+				balance = episode_runtime.player_state.get_currency(currency_id)
+			choice_data["available_balance"] = balance
+			choice_data["affordable"] = balance >= int(choice_data.get("price", 0))
 		available_choices.append(choice_data.duplicate(true))
 	if available_choices.is_empty():
 		_toast("No responses are currently available.")
