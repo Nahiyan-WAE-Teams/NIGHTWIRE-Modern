@@ -222,6 +222,31 @@
               "outcome_event_id": "request_card_photo"
             }
           ]
+        },
+        {
+          "id": "maya_investigation",
+          "choices": [
+            {
+              "id": "trace_card_number",
+              "text": "Can you trace the number on the card?",
+              "cost_type": "free",
+              "condition": {
+                "op": "event_completed",
+                "event_id": "request_card_photo"
+              },
+              "outcome_event_id": "trace_card_number"
+            },
+            {
+              "id": "compare_message_time",
+              "text": "Can you compare Ethan's message timestamps?",
+              "cost_type": "free",
+              "condition": {
+                "op": "event_completed",
+                "event_id": "ask_about_warning"
+              },
+              "outcome_event_id": "compare_message_time"
+            }
+          ]
         }
       ]
     },
@@ -534,6 +559,76 @@
         {
           "type": "unlock_feature",
           "feature_id": "evidence"
+        }
+      ]
+    },
+    {
+      "id": "trace_card_number",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "card_number_trace_requested",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "signal_zero_next_lead",
+          "value": "old_station"
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_number_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The number is 0417. I checked it twice. It isn't a phone number, at least not one that works."
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "0417 matches an archived locker reference near the old railway station. I need to verify whether the locker still exists."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "compare_message_time",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "ethan_timestamp_checked",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "signal_zero_next_lead",
+          "value": "old_station"
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_time_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "His last message says 9:14 PM. But the account activity log shows something happened after midnight."
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "The account activity was relayed through a terminal registered near the old railway station. Someone used Ethan's account after he went missing."
+            }
+          }
         }
       ]
     }
