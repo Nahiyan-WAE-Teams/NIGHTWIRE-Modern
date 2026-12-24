@@ -47,7 +47,13 @@ jobs:
           echo 'export/android/debug_keystore_user = "androiddebugkey"' >> "$HOME/.config/godot/editor_settings-4.3.tres"
           echo 'export/android/debug_keystore_pass = "android"' >> "$HOME/.config/godot/editor_settings-4.3.tres"
           yes | sdkmanager --licenses >/dev/null
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;23.2.8568313" "cmake;3.22.1"
+          echo "ANDROID_HOME=/usr/lib/android-sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=/usr/lib/android-sdk" >> "$GITHUB_ENV"
+          echo "JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64" >> "$GITHUB_ENV"
+          test -x "$JAVA_HOME/bin/java"
+          test -f "$HOME/.local/share/godot/export_templates/4.3.stable/android_debug.apk"
+          test -f "$HOME/.local/share/godot/export_templates/4.3.stable/android_release.apk"
           mkdir -p "$HOME/.android"
           if [ ! -f "$HOME/.android/debug.keystore" ]; then
             keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
@@ -61,7 +67,9 @@ jobs:
           echo "HOME=$HOME"
           ls -la /usr/lib/android-sdk || true
           ls -la /opt/android-sdk || true
-          find /usr/lib/android-sdk/build-tools /usr/lib/android-sdk/platforms -mindepth 1 -maxdepth 1 -type d -print 2>/dev/null || true
+          find /usr/lib/android-sdk/build-tools /usr/lib/android-sdk/platforms /usr/lib/android-sdk/ndk -mindepth 1 -maxdepth 1 -type d -print 2>/dev/null || true
+          java -version
+          sdkmanager --list_installed | tail -40
           ls -la "$HOME/.android" || true
           cat "$HOME/.config/godot/editor_settings-4.3.tres" || true
 
