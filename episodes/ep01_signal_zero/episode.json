@@ -374,6 +374,33 @@
               "outcome_event_id": "identify_mara_vale_badge"
             }
           ]
+        },
+        {
+          "id": "mara_next_move",
+          "choices": [
+            {
+              "id": "send_mara_message",
+              "text": "Send Mara a careful message. Let her know we found the manifest.",
+              "cost_type": "free",
+              "condition": {
+                "op": "flag_equals",
+                "id": "mara_vale_identified",
+                "value": true
+              },
+              "outcome_event_id": "contact_mara_vale"
+            },
+            {
+              "id": "trace_credential_breach",
+              "text": "Trace the credential breach before contacting her.",
+              "cost_type": "free",
+              "condition": {
+                "op": "flag_equals",
+                "id": "mara_vale_identified",
+                "value": true
+              },
+              "outcome_event_id": "trace_ethan_credential_breach"
+            }
+          ]
         }
       ]
     },
@@ -1330,6 +1357,112 @@
           }
         }
       ]
+    },
+    {
+      "id": "contact_mara_vale",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "mara_contact_attempted",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "signal_zero_mara_response",
+          "value": "unverified_reply"
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_mara_contact_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "I sent Mara a message through the address on her old compliance profile. I didn't mention Ethan's name. I only said I had a Northline manifest with her approval trail."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_mara_contact_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "She replied from a new number: 'If you have that manifest, stop digging. They can see who opens the archive.' Then the number went dark."
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "That reply is not proof Mara is involved. It is proof someone may be monitoring access to the archive. Do not send another message until we know who can see the logs."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "mara_warning_message"
+          }
+        }
+      ]
+    },
+    {
+      "id": "trace_ethan_credential_breach",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "ethan_credential_breach_traced",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "signal_zero_credential_source",
+          "value": "northline_admin_console"
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_credential_trace_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "I checked the access audit before contacting Mara. Ethan's credentials were copied from a Northline administrator console, not used from his usual device."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_credential_trace_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The copy was created three days before he vanished. Someone prepared access in advance. This wasn't a last-minute cover-up."
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "The credential clone predates Ethan's disappearance. That shifts the question: who had administrator access, and why was a copy prepared before the shipment was authorized?"
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "ethan_credential_clone"
+          }
+        }
+      ]
     }
   ],
   "typing_capabilities": {
@@ -1426,6 +1559,20 @@
       "id": "mara_vale_badge_trace",
       "title": "Mara Vale: badge trace",
       "description": "Mara Vale's restricted-floor badge was deactivated by an administrator the morning after Ethan disappeared, rather than through a request from Mara.",
+      "source_conversation_id": "maya_chat",
+      "visible_to_hacker": true
+    },
+    {
+      "id": "mara_warning_message",
+      "title": "Mara's warning",
+      "description": "A reply from a new number warns Maya to stop digging and claims archive access is monitored. The sender's identity is not independently verified.",
+      "source_conversation_id": "maya_chat",
+      "visible_to_hacker": true
+    },
+    {
+      "id": "ethan_credential_clone",
+      "title": "Ethan's cloned credentials",
+      "description": "A Northline administrator console created a copy of Ethan's credentials three days before he disappeared. The clone was later used to authorize the freight manifest.",
       "source_conversation_id": "maya_chat",
       "visible_to_hacker": true
     }
