@@ -405,7 +405,7 @@ func _command_submit_choice(command: Dictionary, payload: Dictionary) -> Diction
 			return _reject("invalid_price", "Premium choice price is invalid.")
 		if player_state.get_currency(currency_id) < price:
 			return _reject("insufficient_balance", "Not enough " + currency_id + ".")
-	if cost_type != "free":
+	if cost_type != "free" and cost_type != "premium":
 		return _reject("invalid_cost_type", "Choice cost type is unsupported.")
 	# Resolve the configured branch before committing the player's choice. A
 	# missing, already-completed or otherwise rejected outcome must not leave a
