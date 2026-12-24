@@ -736,6 +736,9 @@ func _run() -> void:
 	if str(save_service.save_json("", {}).get("code", "")) != "invalid_path":
 		_fail("Save service accepted an empty path.")
 		return
+	if str(save_service.load_json("").get("code", "")) != "invalid_path":
+		_fail("Save service accepted an empty load path.")
+		return
 	var corrupt_backup := FileAccess.open(recovery_path + ".bak", FileAccess.WRITE)
 	if corrupt_backup == null:
 		_fail("Could not prepare the corrupted-backup test.")
