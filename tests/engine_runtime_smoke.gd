@@ -175,6 +175,16 @@ func _run() -> void:
 	if str(reveal_dispatch_prompt.get("choice_prompt_id", "")) != "northline_reveal" or str(reveal_dispatch_choice.get("status", "")) != "accepted" or not m_vale_dispatch_evidence or str(signal_zero_runtime.runtime_state.get("variables", {}).get("signal_zero_major_reveal", "")) != "m_vale":
 		_fail("Signal Zero dispatch route did not reveal the M. Vale manifest clue.")
 		return
+	var vale_roster_prompt := signal_zero_runtime.open_conversation("maya_chat")
+	var vale_roster_choice := signal_zero_runtime.submit_command(signal_zero_runtime.make_command("choice.submit", {"conversation_id":"maya_chat","prompt_id":"vale_identity","choice_id":"search_staff_roster"}))
+	var vale_roster_messages: Array = signal_zero_runtime.runtime_state.get("conversation_overrides", {}).get("unknown_chat", {}).get("messages", [])
+	var vale_roster_evidence_found := false
+	for message_value in vale_roster_messages:
+		if message_value is Dictionary and str(message_value.get("text", "")).contains("Evidence discovered:") and str(message_value.get("text", "")).contains("Mara Vale: personnel record"):
+			vale_roster_evidence_found = true
+	if str(vale_roster_prompt.get("choice_prompt_id", "")) != "vale_identity" or str(vale_roster_choice.get("status", "")) != "accepted" or not vale_roster_evidence_found or not bool(signal_zero_runtime.runtime_state.get("flags", {}).get("mara_vale_identified", false)):
+		_fail("Signal Zero dispatch route did not identify Mara Vale through the personnel archive.")
+		return
 	signal_zero_runtime.queue_free()
 	var evidence_runtime := NightwireEpisodeRuntime.new()
 	root.add_child(evidence_runtime)
@@ -262,6 +272,16 @@ func _run() -> void:
 			m_vale_yard_evidence = true
 	if str(reveal_yard_prompt.get("choice_prompt_id", "")) != "northline_reveal" or str(reveal_yard_choice.get("status", "")) != "accepted" or not m_vale_yard_evidence or str(evidence_runtime.runtime_state.get("variables", {}).get("signal_zero_major_reveal", "")) != "m_vale":
 		_fail("Signal Zero yard route did not reveal the M. Vale manifest clue.")
+		return
+	var vale_badge_prompt := evidence_runtime.open_conversation("maya_chat")
+	var vale_badge_choice := evidence_runtime.submit_command(evidence_runtime.make_command("choice.submit", {"conversation_id":"maya_chat","prompt_id":"vale_identity","choice_id":"trace_badge_number"}))
+	var vale_badge_messages: Array = evidence_runtime.runtime_state.get("conversation_overrides", {}).get("unknown_chat", {}).get("messages", [])
+	var vale_badge_evidence_found := false
+	for message_value in vale_badge_messages:
+		if message_value is Dictionary and str(message_value.get("text", "")).contains("Evidence discovered:") and str(message_value.get("text", "")).contains("Mara Vale: badge trace"):
+			vale_badge_evidence_found = true
+	if str(vale_badge_prompt.get("choice_prompt_id", "")) != "vale_identity" or str(vale_badge_choice.get("status", "")) != "accepted" or not vale_badge_evidence_found or not bool(evidence_runtime.runtime_state.get("flags", {}).get("mara_vale_identified", false)):
+		_fail("Signal Zero yard route did not identify Mara Vale through the badge archive.")
 		return
 	evidence_runtime.queue_free()
 	print("SIGNAL_ZERO_BOTH_BRANCHES_AND_FOLLOWUP_OK")
