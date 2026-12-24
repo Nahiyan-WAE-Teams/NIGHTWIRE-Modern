@@ -572,6 +572,16 @@ func _run() -> void:
 
 
 	var finale_runtime = app.get("episode_runtime")
+	var finale_episode: Dictionary = finale_runtime.get("active_episode")
+	finale_episode["completion"] = {
+		"unresolved_title": "STILL UNRESOLVED",
+		"unresolved": "The central mystery remains open.",
+		"studio": "WAE STUDIO",
+		"endings": {
+			"evidence_preserved": {"title": "THE EVIDENCE IS PRESERVED", "description": "The evidence is secured."},
+			"signal_followed": {"title": "THE SIGNAL WAS FOLLOWED", "description": "The signal has been followed."}
+		}
+	}
 	var finale_state: Dictionary = finale_runtime.get("runtime_state")
 	var finale_flags: Dictionary = finale_state.get("flags", {})
 	var finale_variables: Dictionary = finale_state.get("variables", {})
