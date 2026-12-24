@@ -64,6 +64,33 @@ func _run() -> void:
 		_fail("Signal Zero package loader returned the wrong episode identity.")
 		return
 	print("SIGNAL_ZERO_EPISODE_PACKAGE_VALIDATION_OK")
+	var signal_zero_runtime := NightwireEpisodeRuntime.new()
+	root.add_child(signal_zero_runtime)
+	if str(signal_zero_runtime.activate_episode(production_episode.get("episode", {})).get("status", "")) != "accepted":
+		_fail("Signal Zero could not activate in the runtime integration test.")
+		return
+	var maya_open := signal_zero_runtime.open_conversation("maya_chat")
+	if str(maya_open.get("status", "")) != "accepted" or int(maya_open.get("choice_count", 0)) != 2:
+		_fail("Signal Zero did not expose Maya's opening messages and two initial responses.")
+		return
+	var maya_data: Dictionary = signal_zero_runtime.active_episode.get("conversations", [])[0]
+	if (maya_data.get("messages", []) as Array).size() != 3:
+		_fail("Signal Zero Maya conversation is missing its opening story messages.")
+		return
+	var maya_choice := signal_zero_runtime.submit_command(signal_zero_runtime.make_command("choice.submit", {
+		"conversation_id": "maya_chat",
+		"prompt_id": "maya_first_response",
+		"choice_id": "steady_maya"
+	}))
+	if str(maya_choice.get("status", "")) != "accepted" or not bool(signal_zero_runtime.runtime_state.get("flags", {}).get("maya_trust_open", false)):
+		_fail("Signal Zero's supportive opening choice did not unlock Maya's trust branch.")
+		return
+	var maya_followup := signal_zero_runtime.open_conversation("maya_chat")
+	if str(maya_followup.get("status", "")) != "accepted" or str(maya_followup.get("choice_prompt_id", "")) != "maya_followup" or int(maya_followup.get("choice_count", 0)) != 1:
+		_fail("Signal Zero did not reveal the correct conditional follow-up after the supportive choice.")
+		return
+	signal_zero_runtime.queue_free()
+	print("SIGNAL_ZERO_PLAYABLE_BRANCH_INTEGRATION_OK")
 	var release_client := NightwireEpisodeReleaseClient.new()
 	root.add_child(release_client)
 	if str(release_client.configure("http://untrusted.example", "1.0.0").get("code", "")) != "unsafe_endpoint":
