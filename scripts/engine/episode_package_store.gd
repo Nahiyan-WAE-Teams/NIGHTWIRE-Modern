@@ -7,7 +7,7 @@ const MAX_PACKAGE_BYTES := 5 * 1024 * 1024
 var validator: NightwireEpisodeValidator = NightwireEpisodeValidator.new()
 
 func load_episode_file(path: String) -> Dictionary:
-	if not (path.begins_with("res://") or path.begins_with("user://")):
+	if not _valid_episode_file_path(path):
 		return _failure("unsafe_path", "Episode file must use a project or user data path.")
 	if not FileAccess.file_exists(path):
 		return _failure("not_found", "Episode package file was not found.")
@@ -136,7 +136,7 @@ func load_installed_episode(episode_id: String) -> Dictionary:
 	return _failure("not_installed", "Episode is not installed on this device.")
 
 func load_manifest_file(path: String) -> Dictionary:
-	if not (path.begins_with("res://") or path.begins_with("user://")) or not FileAccess.file_exists(path):
+	if not _valid_episode_file_path(path) or not FileAccess.file_exists(path):
 		return _failure("manifest_not_found", "Release manifest is not available.")
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
@@ -169,6 +169,22 @@ func get_released_catalogue(manifest_data: Dictionary, engine_version: String) -
 			continue
 		available.append(entry.duplicate(true))
 	return {"status": "accepted", "episodes": available, "count": available.size()}
+
+func _valid_episode_file_path(path: String) -> bool:
+	if not (path.begins_with("res://") or path.begins_with("user://")):
+		return false
+	if path.contains("\\\\") or path.contains("?") or path.contains("#"):
+		return false
+	var separator := path.find("://")
+	var relative_path := path.substr(separator + 3)
+	if relative_path.is_empty() or path.simplify_path() != path:
+		return false
+	for segment in relative_path.split("/"):
+		if segment.is_empty() or segment == "." or segment == "..":
+			return false
+	var regex := RegEx.new()
+	regex.compile("^(res|user)://[A-Za-z0-9_./-]+$")
+	return regex.search(path) != null
 
 func _valid_semver(value: String) -> bool:
 	var regex := RegEx.new()

@@ -5,14 +5,6 @@ extends RefCounted
 signal world_changed(change_type: String, entity_id: String, data: Dictionary)
 signal intelligence_revealed(data: Dictionary)
 
-const HACKER_ABILITIES := [
-	"character_management", "group_management", "conversation_access",
-	"message_replay", "live_monitoring", "conversation_search",
-	"message_recovery", "contact_intelligence", "evidence_discovery",
-	"file_intelligence", "identity_investigation", "threat_alerts",
-	"mission_guidance", "emergency_intervention"
-]
-
 var _episode: Dictionary = {}
 var _characters: Dictionary = {}
 var _groups: Dictionary = {}

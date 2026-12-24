@@ -8,10 +8,11 @@ signal episode_download_finished(episode_id: String, result: Dictionary)
 signal request_failed(code: String, message: String)
 
 const MAX_RESPONSE_BYTES := 5 * 1024 * 1024
+const DEFAULT_ENGINE_API_VERSION := "1.0.0"
 
 var package_store: NightwireEpisodePackageStore = NightwireEpisodePackageStore.new()
 var base_url := ""
-var engine_version := "1.0.0"
+var engine_version := DEFAULT_ENGINE_API_VERSION
 var catalogue: Array[Dictionary] = []
 var _http: HTTPRequest
 var _request_kind := ""
@@ -24,14 +25,14 @@ func _ready() -> void:
 	add_child(_http)
 	_http.request_completed.connect(_on_request_completed)
 
-func configure(endpoint: String, client_engine_version: String) -> Dictionary:
+func configure(endpoint: String, client_engine_api_version: String) -> Dictionary:
 	var normalized := endpoint.strip_edges().trim_suffix("/")
 	if not normalized.begins_with("https://") or normalized.contains("@") or normalized.contains("#") or normalized.contains("?"):
 		return _failure("unsafe_endpoint", "Release service endpoint must be a plain HTTPS base URL.")
-	if not _valid_semver(client_engine_version):
+	if not _valid_semver(client_engine_api_version):
 		return _failure("invalid_engine_version", "Client engine version must use major.minor.patch.")
 	base_url = normalized
-	engine_version = client_engine_version
+	engine_version = client_engine_api_version
 	return {"status": "accepted"}
 
 func refresh_catalogue() -> Dictionary:
@@ -57,7 +58,11 @@ func download_episode(episode_id: String) -> Dictionary:
 		_selected_release = entry.duplicate(true)
 		_request_kind = "package"
 		var package_path := str(entry.get("package", ""))
-		var error := _http.request(base_url + "/" + package_path.trim_prefix("/"), ["Accept: application/json"])
+		if not package_store.validator._valid_relative_path(package_path):
+			_request_kind = ""
+			_selected_release.clear()
+			return _failure("unsafe_package_path", "Episode package URL must be a safe relative JSON path.")
+		var error := _http.request(base_url + "/" + package_path, ["Accept: application/json"])
 		if error != OK:
 			_request_kind = ""
 			_selected_release.clear()

@@ -92,6 +92,10 @@ func _run() -> void:
 		return
 	print("EPISODE_RELEASE_ENDPOINT_AND_CATALOGUE_GUARDS_OK")
 	var store := NightwireEpisodePackageStore.new()
+	for unsafe_episode_path in ["res://../../private/episode.json", "user://episodes/../../private/episode.json", "res://episodes\\\\private/episode.json", "res://episodes/./episode.json"]:
+		if str(store.load_episode_file(unsafe_episode_path).get("code", "")) != "unsafe_path":
+			_fail("Episode package loader accepted an unsafe local path: " + unsafe_episode_path)
+			return
 	var production_episode := store.load_episode_file("res://episodes/ep01_signal_zero/episode.json")
 	if str(production_episode.get("status", "")) != "accepted":
 		_fail("Signal Zero production episode package failed validation: " + str(production_episode.get("errors", [])))
@@ -588,11 +592,18 @@ func _run() -> void:
 	if str(release_client.configure("http://untrusted.example", "1.0.0").get("code", "")) != "unsafe_endpoint":
 		_fail("Episode release client accepted a non-HTTPS endpoint.")
 		return
+	if release_client.engine_version != NightwireEpisodeReleaseClient.DEFAULT_ENGINE_API_VERSION:
+		_fail("Release client default engine API version is not the declared compatibility version.")
+		return
 	if str(release_client.configure("https://release.example.invalid", "1.0.0").get("status", "")) != "accepted":
 		_fail("Episode release client rejected a valid configurable HTTPS endpoint.")
 		return
 	if not release_client.get_catalogue().is_empty():
 		_fail("Unqueried release client should start with an empty catalogue.")
+		return
+	release_client.catalogue = [{"id": "unsafe_fixture", "package": "../private/episode.json"}]
+	if str(release_client.download_episode("unsafe_fixture").get("code", "")) != "unsafe_package_path":
+		_fail("Release client accepted a traversal path after catalogue selection.")
 		return
 	release_client.queue_free()
 	var loaded := store.load_episode_file("res://tests/fixtures/episodes/episode_smoke/episode.json")

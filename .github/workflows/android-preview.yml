@@ -16,7 +16,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  validate:
+    name: Pre-build smoke validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Parse and import Godot project
+        run: |
+          set -o pipefail
+          godot --headless --editor --quit --path . 2>&1 | tee /tmp/nightwire-parse.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' /tmp/nightwire-parse.log; then exit 1; fi
+      - name: Run engine runtime smoke suite
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/engine_runtime_smoke.gd --quit-after 6000 2>&1 | tee /tmp/nightwire-engine-smoke.log
+          grep -q 'NIGHTWIRE_ENGINE_SMOKE_TEST: PASS' /tmp/nightwire-engine-smoke.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' /tmp/nightwire-engine-smoke.log; then exit 1; fi
+      - name: Run world and hacker smoke suite
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/world_director_smoke.gd --quit-after 1200 2>&1 | tee /tmp/nightwire-world-smoke.log
+          grep -q 'NIGHTWIRE_WORLD_DIRECTOR_TEST: PASS' /tmp/nightwire-world-smoke.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' /tmp/nightwire-world-smoke.log; then exit 1; fi
+
   build-preview:
+    needs: validate
     name: Export Android preview APK
     runs-on: ubuntu-latest
     timeout-minutes: 20

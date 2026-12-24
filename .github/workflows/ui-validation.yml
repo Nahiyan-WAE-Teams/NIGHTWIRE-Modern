@@ -90,4 +90,4 @@ jobs:
           grep -q 'NIGHTWIRE_WORLD_DIRECTOR_TEST: PASS' /tmp/nightwire-world-smoke.log
           if grep -E 'SCRIPT ERROR:|ERROR:' /tmp/nightwire-world-smoke.log; then exit 1; fi
 
-# Android preview APK builds are manual only via workflow_dispatch; CI validation remains tests only.
+# Android preview APK exports run in android-preview.yml after engine and world smoke validation.
