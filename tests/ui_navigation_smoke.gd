@@ -77,6 +77,15 @@ func _run() -> void:
 	var app: Node = packed.instantiate()
 	root.add_child(app)
 	await process_frame
+	var malformed_bio: Dictionary = app.call("_normalize_profile_bio", "not-a-dictionary")
+	if not malformed_bio.is_empty():
+		_fail("Malformed saved profile bio must normalize to an empty dictionary")
+		return
+	var normalized_bio: Dictionary = app.call("_normalize_profile_bio", {"status": "  Online  ", "invalid_number": 42, "": "ignored", "long_value": "x".repeat(200)})
+	if str(normalized_bio.get("status", "")) != "Online" or normalized_bio.has("invalid_number") or normalized_bio.has("") or str(normalized_bio.get("long_value", "")).length() != 160:
+		_fail("Saved profile bio normalization did not sanitize keys, values and length")
+		return
+	print("PLAYER_BIO_PREFERENCE_SANITIZATION_OK")
 
 	# Exercise responsive spacing against representative Android logical viewports.
 	var viewport_cases: Array[Vector2] = [
