@@ -172,8 +172,8 @@ func _validate_conversations(value: Variant, errors: Array[String]) -> void:
 					var price: Variant = choice.get("price", 0)
 					if not _valid_id(currency_id):
 						errors.append("Premium choice " + choice_id + " has an invalid currency ID.")
-					if not (price is int or price is float) or float(price) <= 0.0:
-						errors.append("Premium choice " + choice_id + " must have a positive numeric price.")
+					if not (price is int or price is float) or not is_finite(float(price)) or float(price) <= 0.0 or float(price) > 2147483647.0 or floorf(float(price)) != float(price):
+						errors.append("Premium choice " + choice_id + " must have a positive, finite whole-number price within the supported currency range.")
 				elif cost_type != "free":
 					errors.append("Choice " + choice_id + " has an unsupported cost type: " + cost_type + ".")
 
