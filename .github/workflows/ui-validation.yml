@@ -90,33 +90,4 @@ jobs:
           grep -q 'NIGHTWIRE_WORLD_DIRECTOR_TEST: PASS' /tmp/nightwire-world-smoke.log
           if grep -E 'SCRIPT ERROR:|ERROR:' /tmp/nightwire-world-smoke.log; then exit 1; fi
 
-  build-android-preview:
-    name: Export Android preview APK
-    needs: validate
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    container:
-      image: barichello/godot-ci:4.3
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Verify Godot project
-        run: godot --headless --editor --quit --path .
-
-      - name: Export debug APK
-        run: |
-          mkdir -p build
-          godot --headless --path . --export-debug "Android" build/NIGHTWIRE-preview.apk
-          test -s build/NIGHTWIRE-preview.apk
-
-      - name: Upload preview APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: NIGHTWIRE-Android-preview
-          path: build/NIGHTWIRE-preview.apk
-          if-no-files-found: error
-          retention-days: 14
-
-# Android preview APK is generated on PR validation; release AAB remains deferred.
+# Android preview APK builds are manual only via workflow_dispatch; CI validation remains tests only.
