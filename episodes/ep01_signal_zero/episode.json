@@ -671,6 +671,33 @@
               "outcome_event_id": "compare_northline_override_signature"
             }
           ]
+        },
+        {
+          "id": "mara_override_origin",
+          "choices": [
+            {
+              "id": "trace_session_origin",
+              "text": "Trace the access session that issued the retired-account override.",
+              "cost_type": "free",
+              "condition": {
+                "op": "flag_equals",
+                "id": "ethan_freeze_override_found",
+                "value": true
+              },
+              "outcome_event_id": "trace_mara_override_origin_audit"
+            },
+            {
+              "id": "inspect_delegation_record",
+              "text": "Inspect the emergency delegation record behind the override.",
+              "cost_type": "free",
+              "condition": {
+                "op": "flag_equals",
+                "id": "ethan_freeze_override_found",
+                "value": true
+              },
+              "outcome_event_id": "inspect_mara_delegation_record"
+            }
+          ]
         }
       ]
     },
@@ -2693,6 +2720,128 @@
           }
         }
       ]
+    },
+    {
+      "id": "trace_mara_override_origin_audit",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "mara_override_origin_traced",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "mara_override_origin",
+          "value": "northline_records_terminal"
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_mara_origin_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "I traced the override session. It didn't originate from Greybridge or Riverside. The request entered Northline through a records terminal in the old compliance wing."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_mara_origin_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The terminal was still accepting privileged requests under a legacy route. The session log is incomplete, but it gives us a physical location to investigate."
+          }
+        },
+        {
+          "type": "show_notification",
+          "notification": {
+            "title": "OVERRIDE TRACE",
+            "body": "The retired-account override was routed through Northline's old compliance wing.",
+            "conversation_id": "maya_chat"
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "The route identifies a terminal, not a person. A logged location can be spoofed or relayed. We need the device record and the delegation history before naming anyone."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "mara_override_origin_trace"
+          }
+        }
+      ]
+    },
+    {
+      "id": "inspect_mara_delegation_record",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "mara_override_origin_traced",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "mara_override_origin",
+          "value": "legacy_compliance_delegation"
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_mara_delegation_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The delegation record is older than Mara's resignation. Her compliance role had a temporary emergency-access delegate, but the archive's delegate identity has been partially redacted."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_mara_delegation_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The delegation token was never formally revoked in the system. That explains how the retired account could still authorize an exception, but not who held the token when Ethan's freeze was reversed."
+          }
+        },
+        {
+          "type": "show_notification",
+          "notification": {
+            "title": "OVERRIDE TRACE",
+            "body": "A legacy emergency delegation remained active after Mara's resignation.",
+            "conversation_id": "maya_chat"
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "This is a control failure and a possible access path, not proof of who exploited it. We now have two leads: the records-wing terminal and the unrevoked delegation token."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "mara_override_origin_trace"
+          }
+        }
+      ]
     }
   ],
   "typing_capabilities": {
@@ -2866,6 +3015,13 @@
       "id": "mara_account_override_after_resignation",
       "title": "Retired account reversed Ethan's freeze",
       "description": "Ethan's account was frozen after his disappearance, then reopened through an emergency exception referencing Mara Vale's retired Northline compliance account. The override occurred after her resignation. The account owner and the person who used the credential are not yet established.",
+      "source_conversation_id": "maya_chat",
+      "visible_to_hacker": true
+    },
+    {
+      "id": "mara_override_origin_trace",
+      "title": "Origin of the retired-account override",
+      "description": "The emergency override was routed through a legacy Northline compliance-wing terminal, and the archived delegation record shows an emergency-access token was never formally revoked after Mara Vale's resignation. Neither record identifies the person who used the account or token.",
       "source_conversation_id": "maya_chat",
       "visible_to_hacker": true
     }
