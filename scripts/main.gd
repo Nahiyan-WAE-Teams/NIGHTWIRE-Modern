@@ -2208,6 +2208,17 @@ func _retry_episode_file_transfer(transfer_event_id: String) -> void:
 		if str(retry_result.get("status", "")) != "accepted":
 			_toast(str(retry_result.get("message", "The file transfer could not be retried.")))
 			return
+		var retry_data: Dictionary = retry_result.get("data", {})
+		var next_attempt := int(retry_data.get("attempt_count", attempt_count + 1))
+		event_data["status"] = "pending"
+		event_data["attempt_count"] = next_attempt
+		file_transfer_events[index] = event_data
+		for message_index in range(chat_messages.size()):
+			var message_data: Dictionary = chat_messages[message_index]
+			if str(message_data.get("transfer_event_id", "")) == transfer_event_id or str(message_data.get("transfer_operation_id", "")) == operation_id:
+				message_data["transfer_status"] = "pending"
+				message_data["attempt_count"] = next_attempt
+				chat_messages[message_index] = message_data
 		show_screen("chat")
 		_toast("File transfer retry started.")
 		return
