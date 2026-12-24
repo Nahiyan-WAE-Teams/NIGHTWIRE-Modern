@@ -165,6 +165,16 @@ func _run() -> void:
 	if str(dispatch_prompt.get("choice_prompt_id", "")) != "northline_arrival" or str(dispatch_choice.get("status", "")) != "accepted" or not forged_signature_found or not bool(signal_zero_runtime.runtime_state.get("flags", {}).get("northline_dispatch_inspected", false)):
 		_fail("Signal Zero terminal route did not expose the Northline dispatch investigation and forged signature evidence.")
 		return
+	var reveal_dispatch_prompt := signal_zero_runtime.open_conversation("maya_chat")
+	var reveal_dispatch_choice := signal_zero_runtime.submit_command(signal_zero_runtime.make_command("choice.submit", {"conversation_id":"maya_chat","prompt_id":"northline_reveal","choice_id":"verify_dispatch_signature"}))
+	var reveal_dispatch_messages: Array = signal_zero_runtime.runtime_state.get("conversation_overrides", {}).get("unknown_chat", {}).get("messages", [])
+	var m_vale_dispatch_evidence := false
+	for message_value in reveal_dispatch_messages:
+		if message_value is Dictionary and str(message_value.get("text", "")).contains("Evidence discovered:") and str(message_value.get("text", "")).contains("Manifest fragment: M. Vale"):
+			m_vale_dispatch_evidence = true
+	if str(reveal_dispatch_prompt.get("choice_prompt_id", "")) != "northline_reveal" or str(reveal_dispatch_choice.get("status", "")) != "accepted" or not m_vale_dispatch_evidence or str(signal_zero_runtime.runtime_state.get("variables", {}).get("signal_zero_major_reveal", "")) != "m_vale":
+		_fail("Signal Zero dispatch route did not reveal the M. Vale manifest clue.")
+		return
 	signal_zero_runtime.queue_free()
 	var evidence_runtime := NightwireEpisodeRuntime.new()
 	root.add_child(evidence_runtime)
@@ -242,6 +252,16 @@ func _run() -> void:
 			van_evidence_found = true
 	if str(yard_prompt.get("choice_prompt_id", "")) != "northline_arrival" or str(yard_choice.get("status", "")) != "accepted" or not van_evidence_found or not bool(evidence_runtime.runtime_state.get("flags", {}).get("northline_yard_observed", false)):
 		_fail("Signal Zero locker route did not expose the Northline yard investigation and van evidence.")
+		return
+	var reveal_yard_prompt := evidence_runtime.open_conversation("maya_chat")
+	var reveal_yard_choice := evidence_runtime.submit_command(evidence_runtime.make_command("choice.submit", {"conversation_id":"maya_chat","prompt_id":"northline_reveal","choice_id":"inspect_manifest_copy"}))
+	var reveal_yard_messages: Array = evidence_runtime.runtime_state.get("conversation_overrides", {}).get("unknown_chat", {}).get("messages", [])
+	var m_vale_yard_evidence := false
+	for message_value in reveal_yard_messages:
+		if message_value is Dictionary and str(message_value.get("text", "")).contains("Evidence discovered:") and str(message_value.get("text", "")).contains("Manifest fragment: M. Vale"):
+			m_vale_yard_evidence = true
+	if str(reveal_yard_prompt.get("choice_prompt_id", "")) != "northline_reveal" or str(reveal_yard_choice.get("status", "")) != "accepted" or not m_vale_yard_evidence or str(evidence_runtime.runtime_state.get("variables", {}).get("signal_zero_major_reveal", "")) != "m_vale":
+		_fail("Signal Zero yard route did not reveal the M. Vale manifest clue.")
 		return
 	evidence_runtime.queue_free()
 	print("SIGNAL_ZERO_BOTH_BRANCHES_AND_FOLLOWUP_OK")
