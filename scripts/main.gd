@@ -640,13 +640,16 @@ func configure_ui_feature_content(content: Dictionary) -> void:
 func _add_episode_banner(parent: VBoxContainer) -> void:
 	if episode_banner_data.is_empty():
 		return
+	var banner_text := str(episode_banner_data.get("text", "")).strip_edges()
+	if banner_text.is_empty():
+		return
 	var banner := _panel(CREAM, 16)
 	banner.custom_minimum_size.y = 64
 	var banner_box := _padded_box(banner, 12, 8, 12, 8)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	banner_box.add_child(row)
-	var message := _label(str(episode_banner_data.get("text", "")), 14, Color("#6E4C2A"), true)
+	var message := _label(banner_text, 14, Color("#6E4C2A"), true)
 	message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
