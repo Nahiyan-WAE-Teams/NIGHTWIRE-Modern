@@ -252,6 +252,36 @@ func _run() -> void:
 	if not evaluator.evaluate(compound_condition, condition_context) or evaluator.evaluate({"op": "unknown_operator"}, condition_context):
 		_fail("Condition evaluator accepted/rejected the wrong expression")
 		return
+	var malformed_condition_context := {
+		"player_state": {"currencies": "not-an-object", "inventory": {"owned_item_ids": "not-an-array"}},
+		"episode_state": {"progress": {"clue_progress": "999"}, "completed_events": "not-an-array"},
+		"conversation_ids": "not-an-array"
+	}
+	var malformed_conditions := [
+		{"op": "currency_at_least", "currency_id": "gems", "amount": 0},
+		{"op": "item_owned", "item_id": "avatar_01"},
+		{"op": "progress_at_least", "progress_id": "clue_progress", "value": 1},
+		{"op": "conversation_available", "conversation_id": "intro_chat"},
+		{"op": "event_completed", "event_id": "event_one"},
+		{"not": {"op": "unknown_operator"}}
+	]
+	for malformed_condition in malformed_conditions:
+		if evaluator.evaluate(malformed_condition, malformed_condition_context):
+			_fail("Malformed condition data must fail closed: " + str(malformed_condition))
+			return
+	var fractional_balance_context := {"player_state": {"currencies": {"gems": 3.5}}}
+	if evaluator.evaluate({"op": "currency_at_least", "currency_id": "gems", "amount": 3.75}, fractional_balance_context):
+		_fail("Currency conditions must compare numeric values without truncating balances.")
+		return
+	var invalid_numeric_conditions := [
+		{"op": "currency_at_least", "currency_id": "gems", "amount": "4"},
+		{"op": "progress_at_least", "progress_id": "clue_progress", "value": INF},
+		{"op": "progress_at_least", "progress_id": "clue_progress", "value": "1"}
+	]
+	for invalid_condition in invalid_numeric_conditions:
+		if evaluator.evaluate(invalid_condition, condition_context):
+			_fail("Condition evaluator must reject coerced or non-finite numeric operands.")
+			return
 	print("CONDITION_EVALUATOR_OK")
 
 	var runtime := NightwireEpisodeRuntime.new()
