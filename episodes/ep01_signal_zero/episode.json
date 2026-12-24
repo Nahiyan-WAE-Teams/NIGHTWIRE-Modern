@@ -563,6 +563,33 @@
               "outcome_event_id": "trace_annex_second_device"
             }
           ]
+        },
+        {
+          "id": "greybridge_investigation",
+          "choices": [
+            {
+              "id": "inspect_maintenance_window",
+              "text": "Compare Greybridge's maintenance schedule with the annex session.",
+              "cost_type": "free",
+              "condition": {
+                "op": "flag_equals",
+                "id": "annex_operator_tag_decoded",
+                "value": true
+              },
+              "outcome_event_id": "correlate_greybridge_maintenance"
+            },
+            {
+              "id": "request_access_ledger",
+              "text": "Recover the relay's access ledger and identify who provisioned the route.",
+              "cost_type": "free",
+              "condition": {
+                "op": "flag_equals",
+                "id": "annex_second_device_traced",
+                "value": true
+              },
+              "outcome_event_id": "recover_greybridge_access_ledger"
+            }
+          ]
         }
       ]
     },
@@ -2097,6 +2124,128 @@
           }
         }
       ]
+    },
+    {
+      "id": "correlate_greybridge_maintenance",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "greybridge_maintenance_correlated",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "greybridge_window",
+          "value": "02:10-02:24"
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_greybridge_maintenance_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "Greybridge logged a maintenance window that overlaps the Riverside session. The relay was marked as under routine service, but the service ticket was opened with a Northline contractor code."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_greybridge_maintenance_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "That gives us a time window and a contractor link. It still doesn't prove who was at the other end of the connection."
+          }
+        },
+        {
+          "type": "show_notification",
+          "notification": {
+            "title": "NEW EVIDENCE",
+            "body": "Greybridge maintenance window overlaps the annex session.",
+            "conversation_id": "maya_chat"
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "A service window can explain access, not intent. Preserve the contractor code and compare it with the provisioning ledger before naming anyone."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "greybridge_maintenance_window"
+          }
+        }
+      ]
+    },
+    {
+      "id": "recover_greybridge_access_ledger",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "greybridge_ledger_recovered",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "greybridge_window",
+          "value": "02:10-02:24"
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_greybridge_ledger_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The access ledger is damaged, but one provisioning entry survived. A Northline contractor credential enabled GBX-2 during the same short window as the Riverside session."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_greybridge_ledger_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The credential identifies the account that provisioned the route, not the person who used it. We need the contractor record next."
+          }
+        },
+        {
+          "type": "show_notification",
+          "notification": {
+            "title": "NEW EVIDENCE",
+            "body": "Greybridge provisioning ledger recovered.",
+            "conversation_id": "maya_chat"
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "Good. An account is not a person. The contractor credential is our next lead, but don't collapse provisioning and live operation into one identity."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "greybridge_maintenance_window"
+          }
+        }
+      ]
     }
   ],
   "typing_capabilities": {
@@ -2242,6 +2391,13 @@
       "id": "greybridge_relay_route",
       "title": "Greybridge Exchange relay route",
       "description": "The Riverside Annex session header and second-device handshake independently point to relay GBX-2 at Greybridge Exchange, a private network handoff outside Northline's infrastructure. The remote user remains unidentified.",
+      "source_conversation_id": "maya_chat",
+      "visible_to_hacker": true
+    },
+    {
+      "id": "greybridge_maintenance_window",
+      "title": "Greybridge Exchange: maintenance window",
+      "description": "A Greybridge service window overlaps the Riverside Annex session. A Northline contractor credential provisioned relay GBX-2 during that interval. The credential holder and the live remote operator are not yet independently identified.",
       "source_conversation_id": "maya_chat",
       "visible_to_hacker": true
     }
