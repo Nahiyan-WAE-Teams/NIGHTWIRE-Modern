@@ -91,13 +91,28 @@ func install_episode_package(package_text: String, expected_sha256: String = "")
 func load_installed_episode(episode_id: String) -> Dictionary:
 	if not _valid_id(episode_id):
 		return _failure("invalid_episode_id", "Episode ID is invalid.")
-	var candidate_paths := [
-		"user://episodes/" + episode_id + "/episode.json",
-		"res://episodes/" + episode_id + "/episode.json"
-	]
-	for path in candidate_paths:
-		if FileAccess.file_exists(path):
-			return load_episode_file(path)
+	var installed_directory := "user://episodes/" + episode_id
+	var installed_path := installed_directory + "/episode.json"
+	var backup_path := installed_directory + "/episode.json.bak"
+	var staged_path := installed_directory + "/episode.json.tmp"
+	var installed_absolute := ProjectSettings.globalize_path(installed_path)
+	var backup_absolute := ProjectSettings.globalize_path(backup_path)
+	var staged_absolute := ProjectSettings.globalize_path(staged_path)
+	if not FileAccess.file_exists(installed_path) and FileAccess.file_exists(backup_path):
+		var recovery_error := DirAccess.rename_absolute(backup_absolute, installed_absolute)
+		if recovery_error != OK:
+			return _failure("install_recovery_failed", "The previous episode package exists but could not be restored.")
+	elif FileAccess.file_exists(installed_path) and FileAccess.file_exists(backup_path):
+		DirAccess.remove_absolute(backup_absolute)
+	if FileAccess.file_exists(installed_path):
+		if FileAccess.file_exists(staged_path):
+			DirAccess.remove_absolute(staged_absolute)
+		return load_episode_file(installed_path)
+	if FileAccess.file_exists(staged_path):
+		DirAccess.remove_absolute(staged_absolute)
+	var bundled_path := "res://episodes/" + episode_id + "/episode.json"
+	if FileAccess.file_exists(bundled_path):
+		return load_episode_file(bundled_path)
 	return _failure("not_installed", "Episode is not installed on this device.")
 
 func load_manifest_file(path: String) -> Dictionary:
