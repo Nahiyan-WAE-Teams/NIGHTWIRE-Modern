@@ -518,6 +518,51 @@
               "outcome_event_id": "record_annex_operator"
             }
           ]
+        },
+        {
+          "id": "annex_session_trace",
+          "choices": [
+            {
+              "id": "trace_operator_tag",
+              "text": "Decode the operator tag from the captured session header.",
+              "cost_type": "free",
+              "condition": {
+                "any": [
+                  {
+                    "op": "flag_equals",
+                    "id": "annex_operator_confronted",
+                    "value": true
+                  },
+                  {
+                    "op": "flag_equals",
+                    "id": "annex_operator_recorded",
+                    "value": true
+                  }
+                ]
+              },
+              "outcome_event_id": "decode_annex_operator_tag"
+            },
+            {
+              "id": "isolate_second_device",
+              "text": "Isolate the second device that connected to Ethan's file.",
+              "cost_type": "free",
+              "condition": {
+                "any": [
+                  {
+                    "op": "flag_equals",
+                    "id": "annex_operator_confronted",
+                    "value": true
+                  },
+                  {
+                    "op": "flag_equals",
+                    "id": "annex_operator_recorded",
+                    "value": true
+                  }
+                ]
+              },
+              "outcome_event_id": "trace_annex_second_device"
+            }
+          ]
         }
       ]
     },
@@ -1930,6 +1975,128 @@
           }
         }
       ]
+    },
+    {
+      "id": "decode_annex_operator_tag",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "annex_operator_tag_decoded",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "signal_zero_relay_lead",
+          "value": "greybridge_exchange"
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_relay_tag_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The session header uses a routing label: GBX-2. It isn't a Northline terminal code. It's a relay identifier."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_relay_tag_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The routing table points to Greybridge Exchange, a private network handoff outside Northline's infrastructure. Someone routed the annex session through it."
+          }
+        },
+        {
+          "type": "show_notification",
+          "notification": {
+            "title": "UNKNOWN",
+            "body": "A relay endpoint was queried from the annex. The trace is moving.",
+            "conversation_id": "maya_chat"
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "The tag identifies the relay, not the person. Whoever operated the annex may have been taking instructions from somewhere else. Keep those identities separate."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "greybridge_relay_route"
+          }
+        }
+      ]
+    },
+    {
+      "id": "trace_annex_second_device",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "annex_second_device_traced",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "signal_zero_relay_lead",
+          "value": "greybridge_exchange"
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_relay_device_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "I isolated the second device. It didn't authenticate against Northline. It connected through a private relay registered to Greybridge Exchange."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_relay_device_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The device disconnected before I could identify its owner, but the relay handshake left a route identifier: GBX-2."
+          }
+        },
+        {
+          "type": "show_notification",
+          "notification": {
+            "title": "UNKNOWN",
+            "body": "Second device trace resolved to Greybridge Exchange.",
+            "conversation_id": "maya_chat"
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "This is an independent path to the same relay. We have a destination now, but no verified identity behind the connection."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "greybridge_relay_route"
+          }
+        }
+      ]
     }
   ],
   "typing_capabilities": {
@@ -2068,6 +2235,13 @@
       "id": "annex_operator_session_header",
       "title": "Annex operator session header",
       "description": "A partial live session header captured during the Riverside Annex encounter. It contains an internal operator tag and a second device reference, but does not yet identify the person behind the session.",
+      "source_conversation_id": "maya_chat",
+      "visible_to_hacker": true
+    },
+    {
+      "id": "greybridge_relay_route",
+      "title": "Greybridge Exchange relay route",
+      "description": "The Riverside Annex session header and second-device handshake independently point to relay GBX-2 at Greybridge Exchange, a private network handoff outside Northline's infrastructure. The remote user remains unidentified.",
       "source_conversation_id": "maya_chat",
       "visible_to_hacker": true
     }
