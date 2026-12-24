@@ -473,7 +473,7 @@ func _run() -> void:
 		"identifier": "PLAYER-01",
 		"fields": [{"key": "status", "placeholder": "About me"}]
 	})
-	if str((app.get("player_profile_data") as Dictionary).get("name", "")) != "Test Player Updated":
+	if str((app.get("player_profile_data") as Dictionary).get("name", "")) != "Keyboard Saved Name":
 		_fail("Episode profile configuration overwrote the player's saved display name")
 		return
 	app.call("show_screen", "profile")
