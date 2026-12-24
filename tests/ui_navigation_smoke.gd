@@ -545,7 +545,7 @@ func _run() -> void:
 		]
 	})
 
-	var screens := ["splash", "title", "consent", "home", "profile", "customize", "apps", "call", "shop", "chat", "character_profile", "media_folder", "settings", "puzzle", "webfox", "map", "achievements", "story", "gallery", "evidence"]
+	var screens := ["splash", "title", "consent", "home", "profile", "customize", "apps", "call", "shop", "chat", "character_profile", "media_folder", "settings", "puzzle", "webfox", "map", "achievements", "story", "gallery", "evidence", "episode_complete"]
 	for screen in screens:
 		app.call("show_screen", screen)
 		await process_frame
@@ -569,6 +569,36 @@ func _run() -> void:
 			_fail("Evidence board must render its empty state before any evidence is recovered")
 			return
 		print("UI_SCREEN_OK: ", screen)
+
+
+	var finale_runtime = app.get("episode_runtime")
+	var finale_state: Dictionary = finale_runtime.get("runtime_state")
+	var finale_flags: Dictionary = finale_state.get("flags", {})
+	var finale_variables: Dictionary = finale_state.get("variables", {})
+	finale_flags["episode_complete"] = true
+	finale_variables["episode_ending"] = "evidence_preserved"
+	finale_state["flags"] = finale_flags
+	finale_state["variables"] = finale_variables
+	app.call("show_screen", "home")
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "SIGNAL ZERO  •  EPISODE COMPLETE") or not _contains_text(app.get("root_layer"), "VIEW FINALE"):
+		_fail("Completed episode did not expose its finale entry point on the home screen.")
+		return
+	app.call("show_screen", "episode_complete")
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "THE EVIDENCE IS PRESERVED") or not _contains_text(app.get("root_layer"), "STILL UNRESOLVED") or not _contains_text(app.get("root_layer"), "A WAE STUDIO STORY"):
+		_fail("Episode finale screen did not render the selected ending, unresolved mystery and credits.")
+		return
+	finale_variables["episode_ending"] = "signal_followed"
+	finale_state["variables"] = finale_variables
+	app.call("show_screen", "episode_complete")
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "THE SIGNAL WAS FOLLOWED"):
+		_fail("Alternate episode ending did not render its own finale text.")
+		return
+	finale_flags["episode_complete"] = false
+	finale_state["flags"] = finale_flags
+	print("EPISODE_FINALE_HOME_AND_ENDING_UI_OK")
 
 	# Render recovered intelligence through the same world snapshot consumed in-game.
 	var evidence_director = app.get("episode_runtime").get("world_director")
