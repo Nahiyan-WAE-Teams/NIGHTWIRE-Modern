@@ -1262,6 +1262,66 @@ func _run() -> void:
 		return
 	NightwireUIOverlays.close(app.get("choice_layer"))
 	await create_timer(0.35).timeout
+
+	# Exercise the premium-choice sheet against the real episode runtime, not
+	# only the disconnected UI preview path.
+	var fixture_file := FileAccess.open("res://tests/fixtures/episodes/episode_smoke/episode.json", FileAccess.READ)
+	if fixture_file == null:
+		_fail("Premium-choice UI integration fixture could not be opened.")
+		return
+	var fixture_parse := JSON.new()
+	if fixture_parse.parse(fixture_file.get_as_text()) != OK or not fixture_parse.data is Dictionary:
+		_fail("Premium-choice UI integration fixture is invalid JSON.")
+		return
+	fixture_file.close()
+	var premium_episode: Dictionary = fixture_parse.data
+	var premium_episode_conversations: Array = premium_episode.get("conversations", [])
+	if premium_episode_conversations.is_empty():
+		_fail("Premium-choice UI integration fixture has no conversation.")
+		return
+	premium_episode_conversations[0]["choice_prompts"] = [{
+		"id": "ui_premium_prompt",
+		"choices": [{
+			"id": "ui_premium_choice",
+			"text": "Reveal the hidden record",
+			"cost_type": "premium",
+			"currency_id": "gems",
+			"price": 10,
+			"condition": true
+		}]
+	}]
+	premium_episode["conversations"] = premium_episode_conversations
+	var premium_activation: Dictionary = app.get("episode_runtime").call("activate_episode", premium_episode)
+	if str(premium_activation.get("status", "")) != "accepted":
+		_fail("UI premium-choice fixture could not activate in the episode runtime.")
+		return
+	app.get("episode_runtime").get("player_state").call("add_currency", "gems", 12)
+	app.get("episode_runtime").call("open_conversation", "intro_chat")
+	await process_frame
+	app.call("_open_response_choices")
+	await process_frame
+	var affordable_premium_button := _find_button(app.get("choice_layer"), "Reveal the hidden record")
+	if not is_instance_valid(affordable_premium_button) or affordable_premium_button.disabled:
+		_fail("An affordable episode premium choice must be selectable in the live UI.")
+		return
+	if not _contains_text(app.get("choice_layer"), "DIAMONDS AVAILABLE: 12"):
+		_fail("Premium choice sheet did not display the live runtime diamond balance.")
+		return
+	affordable_premium_button.pressed.emit()
+	await process_frame
+	if app.get("episode_runtime").get("player_state").call("get_currency", "gems") != 2:
+		_fail("Selecting an affordable premium choice did not deduct its configured diamond price.")
+		return
+	if not app.get("episode_runtime").get("player_state").call("has_episode_choice", "episode_smoke", "intro_chat", "ui_premium_prompt", "ui_premium_choice"):
+		_fail("Premium choice UI did not commit the selected episode branch.")
+		return
+	var premium_ui_messages: Array = app.get("episode_runtime").get("runtime_state").get("conversation_overrides", {}).get("intro_chat", {}).get("messages", [])
+	if premium_ui_messages.is_empty() or str(premium_ui_messages.back().get("choice_id", "")) != "ui_premium_choice":
+		_fail("Premium choice UI did not append the selected response to the live conversation.")
+		return
+	app.get("episode_runtime").call("deactivate_episode")
+	print("PREMIUM_CHOICE_LIVE_UI_TRANSACTION_OK")
+
 	app.call("_open_drawer")
 	await process_frame
 	var drawer_layer := app.get("drawer_layer") as CanvasLayer
