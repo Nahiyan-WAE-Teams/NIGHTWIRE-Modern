@@ -498,6 +498,16 @@ func _run() -> void:
 	if str(fractional_reward.get("status", "")) != "rejected" or runtime.player_state.get_currency("coins") != 7 or runtime.player_state.has_episode_event("episode_smoke", "reward:fractional_currency_reward"):
 		_fail("Fractional currency reward must be rejected without changing the balance.")
 		return
+	var capped_player_state := NightwirePlayerState.new({"currencies": {"coins": 2147483640}})
+	var overflow_currency_result := capped_player_state.add_currency("coins", 10)
+	if str(overflow_currency_result.get("code", "")) != "currency_limit_exceeded" or capped_player_state.get_currency("coins") != 2147483640:
+		_fail("Direct currency additions must reject balances beyond the supported range.")
+		return
+	var overflow_reward_payload := {"currencies": {"coins": 10}, "items": ["must_not_grant"], "progress": {}}
+	var overflow_reward_validation: Dictionary = runtime.progression_system.call("_validate_payload", overflow_reward_payload, capped_player_state)
+	if str(overflow_reward_validation.get("status", "")) != "rejected" or capped_player_state.get_currency("coins") != 2147483640 or capped_player_state.owns_item("must_not_grant"):
+		_fail("Reward preflight must reject currency overflow before applying any reward fields.")
+		return
 	var currency_before_invalid_effect := runtime.player_state.get_currency("coins")
 	var invalid_currency_effect := runtime._validate_effect_internal({"type": "add_currency", "currency_id": "coins", "amount": 1.5})
 	if str(invalid_currency_effect.get("status", "")) != "rejected" or runtime.player_state.get_currency("coins") != currency_before_invalid_effect:
