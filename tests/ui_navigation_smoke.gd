@@ -1320,7 +1320,46 @@ func _run() -> void:
 		_fail("Premium choice UI did not append the selected response to the live conversation.")
 		return
 	app.get("episode_runtime").call("deactivate_episode")
+
+	# Re-open the same fixture with a distinct premium branch and only nine gems.
+	# The UI must block the purchase before any runtime transaction is attempted.
+	premium_episode_conversations[0]["choice_prompts"] = [{
+		"id": "ui_premium_insufficient_prompt",
+		"choices": [{
+			"id": "ui_premium_insufficient_choice",
+			"text": "Unlock the sealed archive",
+			"cost_type": "premium",
+			"currency_id": "gems",
+			"price": 10,
+			"condition": true
+		}]
+	}]
+	premium_episode["conversations"] = premium_episode_conversations
+	app.get("episode_runtime").get("player_state").call("add_currency", "gems", 7)
+	var insufficient_activation: Dictionary = app.get("episode_runtime").call("activate_episode", premium_episode)
+	if str(insufficient_activation.get("status", "")) != "accepted":
+		_fail("Insufficient-balance premium fixture could not activate.")
+		return
+	app.get("episode_runtime").call("open_conversation", "intro_chat")
+	await process_frame
+	app.call("_open_response_choices")
+	await process_frame
+	var unaffordable_premium_button := _find_button(app.get("choice_layer"), "Unlock the sealed archive")
+	if not is_instance_valid(unaffordable_premium_button) or not unaffordable_premium_button.disabled:
+		_fail("A premium choice costing more than the live balance must be disabled.")
+		return
+	if not _contains_text(app.get("choice_layer"), "DIAMONDS AVAILABLE: 9"):
+		_fail("Insufficient-balance premium sheet did not display the exact live balance.")
+		return
+	if app.get("episode_runtime").get("player_state").call("get_currency", "gems") != 9:
+		_fail("Rendering an unaffordable premium choice changed the diamond balance.")
+		return
+	if app.get("episode_runtime").get("player_state").call("has_episode_choice", "episode_smoke", "intro_chat", "ui_premium_insufficient_prompt", "ui_premium_insufficient_choice"):
+		_fail("An unaffordable premium choice must not commit its episode branch.")
+		return
+	app.get("episode_runtime").call("deactivate_episode")
 	print("PREMIUM_CHOICE_LIVE_UI_TRANSACTION_OK")
+	print("PREMIUM_CHOICE_INSUFFICIENT_BALANCE_GUARD_OK")
 
 	app.call("_open_drawer")
 	await process_frame
