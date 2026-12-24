@@ -401,6 +401,51 @@
               "outcome_event_id": "trace_ethan_credential_breach"
             }
           ]
+        },
+        {
+          "id": "admin_console_investigation",
+          "choices": [
+            {
+              "id": "audit_admin_override",
+              "text": "Reconstruct the administrator override audit.",
+              "cost_type": "free",
+              "condition": {
+                "any": [
+                  {
+                    "op": "flag_equals",
+                    "id": "mara_contact_attempted",
+                    "value": true
+                  },
+                  {
+                    "op": "flag_equals",
+                    "id": "ethan_credential_breach_traced",
+                    "value": true
+                  }
+                ]
+              },
+              "outcome_event_id": "reconstruct_admin_override"
+            },
+            {
+              "id": "trace_terminal_fingerprint",
+              "text": "Trace the cloned credential's device fingerprint.",
+              "cost_type": "free",
+              "condition": {
+                "any": [
+                  {
+                    "op": "flag_equals",
+                    "id": "mara_contact_attempted",
+                    "value": true
+                  },
+                  {
+                    "op": "flag_equals",
+                    "id": "ethan_credential_breach_traced",
+                    "value": true
+                  }
+                ]
+              },
+              "outcome_event_id": "trace_admin_terminal"
+            }
+          ]
         }
       ]
     },
@@ -1463,6 +1508,112 @@
           }
         }
       ]
+    },
+    {
+      "id": "reconstruct_admin_override",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "northline_admin_override_reconstructed",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "signal_zero_next_location",
+          "value": "riverside_annex"
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_admin_audit_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The override trail points to a privileged account: OPS-04. It approved the credential clone and the freight authorization, but the operator field is blank."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_admin_audit_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "OPS-04 wasn't assigned to a person. It was assigned to Northline's old control room at the Riverside Annex. The building was supposedly decommissioned."
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "The same privileged account touched both the credential clone and the manifest. Its operator identity was suppressed, but the assigned terminal location survived: Riverside Annex."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "ops04_override_audit"
+          }
+        }
+      ]
+    },
+    {
+      "id": "trace_admin_terminal",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "northline_admin_terminal_traced",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "signal_zero_next_location",
+          "value": "riverside_annex"
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_admin_device_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The credential clone carries a hardware fingerprint from terminal R-04. Northline's equipment register places R-04 inside the Riverside Annex control room."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_admin_device_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "That annex was marked decommissioned six months ago. Either the record is wrong, or someone kept the room alive off the books."
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "The hardware fingerprint independently points to Riverside Annex. The audit and device trace agree on the location, but neither tells us who is operating the room now."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "riverside_terminal_fingerprint"
+          }
+        }
+      ]
     }
   ],
   "typing_capabilities": {
@@ -1573,6 +1724,20 @@
       "id": "ethan_credential_clone",
       "title": "Ethan's cloned credentials",
       "description": "A Northline administrator console created a copy of Ethan's credentials three days before he disappeared. The clone was later used to authorize the freight manifest.",
+      "source_conversation_id": "maya_chat",
+      "visible_to_hacker": true
+    },
+    {
+      "id": "ops04_override_audit",
+      "title": "OPS-04 override audit",
+      "description": "A privileged Northline account approved both Ethan's credential clone and the freight authorization. Its operator field is blank, but its assigned terminal was in the Riverside Annex control room.",
+      "source_conversation_id": "maya_chat",
+      "visible_to_hacker": true
+    },
+    {
+      "id": "riverside_terminal_fingerprint",
+      "title": "Riverside Annex terminal fingerprint",
+      "description": "The hardware fingerprint attached to Ethan's cloned credentials matches terminal R-04, registered to Northline's supposedly decommissioned Riverside Annex control room.",
       "source_conversation_id": "maya_chat",
       "visible_to_hacker": true
     }
