@@ -450,6 +450,15 @@ func _run() -> void:
 	if str(app.get("consent_config").get_value("profile", "display_name", "")) != "Test Player Updated":
 		_fail("Player display name was not persisted to local profile preferences")
 		return
+	var keyboard_name_input := _find_named_line_edit(app.get("root_layer"), "PlayerDisplayNameInput")
+	if not is_instance_valid(keyboard_name_input):
+		_fail("Profile name input disappeared after saving")
+		return
+	keyboard_name_input.text_submitted.emit("Keyboard Saved Name")
+	await process_frame
+	if str((app.get("player_profile_data") as Dictionary).get("name", "")) != "Keyboard Saved Name":
+		_fail("Submitting the Android keyboard action did not save the player display name")
+		return
 	app.call("configure_player_profile", {
 		"name": "Episode Default Name",
 		"identifier": "PLAYER-01",
