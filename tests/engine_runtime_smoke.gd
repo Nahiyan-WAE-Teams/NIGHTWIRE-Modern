@@ -158,6 +158,13 @@ func _run() -> void:
 		if not production_event_ids.has(event_id):
 			_fail("Signal Zero is missing legacy override validation event: " + event_id)
 			return
+	if not production_prompt_ids.has("signal_zero_final_decision"):
+		_fail("Signal Zero is missing its episode-ending decision.")
+		return
+	for event_id in ["seal_signal_zero_evidence", "follow_signal_zero_ping"]:
+		if not production_event_ids.has(event_id):
+			_fail("Signal Zero is missing episode-ending event: " + event_id)
+			return
 	var greybridge_evidence_found := false
 	for evidence in signal_zero_data.get("evidence", []):
 		if str(evidence.get("id", "")) == "greybridge_relay_route" and bool(evidence.get("visible_to_hacker", false)):
@@ -479,6 +486,45 @@ func _run() -> void:
 		_fail("Signal Zero credential route did not trace terminal R-04 to Riverside Annex.")
 		return
 	evidence_runtime.queue_free()
+	var ending_runtime := NightwireEpisodeRuntime.new()
+	root.add_child(ending_runtime)
+	if str(ending_runtime.activate_episode(signal_zero_data).get("status", "")) != "accepted":
+		_fail("Signal Zero ending runtime could not activate.")
+		return
+	ending_runtime.runtime_state["flags"]["legacy_override_access_chain_found"] = true
+	ending_runtime.open_conversation("maya_chat")
+	var ending_prompt := ending_runtime.open_conversation("maya_chat")
+	var preserved_ending := ending_runtime.submit_command(ending_runtime.make_command("choice.submit", {
+		"conversation_id": "maya_chat",
+		"prompt_id": "signal_zero_final_decision",
+		"choice_id": "preserve_the_evidence"
+	}))
+	var ending_messages: Array = ending_runtime.runtime_state.get("conversation_overrides", {}).get("maya_chat", {}).get("messages", [])
+	var ending_message_found := false
+	for message_value in ending_messages:
+		if message_value is Dictionary and str(message_value.get("id", "")) == "maya_signal_zero_end_002":
+			ending_message_found = true
+	if str(ending_prompt.get("choice_prompt_id", "")) != "signal_zero_final_decision" or str(preserved_ending.get("status", "")) != "accepted" or not bool(ending_runtime.runtime_state.get("flags", {}).get("episode_complete", false)) or str(ending_runtime.runtime_state.get("variables", {}).get("episode_ending", "")) != "evidence_preserved" or not ending_message_found:
+		_fail("Signal Zero evidence-preservation ending did not complete and append its finale messages.")
+		return
+	ending_runtime.queue_free()
+	var alternate_ending_runtime := NightwireEpisodeRuntime.new()
+	root.add_child(alternate_ending_runtime)
+	if str(alternate_ending_runtime.activate_episode(signal_zero_data).get("status", "")) != "accepted":
+		_fail("Signal Zero alternate ending runtime could not activate.")
+		return
+	alternate_ending_runtime.runtime_state["flags"]["legacy_override_access_chain_found"] = true
+	alternate_ending_runtime.open_conversation("maya_chat")
+	var followed_ending := alternate_ending_runtime.submit_command(alternate_ending_runtime.make_command("choice.submit", {
+		"conversation_id": "maya_chat",
+		"prompt_id": "signal_zero_final_decision",
+		"choice_id": "follow_the_live_signal"
+	}))
+	if str(followed_ending.get("status", "")) != "accepted" or not bool(alternate_ending_runtime.runtime_state.get("flags", {}).get("episode_complete", false)) or str(alternate_ending_runtime.runtime_state.get("variables", {}).get("episode_ending", "")) != "signal_followed":
+		_fail("Signal Zero live-signal ending did not complete its alternate finale.")
+		return
+	alternate_ending_runtime.queue_free()
+	print("SIGNAL_ZERO_BRANCHING_EPISODE_ENDINGS_OK")
 	print("SIGNAL_ZERO_BOTH_BRANCHES_AND_FOLLOWUP_OK")
 	print("SIGNAL_ZERO_PLAYABLE_BRANCH_INTEGRATION_OK")
 	var release_client := NightwireEpisodeReleaseClient.new()
