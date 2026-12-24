@@ -733,6 +733,20 @@ func _run() -> void:
 		_fail("Corrupted primary save did not recover the previous valid generation.")
 		return
 	print("SAVE_BACKUP_RECOVERY_OK")
+	if str(save_service.save_json("", {}).get("code", "")) != "invalid_path":
+		_fail("Save service accepted an empty path.")
+		return
+	var corrupt_backup := FileAccess.open(recovery_path + ".bak", FileAccess.WRITE)
+	if corrupt_backup == null:
+		_fail("Could not prepare the corrupted-backup test.")
+		return
+	corrupt_backup.store_string("[not-a-save-object]")
+	corrupt_backup.close()
+	var unrecoverable_save := save_service.load_json(recovery_path)
+	if str(unrecoverable_save.get("status", "")) != "rejected" or str(unrecoverable_save.get("code", "")) != "invalid_json":
+		_fail("Save service accepted invalid primary and backup data.")
+		return
+	print("SAVE_CORRUPTION_REJECTION_OK")
 
 	runtime.deactivate_episode()
 	runtime.free()
