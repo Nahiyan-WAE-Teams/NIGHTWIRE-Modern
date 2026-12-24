@@ -1263,6 +1263,23 @@ func _run() -> void:
 	if str(cancelled_retry_command.get("code", "")) != "transfer_not_retryable":
 		_fail("A cancelled transfer must remain terminal and non-retryable.")
 		return
+	var illegal_terminal_transition := runtime.player_state.update_file_transfer("transfer-002", "pending")
+	if str(illegal_terminal_transition.get("code", "")) != "invalid_transfer_transition":
+		_fail("A delivered transfer must not return to pending.")
+		return
+	var protected_metadata_write := runtime.player_state.update_file_transfer("transfer-003", "failed", {"sender_id": "intruder"})
+	if str(protected_metadata_write.get("code", "")) != "invalid_transfer_detail" or str(runtime.player_state.get_file_transfer("transfer-003").get("sender_id", "")) != "player":
+		_fail("Transfer status updates must not overwrite protected sender metadata.")
+		return
+	var invalid_retry_counter := runtime.player_state.update_file_transfer("transfer-003", "failed")
+	if str(invalid_retry_counter.get("status", "")) != "accepted":
+		_fail("A pending transfer could not transition to failed for retry-limit coverage.")
+		return
+	var skipped_retry_attempt := runtime.player_state.update_file_transfer("transfer-003", "pending", {"attempt_count": 3})
+	if str(skipped_retry_attempt.get("code", "")) != "invalid_transfer_attempt":
+		_fail("Transfer retry counters must increment exactly once per retry.")
+		return
+	print("FILE_TRANSFER_STATE_TRANSITIONS_AND_METADATA_GUARDS_OK")
 	print("FILE_TRANSFER_RETRY_AND_RECOVERY_OK")
 	print("FILE_TRANSFER_PERMISSION_CANCELLATION_AND_DELIVERY_OK")
 	var created_transfers: Array[Dictionary] = []

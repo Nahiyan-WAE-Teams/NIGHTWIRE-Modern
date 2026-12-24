@@ -138,6 +138,23 @@ func update_file_transfer(transfer_id: String, status: String, details: Dictiona
 	if not transfers.has(transfer_id):
 		return _reject("transfer_not_found", "Transfer operation was not found.")
 	var transfer: Dictionary = transfers[transfer_id]
+	var current_status := str(transfer.get("status", ""))
+	var allowed_transitions := {
+		"pending": ["delivered", "completed", "failed", "unavailable", "cancelled"],
+		"failed": ["pending"],
+		"unavailable": ["pending"]
+	}
+	if not status in allowed_transitions.get(current_status, []):
+		return _reject("invalid_transfer_transition", "File transfer status cannot move from " + current_status + " to " + status + ".")
+	var mutable_fields := ["attempt_count", "retry_of_status", "last_retry_at_unix", "failure_reason", "delivery_event_id"]
+	for key in details.keys():
+		if not key in mutable_fields:
+			return _reject("invalid_transfer_detail", "Transfer detail cannot modify protected field: " + str(key) + ".")
+	if status == "pending" and current_status in ["failed", "unavailable"]:
+		var previous_attempts := int(transfer.get("attempt_count", 1))
+		var next_attempts: Variant = details.get("attempt_count", previous_attempts + 1)
+		if not (next_attempts is int) or int(next_attempts) != previous_attempts + 1 or int(next_attempts) > 3:
+			return _reject("invalid_transfer_attempt", "A retry must increment the attempt count by exactly one and stay within the retry limit.")
 	transfer["status"] = status
 	for key in details.keys():
 		transfer[key] = details[key]
