@@ -96,6 +96,14 @@ func _initialize() -> void:
 	if str(evidence_intel.get("status", "")) != "accepted" or (evidence_intel.get("data", {}).get("evidence", []) as Array).size() != 1:
 		_fail("Hacker evidence discovery did not return the configured clue.")
 		return
+	var implicit_evidence_episode: Dictionary = episode.duplicate(true)
+	implicit_evidence_episode["evidence"][0].erase("visible_to_hacker")
+	var implicit_evidence_director := NightwireWorldDirector.new()
+	implicit_evidence_director.configure_episode(implicit_evidence_episode)
+	var implicit_evidence := implicit_evidence_director.execute_action({"type": "hacker.discover_evidence"}, "unknown_hacker")
+	if str(implicit_evidence.get("status", "")) != "accepted" or not (implicit_evidence.get("data", {}).get("evidence", []) as Array).is_empty():
+		_fail("Evidence without explicit episode hacker visibility must remain hidden.")
+		return
 	var file_intel := director.execute_action({"type": "hacker.inspect_files"}, "unknown_hacker")
 	if str(file_intel.get("status", "")) != "accepted" or (file_intel.get("data", {}).get("files", []) as Array).size() != 1:
 		_fail("Hacker file intelligence did not return the authorized file catalogue.")
