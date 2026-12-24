@@ -394,7 +394,7 @@ func _run() -> void:
 		"id": "premium_prompt",
 		"choices": [
 			{"id": "premium_shortcut", "text": "Take the shortcut", "cost_type": "premium", "currency_id": "gems", "price": 10, "condition": true},
-			{"id": "broken_branch", "text": "Broken branch", "cost_type": "free", "condition": true, "outcome_event_id": "missing_outcome_event"}
+			{"id": "broken_branch", "text": "Broken branch", "cost_type": "premium", "currency_id": "gems", "price": 4, "condition": true, "outcome_event_id": "missing_outcome_event"}
 		]
 	})
 	var premium_conversations: Array = runtime.active_episode.get("conversations", [])
@@ -414,17 +414,26 @@ func _run() -> void:
 		return
 	runtime.player_state.add_currency("gems", 12)
 	var gems_before_premium := runtime.player_state.get_currency("gems")
-	var unavailable_premium_choice := runtime.submit_command({
-		"command_id": "choice-premium-unavailable",
+	var purchased_premium_choice := runtime.submit_command({
+		"command_id": "choice-premium-purchase",
 		"command_type": "choice.submit",
 		"payload": {"conversation_id": "intro_chat", "prompt_id": "premium_prompt", "choice_id": "premium_shortcut"}
 	})
-	if str(unavailable_premium_choice.get("code", "")) != "purchase_unavailable" or runtime.player_state.get_currency("gems") != gems_before_premium or runtime.player_state.has_episode_choice("episode_smoke", "intro_chat", "premium_prompt", "premium_shortcut"):
-		_fail("Unconnected premium billing must not deduct currency or commit the choice.")
+	if str(purchased_premium_choice.get("status", "")) != "accepted" or runtime.player_state.get_currency("gems") != gems_before_premium - 10 or not runtime.player_state.has_episode_choice("episode_smoke", "intro_chat", "premium_prompt", "premium_shortcut"):
+		_fail("A valid premium choice must atomically spend its configured gems and commit the choice.")
+		return
+	var duplicate_premium_purchase := runtime.submit_command({
+		"command_id": "choice-premium-purchase-duplicate",
+		"command_type": "choice.submit",
+		"payload": {"conversation_id": "intro_chat", "prompt_id": "premium_prompt", "choice_id": "premium_shortcut"}
+	})
+	if str(duplicate_premium_purchase.get("code", "")) != "prompt_already_answered" or runtime.player_state.get_currency("gems") != gems_before_premium - 10:
+		_fail("A premium choice retry must not charge currency twice.")
 		return
 	# A broken outcome reference must reject the choice before recording it.
 	var runtime_conversations: Array = runtime.active_episode.get("conversations", [])
 	var runtime_prompts: Array = runtime_conversations[0].get("choice_prompts", [])
+	var gems_before_broken_choice := runtime.player_state.get_currency("gems")
 	var messages_before_broken_choice: int = (runtime.runtime_state.get("conversation_overrides", {}).get("intro_chat", {}).get("messages", []) as Array).size()
 	var broken_choice := runtime.submit_command({
 		"command_id": "choice-broken-001",
@@ -432,7 +441,7 @@ func _run() -> void:
 		"payload": {"conversation_id": "intro_chat", "prompt_id": "premium_prompt", "choice_id": "broken_branch"}
 	})
 	var messages_after_broken_choice: int = (runtime.runtime_state.get("conversation_overrides", {}).get("intro_chat", {}).get("messages", []) as Array).size()
-	if str(broken_choice.get("status", "")) != "rejected" or runtime.player_state.has_episode_choice("episode_smoke", "intro_chat", "premium_prompt", "broken_branch") or messages_after_broken_choice != messages_before_broken_choice:
+	if str(broken_choice.get("status", "")) != "rejected" or runtime.player_state.has_episode_choice("episode_smoke", "intro_chat", "premium_prompt", "broken_branch") or messages_after_broken_choice != messages_before_broken_choice or runtime.player_state.get_currency("gems") != gems_before_broken_choice:
 		_fail("A choice with a failed outcome must not partially commit its choice or player message")
 		return
 	var variables_before_invalid_batch: Dictionary = runtime.runtime_state.get("variables", {}).duplicate(true)
