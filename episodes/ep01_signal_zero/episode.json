@@ -297,6 +297,31 @@
               "outcome_event_id": "recover_print_record"
             }
           ]
+        },
+        {
+          "id": "northline_arrival",
+          "choices": [
+            {
+              "id": "watch_bay_six",
+              "text": "Stay back and watch who collects the shipment.",
+              "cost_type": "free",
+              "condition": {
+                "op": "event_completed",
+                "event_id": "match_locker_ticket"
+              },
+              "outcome_event_id": "observe_northline_yard"
+            },
+            {
+              "id": "check_dispatch_office",
+              "text": "Get inside the dispatch office and inspect the records.",
+              "cost_type": "free",
+              "condition": {
+                "op": "event_completed",
+                "event_id": "recover_print_record"
+              },
+              "outcome_event_id": "inspect_northline_dispatch"
+            }
+          ]
         }
       ]
     },
@@ -909,6 +934,128 @@
           }
         }
       ]
+    },
+    {
+      "id": "observe_northline_yard",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "northline_yard_observed",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "northline_entry_route",
+          "value": "loading_bay"
+        },
+        {
+          "type": "show_notification",
+          "notification": {
+            "title": "UNKNOWN",
+            "body": "Movement at Northline. Don't approach the loading bay yet.",
+            "conversation_id": "unknown_chat"
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_northline_yard_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "I'm across the road from Bay 6. A white delivery van just pulled in. No company markings, and the driver hasn't gone near the office."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_northline_yard_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "Someone came out of the warehouse and handed him a sealed envelope. He looked straight at the security camera before leaving."
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "Stay where you are. The camera feed has a blind interval, but the van's plate was partially reflected in the office window. I can recover the dispatch timestamp."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "northline_unmarked_van"
+          }
+        }
+      ]
+    },
+    {
+      "id": "inspect_northline_dispatch",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "northline_dispatch_inspected",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "northline_entry_route",
+          "value": "dispatch_office"
+        },
+        {
+          "type": "show_notification",
+          "notification": {
+            "title": "UNKNOWN",
+            "body": "Dispatch archive has a second record. Check the date.",
+            "conversation_id": "unknown_chat"
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_northline_dispatch_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The dispatch office was unlocked. There's a paper log beside the terminal, but the page for that night has been torn out."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_northline_dispatch_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The carbon copy underneath is still readable. One collection was signed for using Ethan's initials, but the signature isn't his."
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "That signature is an imitation. The pen pressure and stroke order don't match Ethan's archived forms. The person signing knew his initials, not his handwriting."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "forged_collection_signature"
+          }
+        }
+      ]
     }
   ],
   "typing_capabilities": {
@@ -970,6 +1117,20 @@
       "id": "northline_print_record",
       "title": "Northline terminal print record",
       "description": "A recovered print-spool fragment shows Ethan's account generated a freight collection reference for NORTHLINE, BAY 6 after his disappearance.",
+      "source_conversation_id": "maya_chat",
+      "visible_to_hacker": true
+    },
+    {
+      "id": "northline_unmarked_van",
+      "title": "Unmarked van at Bay 6",
+      "description": "Maya witnessed an unmarked van receive a sealed envelope at Northline. The driver acknowledged a security camera before leaving.",
+      "source_conversation_id": "maya_chat",
+      "visible_to_hacker": true
+    },
+    {
+      "id": "forged_collection_signature",
+      "title": "Forged collection signature",
+      "description": "A carbon copy from Northline's dispatch log carries Ethan's initials, but the handwriting does not match his archived records.",
       "source_conversation_id": "maya_chat",
       "visible_to_hacker": true
     }
