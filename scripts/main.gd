@@ -131,7 +131,7 @@ func _ready() -> void:
 	if consent_error == OK:
 		consent_decided = consent_config.get_value("privacy", "analytics_decided", false)
 		analytics_allowed = consent_config.get_value("privacy", "analytics_allowed", false)
-		profile_bio = consent_config.get_value("profile", "bio", profile_bio)
+		profile_bio = _normalize_profile_bio(consent_config.get_value("profile", "bio", profile_bio))
 		player_profile_data["name"] = str(consent_config.get_value("profile", "display_name", player_profile_data.get("name", "Player")))
 		selected_avatar = int(consent_config.get_value("profile", "avatar", 0))
 		selected_frame = int(consent_config.get_value("profile", "frame", 0))
@@ -657,6 +657,23 @@ func _save_profile_preferences() -> void:
 	var save_error := consent_config.save("user://nightwire_settings.cfg")
 	if save_error != OK:
 		push_warning("NIGHTWIRE: Could not save profile preferences. Error: %s" % save_error)
+
+func _normalize_profile_bio(raw_value: Variant) -> Dictionary:
+	var normalized: Dictionary = {}
+	if not raw_value is Dictionary:
+		return normalized
+	for raw_key in raw_value:
+		if not raw_key is String:
+			continue
+		var key := str(raw_key).strip_edges()
+		if key.is_empty() or key.length() > 48:
+			continue
+		var raw_entry: Variant = raw_value[raw_key]
+		if not raw_entry is String:
+			continue
+		var value := str(raw_entry).strip_edges()
+		normalized[key] = value.substr(0, 160)
+	return normalized
 
 func _transition_to(screen_name: String) -> void:
 	if transition_busy:
