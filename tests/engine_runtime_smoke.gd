@@ -564,6 +564,23 @@ func _run() -> void:
 		_fail("Valid fixture episode did not load: " + str(loaded.get("errors", loaded.get("message", ""))))
 		return
 	var episode: Dictionary = loaded.get("episode", {})
+	var release_metadata_guard := NightwireEpisodeReleaseClient.new()
+	var release_metadata := {"id": str(episode.get("id", "")), "version": str(episode.get("version", "")), "schema_version": int(episode.get("schema_version", 0))}
+	if str(release_metadata_guard._validate_release_metadata(episode, release_metadata).get("status", "")) != "accepted":
+		_fail("Matching downloaded episode metadata was rejected by the release guard.")
+		return
+	var mismatched_release := release_metadata.duplicate(true)
+	mismatched_release["version"] = "99.0.0"
+	if str(release_metadata_guard._validate_release_metadata(episode, mismatched_release).get("code", "")) != "package_version_mismatch":
+		_fail("Release client accepted a package version different from its catalogue entry.")
+		return
+	mismatched_release = release_metadata.duplicate(true)
+	mismatched_release["schema_version"] = 99
+	if str(release_metadata_guard._validate_release_metadata(episode, mismatched_release).get("code", "")) != "package_schema_mismatch":
+		_fail("Release client accepted a package schema different from its catalogue entry.")
+		return
+	release_metadata_guard.free()
+	print("RELEASE_PACKAGE_MANIFEST_METADATA_BINDING_OK")
 	var alternate_loaded := store.load_episode_file("res://tests/fixtures/episodes/episode_smoke_alt/episode.json")
 	if str(alternate_loaded.get("status", "")) != "accepted":
 		_fail("Second independent episode fixture failed package validation: " + str(alternate_loaded.get("errors", [])))

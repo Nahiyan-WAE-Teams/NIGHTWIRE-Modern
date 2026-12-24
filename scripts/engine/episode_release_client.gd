@@ -108,8 +108,9 @@ func _handle_package(body: PackedByteArray) -> void:
 	if parser.parse(package_text) != OK or not parser.data is Dictionary:
 		_finish_failure("package", "invalid_package_json", "Downloaded episode package is not valid JSON.")
 		return
-	if str(parser.data.get("id", "")) != episode_id:
-		_finish_failure("package", "package_identity_mismatch", "Downloaded package ID does not match its release manifest entry.")
+	var metadata_check := _validate_release_metadata(parser.data, _selected_release)
+	if str(metadata_check.get("status", "")) != "accepted":
+		_finish_failure("package", str(metadata_check.get("code", "release_metadata_mismatch")), str(metadata_check.get("message", "Downloaded package metadata does not match its release manifest.")))
 		return
 	var checksum := str(_selected_release.get("checksum", ""))
 	var installed := package_store.install_episode_package(package_text, checksum)
@@ -140,3 +141,13 @@ func _valid_semver(value: String) -> bool:
 
 func _failure(code: String, message: String) -> Dictionary:
 	return {"status": "rejected", "code": code, "message": message}
+
+
+func _validate_release_metadata(package_data: Dictionary, release_data: Dictionary) -> Dictionary:
+	if str(package_data.get("id", "")) != str(release_data.get("id", "")):
+		return _failure("package_identity_mismatch", "Downloaded package ID does not match its release manifest entry.")
+	if str(package_data.get("version", "")) != str(release_data.get("version", "")):
+		return _failure("package_version_mismatch", "Downloaded package version does not match its release manifest entry.")
+	if int(package_data.get("schema_version", 0)) != int(release_data.get("schema_version", -1)):
+		return _failure("package_schema_mismatch", "Downloaded package schema does not match its release manifest entry.")
+	return {"status": "accepted"}
