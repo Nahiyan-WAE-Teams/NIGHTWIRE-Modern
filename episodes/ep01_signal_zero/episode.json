@@ -1,0 +1,337 @@
+{
+  "id": "ep01_signal_zero",
+  "title": "Signal Zero",
+  "version": "1.0.0",
+  "schema_version": 1,
+  "minimum_engine_version": "1.0.0",
+  "synopsis": "Maya's boyfriend Ethan has vanished. A message arrives from Maya that makes one thing clear: she does not believe he simply left.",
+  "features": {
+    "messenger": "unlocked",
+    "profile": "unlocked",
+    "calls": "locked",
+    "evidence": "locked",
+    "map": "excluded",
+    "shop": "unlocked",
+    "puzzle": "excluded",
+    "apps": "excluded"
+  },
+  "player_profile": {
+    "identifier": "PLAYER",
+    "fields": [
+      {
+        "key": "status",
+        "placeholder": "Your status"
+      }
+    ]
+  },
+  "characters": [
+    {
+      "id": "maya",
+      "name": "Maya",
+      "identifier": "M-014",
+      "status": "online",
+      "contact_visible": true,
+      "conversation_id": "maya_chat",
+      "last_message_preview": "Please tell me you're there.",
+      "identity_intelligence": {
+        "alias": "M",
+        "known_aliases": [
+          "Maya"
+        ],
+        "identity_clue": "Her first message contains a detail she has not shared publicly."
+      }
+    },
+    {
+      "id": "ethan",
+      "name": "Ethan Cole",
+      "identifier": "E-021",
+      "status": "offline",
+      "contact_visible": false,
+      "conversation_id": "ethan_chat",
+      "identity_intelligence": {
+        "alias": "EC",
+        "known_aliases": [
+          "Ethan"
+        ],
+        "identity_clue": "His last known account activity does not match the story being circulated."
+      }
+    },
+    {
+      "id": "unknown_hacker",
+      "name": "UNKNOWN",
+      "identifier": "U-000",
+      "role": "mysterious_informant",
+      "status": "offline",
+      "contact_visible": false,
+      "conversation_id": "unknown_chat"
+    }
+  ],
+  "groups": [],
+  "world_management": {
+    "player": {
+      "character_management": false,
+      "group_management": false
+    },
+    "characters": {
+      "create": false,
+      "update": false,
+      "remove": false
+    },
+    "groups": {
+      "create": false,
+      "update": false,
+      "add_member": false,
+      "remove_member": false,
+      "delete": false
+    },
+    "actors": {}
+  },
+  "npc_profiles": [
+    {
+      "id": "unknown_hacker",
+      "role": "hacker",
+      "enabled": true,
+      "conversation_id": "unknown_chat",
+      "abilities": {
+        "character_management": false,
+        "group_management": false,
+        "conversation_access": true,
+        "message_replay": true,
+        "live_monitoring": false,
+        "conversation_search": true,
+        "message_recovery": true,
+        "contact_intelligence": true,
+        "evidence_discovery": true,
+        "file_intelligence": false,
+        "identity_investigation": true,
+        "threat_alerts": true,
+        "mission_guidance": true,
+        "emergency_intervention": false
+      },
+      "access": {
+        "conversation_ids": [
+          "maya_chat",
+          "ethan_chat"
+        ],
+        "character_ids": [
+          "maya",
+          "ethan"
+        ],
+        "deleted_messages": true,
+        "file_ids": []
+      }
+    }
+  ],
+  "conversations": [
+    {
+      "id": "maya_chat",
+      "type": "direct",
+      "name": "Maya",
+      "participants": [
+        "player",
+        "maya"
+      ],
+      "messages": [
+        {
+          "id": "maya_001",
+          "sender_id": "maya",
+          "type": "text",
+          "text": "Please tell me you're there."
+        },
+        {
+          "id": "maya_002",
+          "sender_id": "maya",
+          "type": "text",
+          "text": "It's Ethan. He's gone. And everyone keeps telling me to stop asking questions."
+        },
+        {
+          "id": "maya_003",
+          "sender_id": "maya",
+          "type": "text",
+          "text": "I found something in his room. I don't know what it means yet."
+        }
+      ],
+      "choice_prompts": [
+        {
+          "id": "maya_first_response",
+          "choices": [
+            {
+              "id": "steady_maya",
+              "text": "I'm here. Start from the beginning.",
+              "cost_type": "free",
+              "condition": true,
+              "outcome_event_id": "player_supports_maya"
+            },
+            {
+              "id": "press_for_details",
+              "text": "What exactly did you find?",
+              "cost_type": "free",
+              "condition": true,
+              "outcome_event_id": "player_asks_evidence"
+            }
+          ]
+        },
+        {
+          "id": "maya_followup",
+          "choices": [
+            {
+              "id": "ask_about_last_seen",
+              "text": "When did you last see him?",
+              "cost_type": "free",
+              "condition": {
+                "op": "flag_equals",
+                "id": "maya_trust_open",
+                "value": true
+              },
+              "outcome_event_id": "ask_last_seen"
+            },
+            {
+              "id": "ask_about_card",
+              "text": "You mentioned something in his room. What was it?",
+              "cost_type": "free",
+              "condition": {
+                "op": "flag_equals",
+                "id": "evidence_lead_open",
+                "value": true
+              },
+              "outcome_event_id": "ask_about_card"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ethan_chat",
+      "type": "direct",
+      "name": "Ethan Cole",
+      "participants": [
+        "player",
+        "ethan"
+      ],
+      "messages": [
+        {
+          "id": "ethan_old_001",
+          "sender_id": "ethan",
+          "type": "text",
+          "text": "If anything happens, don't trust the first explanation.",
+          "deleted": true
+        }
+      ],
+      "choice_prompts": []
+    },
+    {
+      "id": "unknown_chat",
+      "type": "direct",
+      "name": "UNKNOWN",
+      "participants": [
+        "player",
+        "unknown_hacker"
+      ],
+      "messages": [],
+      "choice_prompts": []
+    }
+  ],
+  "events": [
+    {
+      "id": "player_supports_maya",
+      "condition": true,
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "maya_trust_open",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "maya_response_style",
+          "value": "supportive"
+        },
+        {
+          "type": "show_notification",
+          "notification": {
+            "title": "MAYA",
+            "body": "Maya is willing to tell you more.",
+            "conversation_id": "maya_chat"
+          }
+        }
+      ]
+    },
+    {
+      "id": "player_asks_evidence",
+      "condition": true,
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "evidence_lead_open",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "maya_response_style",
+          "value": "direct"
+        },
+        {
+          "type": "show_notification",
+          "notification": {
+            "title": "NEW LEAD",
+            "body": "Maya is preparing to show you what she found.",
+            "conversation_id": "maya_chat"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ask_last_seen",
+      "condition": true,
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "last_seen_question_asked",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "ask_about_card",
+      "condition": true,
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "card_question_asked",
+          "value": true
+        }
+      ]
+    }
+  ],
+  "typing_capabilities": {
+    "maya": {
+      "maya_chat": true
+    },
+    "ethan": {
+      "ethan_chat": false
+    },
+    "unknown_hacker": {
+      "unknown_chat": false
+    }
+  },
+  "messenger": {
+    "banner": {
+      "title": "SIGNAL ZERO",
+      "subtitle": "One disappearance. Two versions of the truth."
+    },
+    "stories": [],
+    "conversations": []
+  },
+  "evidence": [
+    {
+      "id": "ethan_deleted_message",
+      "title": "Deleted message from Ethan",
+      "description": "A recovered message warns against accepting the first explanation.",
+      "source_conversation_id": "ethan_chat",
+      "visible_to_hacker": true
+    }
+  ],
+  "map_locations": [],
+  "rewards": [],
+  "ui_feature_content": {}
+}
