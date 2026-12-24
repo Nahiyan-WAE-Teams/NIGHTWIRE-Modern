@@ -3566,7 +3566,10 @@ func _build_shop_screen(page: VBoxContainer) -> void:
 	var shop_back := _button("‹", Color("#21113A"), func(): show_screen("home"))
 	shop_back.custom_minimum_size.x = 38
 	header_row.add_child(shop_back)
-	header_row.add_child(_label("THE SHOP", 18, WHITE, true))
+	var shop_title := _label("THE SHOP", 18, WHITE, true)
+	shop_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shop_title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	header_row.add_child(shop_title)
 	var header_spacer := Control.new()
 	header_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header_row.add_child(header_spacer)
