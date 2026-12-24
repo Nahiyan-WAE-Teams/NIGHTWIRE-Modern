@@ -2185,6 +2185,34 @@ func _cancel_episode_file_transfer(transfer_event_id: String) -> void:
 		return
 	_toast("This transfer is unavailable.")
 
+func _retry_episode_file_transfer(transfer_event_id: String) -> void:
+	for index in range(file_transfer_events.size()):
+		var event_data: Dictionary = file_transfer_events[index]
+		if str(event_data.get("id", "")) != transfer_event_id:
+			continue
+		if str(event_data.get("direction", "")) not in ["player_to_character", "player_to_group"]:
+			_toast("Only your own failed transfers can be retried.")
+			return
+		if str(event_data.get("status", "")) not in ["failed", "unavailable"]:
+			_toast("This transfer is not eligible for retry.")
+			return
+		var attempt_count := int(event_data.get("attempt_count", 1))
+		if attempt_count >= 3:
+			_toast("This transfer has reached its retry limit.")
+			return
+		var operation_id := str(event_data.get("operation_id", ""))
+		if operation_id.is_empty() or not is_instance_valid(episode_runtime):
+			_toast("This transfer cannot be retried right now.")
+			return
+		var retry_result := request_engine_command("file.transfer.retry", {"transfer_id": operation_id})
+		if str(retry_result.get("status", "")) != "accepted":
+			_toast(str(retry_result.get("message", "The file transfer could not be retried.")))
+			return
+		show_screen("chat")
+		_toast("File transfer retry started.")
+		return
+	_toast("This file transfer is unavailable.")
+
 func _request_episode_file_transfer(transfer_event_id: String) -> void:
 	if is_instance_valid(episode_runtime) and not episode_runtime.active_episode_id.is_empty():
 		var result := request_engine_command("file.transfer.request", {"event_id": transfer_event_id, "conversation_id": str(active_conversation.get("id", ""))})
@@ -2387,6 +2415,14 @@ func _build_attachment_message(message: Dictionary, file_data: Dictionary, is_gr
 		var cancel_button := _button("CANCEL TRANSFER", NAVY, func(): _cancel_episode_file_transfer(str(transfer.get("id", ""))))
 		cancel_button.custom_minimum_size.y = 44
 		card_box.add_child(cancel_button)
+	elif transfer_status in ["failed", "unavailable"] and not incoming:
+		var retry_count := int(transfer.get("attempt_count", 1))
+		if retry_count < 3:
+			var retry_button := _button("RETRY TRANSFER", NAVY, func(): _retry_episode_file_transfer(str(transfer.get("id", ""))))
+			retry_button.custom_minimum_size.y = 44
+			card_box.add_child(retry_button)
+		else:
+			card_box.add_child(_label("RETRY LIMIT REACHED", 9, MUTED, true))
 	card_box.add_child(content_row)
 	column.add_child(card)
 	var timestamp := _label(str(message.get("timestamp", "")), 10, MUTED if incoming else Color("#77727A"))
