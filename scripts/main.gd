@@ -370,8 +370,14 @@ func configure_conversation(conversation_data: Dictionary) -> void:
 	active_conversation = conversation_data.duplicate(true)
 	chat_messages.clear()
 	for message_value in active_conversation.get("messages", []):
-		if message_value is Dictionary:
-			chat_messages.append(message_value.duplicate(true))
+		if not message_value is Dictionary:
+			continue
+		var normalized_message: Dictionary = message_value.duplicate(true)
+		# Episode-authored messages use sender IDs; legacy/local messages may only
+		# carry the explicit incoming flag. Normalize once for every renderer.
+		if normalized_message.has("sender_id"):
+			normalized_message["incoming"] = str(normalized_message.get("sender_id", "")) != "player"
+		chat_messages.append(normalized_message)
 	chat_new_messages_start = int(active_conversation.get("new_messages_start", -1))
 
 func configure_character_profile(profile_data: Dictionary) -> void:
