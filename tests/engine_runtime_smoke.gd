@@ -1215,6 +1215,8 @@ func _run() -> void:
 	print("EPISODE_CALL_STATE_MACHINE_OK")
 	print("EPISODE_CALL_INTERRUPTION_AND_TIMER_CANCELLATION_OK")
 
+	var transfer_updates: Array[Dictionary] = []
+	runtime.file_transfer_updated.connect(func(transfer_id: String, status: String, details: Dictionary): transfer_updates.append({"id": transfer_id, "status": status, "details": details}))
 	var transfer_result := runtime.submit_command({"command_id": "transfer-001", "command_type": "file.transfer.request", "payload": {"event_id": "send_field_note", "conversation_id": "intro_chat"}})
 	if str(transfer_result.get("status", "")) != "pending":
 		_fail("Episode-authorized player file transfer did not enter pending state")
@@ -1222,6 +1224,9 @@ func _run() -> void:
 	var cancel_result := runtime.submit_command({"command_id": "transfer-cancel-001", "command_type": "file.transfer.cancel", "payload": {"transfer_id": "transfer-001"}})
 	if str(cancel_result.get("status", "")) != "accepted" or str(runtime.player_state.get_file_transfer("transfer-001").get("status", "")) != "cancelled":
 		_fail("Player could not cancel their pending file transfer")
+		return
+	if transfer_updates.size() != 1 or str(transfer_updates[0].get("status", "")) != "cancelled" or not bool(transfer_updates[0].get("details", {}).get("cancelled", false)):
+		_fail("Cancelling a transfer did not notify the UI with its terminal state.")
 		return
 	var cancelled_retry := runtime.file_transfer_system.request_transfer(episode, runtime.player_state, "send_field_note", "intro_chat", "transfer-001", evaluator, {"player_state": runtime.player_state.snapshot(), "episode_state": runtime.runtime_state, "conversation_ids": ["intro_chat"]})
 	if str(cancelled_retry.get("status", "")) != "cancelled" or not bool(cancelled_retry.get("duplicate", false)):
@@ -1231,8 +1236,6 @@ func _run() -> void:
 	if str(second_transfer.get("status", "")) != "pending":
 		_fail("File transfer service did not create a second pending operation")
 		return
-	var transfer_updates: Array[Dictionary] = []
-	runtime.file_transfer_updated.connect(func(transfer_id: String, status: String, details: Dictionary): transfer_updates.append({"id": transfer_id, "status": status, "details": details}))
 	var delivery_effect: Dictionary = runtime.call("_apply_effect_internal", {"type": "update_file_transfer", "transfer_id": "transfer-002", "status": "delivered", "details": {"delivery_event_id": "delivery_test"}})
 	if str(delivery_effect.get("status", "")) != "accepted" or str(runtime.player_state.get_file_transfer("transfer-002").get("status", "")) != "delivered" or transfer_updates.size() != 1:
 		_fail("Episode transfer outcome did not update player state and notify the UI")

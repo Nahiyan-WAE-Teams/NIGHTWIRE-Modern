@@ -525,6 +525,7 @@ func _command_cancel_file_transfer(payload: Dictionary) -> Dictionary:
 	var transfer_id := str(payload.get("transfer_id", ""))
 	var result := file_transfer_system.cancel_transfer(player_state, transfer_id)
 	if str(result.get("status", "")) == "accepted":
+		file_transfer_updated.emit(transfer_id, "cancelled", {"cancelled": true})
 		_dispatch_trigger("on_file_transfer_cancelled", {"transfer_id": transfer_id})
 	return result
 
