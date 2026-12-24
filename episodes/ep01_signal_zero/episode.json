@@ -272,6 +272,31 @@
               "outcome_event_id": "inspect_station_terminal"
             }
           ]
+        },
+        {
+          "id": "station_followup",
+          "choices": [
+            {
+              "id": "match_locker_ticket",
+              "text": "Ask the hacker to match the torn ticket against station records.",
+              "cost_type": "free",
+              "condition": {
+                "op": "event_completed",
+                "event_id": "inspect_station_locker"
+              },
+              "outcome_event_id": "match_locker_ticket"
+            },
+            {
+              "id": "recover_print_record",
+              "text": "Ask the hacker to recover the terminal's missing print record.",
+              "cost_type": "free",
+              "condition": {
+                "op": "event_completed",
+                "event_id": "inspect_station_terminal"
+              },
+              "outcome_event_id": "recover_print_record"
+            }
+          ]
         }
       ]
     },
@@ -778,6 +803,112 @@
           }
         }
       ]
+    },
+    {
+      "id": "match_locker_ticket",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "locker_ticket_matched",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "signal_zero_next_location",
+          "value": "northline_freight_yard"
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_ticket_match_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The torn edge matches a carbon copy in the station archive. It was issued for a collection point, not a passenger locker."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_ticket_match_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The destination code is still readable: NORTHLINE, BAY 6. Does that mean anything to you?"
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "The ticket is genuine. Northline is a freight contractor. Bay 6 appears in a restricted dispatch index. Someone used the station as a handoff point."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "northline_collection_ticket"
+          }
+        }
+      ]
+    },
+    {
+      "id": "recover_print_record",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "station_print_record_recovered",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "signal_zero_next_location",
+          "value": "northline_freight_yard"
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_print_recovery_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The print spool is damaged, but one line survived. It isn't a personal address. It's a freight collection reference."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_print_recovery_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "NORTHLINE, BAY 6. Ethan's account printed a collection record there after he disappeared."
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "The print record points to Northline Freight, Bay 6. The terminal session and the locker ticket are two parts of the same handoff. Someone wanted the trail to look like routine station activity."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "northline_print_record"
+          }
+        }
+      ]
     }
   ],
   "typing_capabilities": {
@@ -825,6 +956,20 @@
       "id": "station_terminal_log",
       "title": "Station terminal access log",
       "description": "A blank user session accessed Ethan's account and issued a print command before ending.",
+      "source_conversation_id": "maya_chat",
+      "visible_to_hacker": true
+    },
+    {
+      "id": "northline_collection_ticket",
+      "title": "Northline collection ticket",
+      "description": "A station archive copy links locker 0417 to a freight collection point marked NORTHLINE, BAY 6. The collector's identity is missing.",
+      "source_conversation_id": "maya_chat",
+      "visible_to_hacker": true
+    },
+    {
+      "id": "northline_print_record",
+      "title": "Northline terminal print record",
+      "description": "A recovered print-spool fragment shows Ethan's account generated a freight collection reference for NORTHLINE, BAY 6 after his disappearance.",
       "source_conversation_id": "maya_chat",
       "visible_to_hacker": true
     }
