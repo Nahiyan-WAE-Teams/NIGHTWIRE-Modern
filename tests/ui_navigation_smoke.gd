@@ -1274,7 +1274,7 @@ func _run() -> void:
 	if str(seeded_transfer.get("status", "")) != "accepted":
 		_fail("Retry UI fixture could not seed a failed player transfer in engine state")
 		return
-	app.set("file_transfer_events", [{
+	var retry_events: Array[Dictionary] = [{
 		"id": "retry_event_01",
 		"operation_id": "retry_operation_01",
 		"file_id": "file_report_01",
@@ -1284,8 +1284,8 @@ func _run() -> void:
 		"recipient_id": "eric",
 		"status": "failed",
 		"attempt_count": 1
-	}])
-	app.set("chat_messages", [{
+	}]
+	var retry_messages: Array[Dictionary] = [{
 		"type": "attachment",
 		"transfer_event_id": "retry_event_01",
 		"transfer_operation_id": "retry_operation_01",
@@ -1294,7 +1294,9 @@ func _run() -> void:
 		"recipient_id": "eric",
 		"incoming": false,
 		"transfer_status": "failed"
-	}])
+	}]
+	app.set("file_transfer_events", retry_events)
+	app.set("chat_messages", retry_messages)
 	app.call("_retry_episode_file_transfer", "retry_event_01")
 	await process_frame
 	var retried_events: Array = app.get("file_transfer_events")
