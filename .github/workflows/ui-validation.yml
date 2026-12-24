@@ -33,6 +33,9 @@ jobs:
     name: NIGHTWIRE ${{ github.event_name == 'workflow_dispatch' && inputs.suite || 'full' }} validation
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
     container:
       image: barichello/godot-ci:4.3
     steps:
