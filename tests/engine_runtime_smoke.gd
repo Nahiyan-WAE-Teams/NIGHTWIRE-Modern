@@ -89,7 +89,60 @@ func _run() -> void:
 	if str(maya_followup.get("status", "")) != "accepted" or str(maya_followup.get("choice_prompt_id", "")) != "maya_followup" or int(maya_followup.get("choice_count", 0)) != 2:
 		_fail("Signal Zero did not reveal the correct conditional follow-up after the supportive choice.")
 		return
+	var last_seen_choice := signal_zero_runtime.submit_command(signal_zero_runtime.make_command("choice.submit", {
+		"conversation_id": "maya_chat",
+		"prompt_id": "maya_followup",
+		"choice_id": "ask_about_last_seen"
+	}))
+	if str(last_seen_choice.get("status", "")) != "accepted":
+		_fail("Signal Zero could not advance the last-seen branch.")
+		return
+	var next_step := signal_zero_runtime.open_conversation("maya_chat")
+	if str(next_step.get("choice_prompt_id", "")) != "maya_next_step" or int(next_step.get("choice_count", 0)) != 2:
+		_fail("Signal Zero did not unlock the next-step prompt after the last-seen branch.")
+		return
+	var warning_choice := signal_zero_runtime.submit_command(signal_zero_runtime.make_command("choice.submit", {
+		"conversation_id": "maya_chat",
+		"prompt_id": "maya_next_step",
+		"choice_id": "ask_about_warning"
+	}))
+	var supportive_messages: Array = signal_zero_runtime.runtime_state.get("conversation_overrides", {}).get("maya_chat", {}).get("messages", [])
+	var warning_reply_found := false
+	for message_value in supportive_messages:
+		if message_value is Dictionary and str(message_value.get("text", "")).contains("not to trust the first explanation"):
+			warning_reply_found = true
+	if str(warning_choice.get("status", "")) != "accepted" or not warning_reply_found or not bool(signal_zero_runtime.runtime_state.get("flags", {}).get("ethan_warning_confirmed", false)):
+		_fail("Signal Zero's warning branch did not persist its dialogue and story flag.")
+		return
 	signal_zero_runtime.queue_free()
+	var evidence_runtime := NightwireEpisodeRuntime.new()
+	root.add_child(evidence_runtime)
+	if str(evidence_runtime.activate_episode(production_episode.get("episode", {})).get("status", "")) != "accepted":
+		_fail("Signal Zero evidence branch runtime could not activate.")
+		return
+	evidence_runtime.open_conversation("maya_chat")
+	var evidence_choice := evidence_runtime.submit_command(evidence_runtime.make_command("choice.submit", {
+		"conversation_id": "maya_chat",
+		"prompt_id": "maya_first_response",
+		"choice_id": "press_for_details"
+	}))
+	evidence_runtime.open_conversation("maya_chat")
+	var card_choice := evidence_runtime.submit_command(evidence_runtime.make_command("choice.submit", {
+		"conversation_id": "maya_chat",
+		"prompt_id": "maya_followup",
+		"choice_id": "ask_about_card"
+	}))
+	var photo_prompt := evidence_runtime.open_conversation("maya_chat")
+	var photo_choice := evidence_runtime.submit_command(evidence_runtime.make_command("choice.submit", {
+		"conversation_id": "maya_chat",
+		"prompt_id": "maya_next_step",
+		"choice_id": "request_card_photo"
+	}))
+	if str(evidence_choice.get("status", "")) != "accepted" or str(card_choice.get("status", "")) != "accepted" or str(photo_prompt.get("choice_prompt_id", "")) != "maya_next_step" or str(photo_choice.get("status", "")) != "accepted" or not bool(evidence_runtime.runtime_state.get("flags", {}).get("card_photo_requested", false)):
+		_fail("Signal Zero's evidence and card-photo branch did not complete correctly.")
+		return
+	evidence_runtime.queue_free()
+	print("SIGNAL_ZERO_BOTH_BRANCHES_AND_FOLLOWUP_OK")
 	print("SIGNAL_ZERO_PLAYABLE_BRANCH_INTEGRATION_OK")
 	var release_client := NightwireEpisodeReleaseClient.new()
 	root.add_child(release_client)
