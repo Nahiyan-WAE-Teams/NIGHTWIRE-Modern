@@ -51,6 +51,15 @@ jobs:
       - name: Verify Godot project
         run: godot --headless --editor --quit --path .
 
+      - name: Diagnose Android export configuration
+        run: |
+          echo "HOME=$HOME"
+          ls -la /usr/lib/android-sdk || true
+          ls -la /opt/android-sdk || true
+          find /usr/lib/android-sdk /opt/android-sdk -maxdepth 3 -type d -name 'build-tools' -o -name 'platforms' 2>/dev/null || true
+          ls -la "$HOME/.android" || true
+          cat "$HOME/.config/godot/editor_settings-4.3.tres" || true
+
       - name: Export debug APK
         env:
           GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /github/home/.android/debug.keystore
@@ -58,7 +67,8 @@ jobs:
           GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           mkdir -p build
-          godot --headless --path . --export-debug "Android" build/NIGHTWIRE-preview.apk
+          godot --headless --verbose --path . --export-debug "Android" build/NIGHTWIRE-preview.apk 2>&1 | tee /tmp/nightwire-android-export.log
+          grep -E 'ERROR:|WARNING:|Android|keystore|SDK|export' /tmp/nightwire-android-export.log | tail -100
           test -s build/NIGHTWIRE-preview.apk
 
       - name: Upload preview APK
