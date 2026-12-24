@@ -113,11 +113,17 @@ func _run() -> void:
 			warning_reply_found = true
 	var hidden_hacker_messages: Array = signal_zero_runtime.runtime_state.get("conversation_overrides", {}).get("unknown_chat", {}).get("messages", [])
 	var hacker_warning_found := false
+	var recovered_evidence_found := false
 	for message_value in hidden_hacker_messages:
-		if message_value is Dictionary and str(message_value.get("sender_id", "")) == "unknown_hacker" and str(message_value.get("text", "")).contains("recovered messages"):
-			hacker_warning_found = true
-	if str(warning_choice.get("status", "")) != "accepted" or not warning_reply_found or not hacker_warning_found or not bool(signal_zero_runtime.runtime_state.get("flags", {}).get("ethan_warning_confirmed", false)):
-		_fail("Signal Zero's warning branch did not persist Maya's reply, the hidden hacker guidance, and the story flag.")
+		if message_value is Dictionary and str(message_value.get("sender_id", "")) == "unknown_hacker":
+			var hacker_text := str(message_value.get("text", ""))
+			if hacker_text.contains("recovered messages"):
+				hacker_warning_found = true
+			if hacker_text.contains("Evidence discovered:") and hacker_text.contains("Deleted message from Ethan"):
+				recovered_evidence_found = true
+	var evidence_feature_unlocked := str(signal_zero_runtime.runtime_state.get("features", {}).get("evidence", "")) == "unlocked"
+	if str(warning_choice.get("status", "")) != "accepted" or not warning_reply_found or not hacker_warning_found or not recovered_evidence_found or not evidence_feature_unlocked or not bool(signal_zero_runtime.runtime_state.get("flags", {}).get("ethan_warning_confirmed", false)):
+		_fail("Signal Zero's warning branch did not recover Ethan's evidence, unlock the evidence feature, and persist its story state.")
 		return
 	signal_zero_runtime.queue_free()
 	var evidence_runtime := NightwireEpisodeRuntime.new()
