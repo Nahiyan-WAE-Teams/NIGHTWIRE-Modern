@@ -478,8 +478,8 @@ func _run() -> void:
 		return
 	app.call("show_screen", "profile")
 	await process_frame
-	if not _contains_text(app.get("root_layer"), "Test Player Updated"):
-		_fail("Saved player display name was not rendered on the profile screen")
+	if not _contains_text(app.get("root_layer"), "Keyboard Saved Name"):
+		_fail("Latest saved player display name was not rendered on the profile screen")
 		return
 	print("PLAYER_DISPLAY_NAME_EDIT_AND_PERSISTENCE_OK")
 
