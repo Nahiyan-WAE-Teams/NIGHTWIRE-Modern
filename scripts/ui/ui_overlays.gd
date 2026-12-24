@@ -167,7 +167,8 @@ static func show_episode_choice_sheet(layer: CanvasLayer, choices: Array, choose
 			if price <= 0:
 				continue
 			var balance := int(option_data.get("available_balance", 0))
-			can_select = bool(option_data.get("affordable", true))
+			# Never trust a presentation flag alone: enforce the live balance at the UI boundary too.
+			can_select = bool(option_data.get("affordable", true)) and balance >= price
 			label_text += "     💎 " + str(price)
 			if not can_select:
 				label_text += "  • NEED " + str(price - balance) + " MORE"
