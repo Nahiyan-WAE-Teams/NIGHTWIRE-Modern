@@ -469,7 +469,17 @@ func _run() -> void:
 	if str(rejected_replacement.get("code", "")) != "checksum_mismatch" or str(preserved_fixture.get("status", "")) != "accepted":
 		_fail("Checksum failure damaged or replaced the last installed episode package.")
 		return
-	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://episodes/smoke_install_fixture/episode.json"))
+	var installed_path := ProjectSettings.globalize_path("user://episodes/smoke_install_fixture/episode.json")
+	var backup_path := ProjectSettings.globalize_path("user://episodes/smoke_install_fixture/episode.json.bak")
+	if DirAccess.rename_absolute(installed_path, backup_path) != OK:
+		_fail("Could not prepare interrupted-install recovery fixture.")
+		return
+	var recovered_fixture := store.load_installed_episode("smoke_install_fixture")
+	if str(recovered_fixture.get("status", "")) != "accepted" or not FileAccess.file_exists("user://episodes/smoke_install_fixture/episode.json") or FileAccess.file_exists("user://episodes/smoke_install_fixture/episode.json.bak"):
+		_fail("Episode cache did not recover the previous package after an interrupted replacement.")
+		return
+	DirAccess.remove_absolute(installed_path)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://episodes/smoke_install_fixture/episode.json.tmp"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://episodes/smoke_install_fixture"))
 	print("EPISODE_PACKAGE_INSTALL_CACHE_AND_CHECKSUM_OK")
 	var release_manifest := {
