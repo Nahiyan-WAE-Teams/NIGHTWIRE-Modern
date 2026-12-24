@@ -1,0 +1,40 @@
+name: NIGHTWIRE Android preview
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, ready_for_review, synchronize]
+    paths:
+      - 'export_presets.cfg'
+      - '.github/workflows/android-preview.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-preview:
+    name: Export Android preview APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify Godot project
+        run: godot --headless --editor --quit --path .
+
+      - name: Export debug APK
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-debug "Android" build/NIGHTWIRE-preview.apk
+          test -s build/NIGHTWIRE-preview.apk
+
+      - name: Upload preview APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NIGHTWIRE-Android-preview
+          path: build/NIGHTWIRE-preview.apk
+          if-no-files-found: error
+          retention-days: 14
