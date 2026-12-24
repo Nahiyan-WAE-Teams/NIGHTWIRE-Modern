@@ -27,6 +27,7 @@ func validate_episode(data: Dictionary) -> Dictionary:
 	_validate_events(data.get("events", []), errors)
 	_validate_typing_capabilities(data, errors)
 	_validate_world_config(data, errors)
+	_validate_hacker_evidence_visibility(data, errors)
 	_validate_cross_references(data, errors)
 	_validate_media_references(data.get("media", []), errors)
 	return {"ok": errors.is_empty(), "errors": errors, "episode_id": str(data.get("id", ""))}
@@ -346,6 +347,22 @@ func _validate_world_config(data: Dictionary, errors: Array[String]) -> void:
 			errors.append("NPC " + npc_id + " access.deleted_messages must be a boolean.")
 		if npc.has("enabled") and not npc["enabled"] is bool:
 			errors.append("NPC " + npc_id + " enabled must be a boolean.")
+
+
+func _validate_hacker_evidence_visibility(data: Dictionary, errors: Array[String]) -> void:
+	for collection_key in ["evidence", "evidence_items"]:
+		if not data.has(collection_key):
+			continue
+		var evidence_value: Variant = data[collection_key]
+		if not evidence_value is Array:
+			errors.append(collection_key + " must be an array.")
+			continue
+		for evidence_item in evidence_value:
+			if not evidence_item is Dictionary:
+				errors.append(collection_key + " entries must be objects.")
+				continue
+			if evidence_item.has("visible_to_hacker") and not evidence_item["visible_to_hacker"] is bool:
+				errors.append("Evidence visible_to_hacker must be a boolean when provided.")
 
 
 func _collect_entity_ids(value: Variant, label: String, errors: Array[String]) -> Dictionary:
