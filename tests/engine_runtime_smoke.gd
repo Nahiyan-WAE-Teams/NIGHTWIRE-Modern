@@ -64,6 +64,20 @@ func _run() -> void:
 		_fail("Signal Zero package loader returned the wrong episode identity.")
 		return
 
+	var bundled_install_result := store.load_installed_episode("ep01_signal_zero")
+	if str(bundled_install_result.get("status", "")) != "accepted" or str(bundled_install_result.get("episode_id", "")) != "ep01_signal_zero" or not str(bundled_install_result.get("source_path", "")).begins_with("res://episodes/"):
+		_fail("A clean device could not resolve the bundled Signal Zero package before any remote download.")
+		return
+	var bundled_boot_runtime := NightwireEpisodeRuntime.new()
+	root.add_child(bundled_boot_runtime)
+	var bundled_boot := bundled_boot_runtime.activate_installed_episode("ep01_signal_zero")
+	if str(bundled_boot.get("status", "")) != "accepted" or bundled_boot_runtime.active_episode_id != "ep01_signal_zero":
+		_fail("The first-run installed-episode activation path failed for bundled Signal Zero.")
+		return
+	bundled_boot_runtime.deactivate_episode()
+	bundled_boot_runtime.queue_free()
+	print("BUNDLED_EPISODE_FIRST_RUN_BOOTSTRAP_OK")
+
 	var signal_zero_data: Dictionary = production_episode.get("episode", {})
 	var signal_zero_maya: Dictionary = {}
 	for conversation in signal_zero_data.get("conversations", []):
