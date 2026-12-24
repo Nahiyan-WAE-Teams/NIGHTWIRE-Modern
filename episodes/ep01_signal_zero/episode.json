@@ -3317,5 +3317,20 @@
 	],
 	"map_locations": [],
 	"rewards": [],
-	"ui_feature_content": {}
+	"ui_feature_content": {},
+	"completion": {
+		"unresolved_title": "STILL UNRESOLVED",
+		"unresolved": "Ethan's location is unknown. The identity behind the Northline access chain is unverified. The message source has not been authenticated.",
+		"studio": "WAE STUDIO",
+		"endings": {
+			"evidence_preserved": {
+				"title": "THE EVIDENCE IS PRESERVED",
+				"description": "The archive is sealed and a verified copy has left Northline's reach. A message from Ethan's old number has arrived, but its source is not authenticated."
+			},
+			"signal_followed": {
+				"title": "THE SIGNAL WAS FOLLOWED",
+				"description": "The signal led to a warning from Ethan's old number. It may be genuine, spoofed, or planted. Its sender remains unknown."
+			}
+		}
+	}
 }

@@ -1047,12 +1047,17 @@ func show_screen(screen_name: String) -> void:
 
 func _build_episode_complete(page: VBoxContainer) -> void:
 	var state: Dictionary = episode_runtime.runtime_state if is_instance_valid(episode_runtime) else {}
+	var episode: Dictionary = episode_runtime.active_episode if is_instance_valid(episode_runtime) else {}
+	var completion: Dictionary = episode.get("completion", {})
+	var endings: Dictionary = completion.get("endings", {})
 	var ending_id := str(state.get("variables", {}).get("episode_ending", ""))
-	var ending_title := "THE EVIDENCE IS PRESERVED"
-	var ending_copy := "The archive is sealed and a verified copy has left Northline's reach. A message from Ethan's old number has arrived, but its source is not authenticated."
-	if ending_id == "signal_followed":
-		ending_title = "THE SIGNAL WAS FOLLOWED"
-		ending_copy = "The signal led to a warning from Ethan's old number. It may be genuine, spoofed, or planted. Its sender remains unknown."
+	var ending: Dictionary = endings.get(ending_id, {})
+	var episode_title := str(episode.get("title", "EPISODE"))
+	var ending_title := str(ending.get("title", "THE STORY CONTINUES"))
+	var ending_copy := str(ending.get("description", "This episode has reached its current conclusion."))
+	var unresolved_title := str(completion.get("unresolved_title", "STILL UNRESOLVED"))
+	var unresolved_copy := str(completion.get("unresolved", "Some questions remain unanswered."))
+	var studio_name := str(completion.get("studio", "WAE STUDIO"))
 	var header := _panel(Color("#141A2A"), 0)
 	var header_box := _padded_box(header, 18, 14, 18, 14)
 	var header_row := HBoxContainer.new()
@@ -1068,7 +1073,7 @@ func _build_episode_complete(page: VBoxContainer) -> void:
 	var spacer := Control.new()
 	spacer.custom_minimum_size.y = 28
 	page.add_child(spacer)
-	var title := _label("SIGNAL ZERO", 28, WHITE, true)
+	var title := _label(episode_title.to_upper(), 28, WHITE, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page.add_child(title)
 	var complete := _label("EPISODE COMPLETE", 12, Color("#FFC93C"), true)
@@ -1095,12 +1100,12 @@ func _build_episode_complete(page: VBoxContainer) -> void:
 	content.add_child(finale_card)
 	var unresolved := _panel(Color("#0F1424"), 16)
 	var unresolved_box := _padded_box(unresolved, 16, 14, 16, 14)
-	unresolved_box.add_child(_label("STILL UNRESOLVED", 12, Color("#FFC93C"), true))
-	var cliffhanger := _label("Ethan's location is unknown. The identity behind the Northline access chain is unverified. The message source has not been authenticated.", 12, WHITE)
+	unresolved_box.add_child(_label(unresolved_title, 12, Color("#FFC93C"), true))
+	var cliffhanger := _label(unresolved_copy, 12, WHITE)
 	cliffhanger.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	unresolved_box.add_child(cliffhanger)
 	content.add_child(unresolved)
-	var credits := _label("NIGHTWIRE  •  SIGNAL ZERO\nA WAE STUDIO STORY", 10, MUTED, true)
+	var credits := _label("%s  •  %s\nA %s STORY" % ["NIGHTWIRE", episode_title.to_upper(), studio_name], 10, MUTED, true)
 	credits.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(credits)
 	var footer := _button("RETURN TO MESSAGES", ACCENT, func(): show_screen("chat"))
