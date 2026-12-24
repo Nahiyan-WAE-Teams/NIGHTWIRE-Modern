@@ -486,13 +486,30 @@ func _run() -> void:
 		_fail("Signal Zero credential route did not trace terminal R-04 to Riverside Annex.")
 		return
 	evidence_runtime.queue_free()
+	# Isolate the finale prompt so this test verifies the ending transaction
+	# itself, rather than assuming every earlier investigation prompt was played.
+	var finale_episode: Dictionary = signal_zero_data.duplicate(true)
+	var finale_prompt: Dictionary = {}
+	for prompt_value in signal_zero_maya.get("choice_prompts", []):
+		if prompt_value is Dictionary and str(prompt_value.get("id", "")) == "signal_zero_final_decision":
+			finale_prompt = prompt_value.duplicate(true)
+			break
+	if finale_prompt.is_empty():
+		_fail("Signal Zero finale prompt fixture could not be isolated.")
+		return
+	for conversation_value in finale_episode.get("conversations", []):
+		if conversation_value is Dictionary and str(conversation_value.get("id", "")) == "maya_chat":
+			conversation_value["choice_prompts"] = [finale_prompt]
+			break
 	var ending_runtime := NightwireEpisodeRuntime.new()
 	root.add_child(ending_runtime)
-	if str(ending_runtime.activate_episode(signal_zero_data).get("status", "")) != "accepted":
+	if str(ending_runtime.activate_episode(finale_episode).get("status", "")) != "accepted":
 		_fail("Signal Zero ending runtime could not activate.")
 		return
-	ending_runtime.runtime_state["flags"]["legacy_override_access_chain_found"] = true
-	ending_runtime.open_conversation("maya_chat")
+	var ending_prerequisite := ending_runtime.dispatch_event("audit_emergency_token_renewal")
+	if str(ending_prerequisite.get("status", "")) != "accepted":
+		_fail("Signal Zero finale prerequisite event could not establish the legacy access-chain flag.")
+		return
 	var ending_prompt := ending_runtime.open_conversation("maya_chat")
 	var preserved_ending := ending_runtime.submit_command(ending_runtime.make_command("choice.submit", {
 		"conversation_id": "maya_chat",
@@ -510,17 +527,20 @@ func _run() -> void:
 	ending_runtime.queue_free()
 	var alternate_ending_runtime := NightwireEpisodeRuntime.new()
 	root.add_child(alternate_ending_runtime)
-	if str(alternate_ending_runtime.activate_episode(signal_zero_data).get("status", "")) != "accepted":
+	if str(alternate_ending_runtime.activate_episode(finale_episode).get("status", "")) != "accepted":
 		_fail("Signal Zero alternate ending runtime could not activate.")
 		return
-	alternate_ending_runtime.runtime_state["flags"]["legacy_override_access_chain_found"] = true
-	alternate_ending_runtime.open_conversation("maya_chat")
+	var alternate_prerequisite := alternate_ending_runtime.dispatch_event("audit_emergency_token_renewal")
+	if str(alternate_prerequisite.get("status", "")) != "accepted":
+		_fail("Signal Zero alternate finale prerequisite event could not run.")
+		return
+	var followed_prompt := alternate_ending_runtime.open_conversation("maya_chat")
 	var followed_ending := alternate_ending_runtime.submit_command(alternate_ending_runtime.make_command("choice.submit", {
 		"conversation_id": "maya_chat",
 		"prompt_id": "signal_zero_final_decision",
 		"choice_id": "follow_the_live_signal"
 	}))
-	if str(followed_ending.get("status", "")) != "accepted" or not bool(alternate_ending_runtime.runtime_state.get("flags", {}).get("episode_complete", false)) or str(alternate_ending_runtime.runtime_state.get("variables", {}).get("episode_ending", "")) != "signal_followed":
+	if str(followed_prompt.get("choice_prompt_id", "")) != "signal_zero_final_decision" or str(followed_ending.get("status", "")) != "accepted" or not bool(alternate_ending_runtime.runtime_state.get("flags", {}).get("episode_complete", false)) or str(alternate_ending_runtime.runtime_state.get("variables", {}).get("episode_ending", "")) != "signal_followed":
 		_fail("Signal Zero live-signal ending did not complete its alternate finale.")
 		return
 	alternate_ending_runtime.queue_free()
