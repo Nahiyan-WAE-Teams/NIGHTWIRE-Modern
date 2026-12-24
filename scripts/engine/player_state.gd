@@ -362,12 +362,37 @@ func _normalize() -> void:
 		if episode_value is Dictionary:
 			normalized_episode_progress[str(episode_id)] = _merge_episode_progress_defaults(episode_value)
 	_data["episode_progress"] = normalized_episode_progress
+	var currencies: Dictionary = _data["currencies"]
+	for currency_id in currencies.keys():
+		var amount: Variant = currencies[currency_id]
+		if not currency_id is String or currency_id.strip_edges().is_empty() or not (amount is int or amount is float) or not is_finite(float(amount)) or float(amount) < 0.0 or float(amount) > 2147483647.0 or floorf(float(amount)) != float(amount):
+			currencies[currency_id] = 0
+		else:
+			currencies[currency_id] = int(amount)
+	_data["currencies"] = currencies
 	var inventory: Dictionary = _data["inventory"]
-	if not inventory.get("owned_item_ids", []) is Array:
-		inventory["owned_item_ids"] = []
+	var owned_item_ids: Variant = inventory.get("owned_item_ids", [])
+	if not owned_item_ids is Array:
+		owned_item_ids = []
+	else:
+		var normalized_owned: Array[String] = []
+		for item_id in owned_item_ids:
+			if item_id is String and not item_id.strip_edges().is_empty() and not normalized_owned.has(item_id):
+				normalized_owned.append(item_id)
+		owned_item_ids = normalized_owned
+	inventory["owned_item_ids"] = owned_item_ids
+	if not inventory.get("selected", {}) is Dictionary:
+		inventory["selected"] = {}
 	_data["inventory"] = inventory
+	var profile: Dictionary = _data["profile"]
+	if not profile.get("bio", {}) is Dictionary:
+		profile["bio"] = {}
+	_data["profile"] = profile
+	var display_name := str(_data.get("display_name", "Player")).strip_edges()
+	if display_name.is_empty():
+		display_name = "Player"
+	_data["display_name"] = display_name.substr(0, MAX_DISPLAY_NAME_LENGTH)
 	_data["schema_version"] = SAVE_SCHEMA_VERSION
-	_data["display_name"] = str(_data.get("display_name", "Player"))
 
 func _default_state() -> Dictionary:
 	return {
