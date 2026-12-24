@@ -1351,7 +1351,7 @@ func _run() -> void:
 	}]
 	premium_episode["conversations"] = premium_episode_conversations
 	var premium_player_state = app.get("episode_runtime").get("player_state")
-	var current_gem_balance := premium_player_state.call("get_currency", "gems")
+	var current_gem_balance: int = int(premium_player_state.call("get_currency", "gems"))
 	if current_gem_balance < 9:
 		premium_player_state.call("add_currency", "gems", 9 - current_gem_balance)
 	elif current_gem_balance > 9:
