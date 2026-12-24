@@ -151,11 +151,17 @@ func _run() -> void:
 	}))
 	var evidence_hacker_messages: Array = evidence_runtime.runtime_state.get("conversation_overrides", {}).get("unknown_chat", {}).get("messages", [])
 	var hacker_photo_guidance_found := false
+	var card_evidence_recovered := false
 	for message_value in evidence_hacker_messages:
-		if message_value is Dictionary and str(message_value.get("sender_id", "")) == "unknown_hacker" and str(message_value.get("text", "")).contains("number on its back"):
-			hacker_photo_guidance_found = true
-	if str(evidence_choice.get("status", "")) != "accepted" or str(card_choice.get("status", "")) != "accepted" or str(photo_prompt.get("choice_prompt_id", "")) != "maya_next_step" or str(photo_choice.get("status", "")) != "accepted" or not bool(evidence_runtime.runtime_state.get("flags", {}).get("card_photo_requested", false)) or not hacker_photo_guidance_found:
-		_fail("Signal Zero's evidence branch did not complete or reveal its episode-authorized hidden hacker guidance.")
+		if message_value is Dictionary and str(message_value.get("sender_id", "")) == "unknown_hacker":
+			var hacker_text := str(message_value.get("text", ""))
+			if hacker_text.contains("number on its back"):
+				hacker_photo_guidance_found = true
+			if hacker_text.contains("Evidence discovered:") and hacker_text.contains("Photograph of the marked card"):
+				card_evidence_recovered = true
+	var card_evidence_unlocked := str(evidence_runtime.runtime_state.get("features", {}).get("evidence", "")) == "unlocked"
+	if str(evidence_choice.get("status", "")) != "accepted" or str(card_choice.get("status", "")) != "accepted" or str(photo_prompt.get("choice_prompt_id", "")) != "maya_next_step" or str(photo_choice.get("status", "")) != "accepted" or not bool(evidence_runtime.runtime_state.get("flags", {}).get("card_photo_requested", false)) or not hacker_photo_guidance_found or not card_evidence_recovered or not card_evidence_unlocked:
+		_fail("Signal Zero's card-photo branch did not recover its evidence, unlock the evidence board, and reveal the episode-authorized hacker guidance.")
 		return
 	evidence_runtime.queue_free()
 	print("SIGNAL_ZERO_BOTH_BRANCHES_AND_FOLLOWUP_OK")
