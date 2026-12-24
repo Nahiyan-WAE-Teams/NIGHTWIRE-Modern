@@ -125,6 +125,16 @@ func _run() -> void:
 	if str(warning_choice.get("status", "")) != "accepted" or not warning_reply_found or not hacker_warning_found or not recovered_evidence_found or not evidence_feature_unlocked or not bool(signal_zero_runtime.runtime_state.get("flags", {}).get("ethan_warning_confirmed", false)):
 		_fail("Signal Zero's warning branch did not recover Ethan's evidence, unlock the evidence feature, and persist its story state.")
 		return
+	var warning_investigation := signal_zero_runtime.open_conversation("maya_chat")
+	var timestamp_choice := signal_zero_runtime.submit_command(signal_zero_runtime.make_command("choice.submit", {"conversation_id":"maya_chat","prompt_id":"maya_investigation","choice_id":"compare_message_time"}))
+	var warning_followup_messages: Array = signal_zero_runtime.runtime_state.get("conversation_overrides", {}).get("unknown_chat", {}).get("messages", [])
+	var timestamp_clue_found := false
+	for message_value in warning_followup_messages:
+		if message_value is Dictionary and str(message_value.get("text", "")).contains("terminal registered near the old railway station"):
+			timestamp_clue_found = true
+	if str(warning_investigation.get("choice_prompt_id", "")) != "maya_investigation" or str(timestamp_choice.get("status", "")) != "accepted" or not timestamp_clue_found or not bool(signal_zero_runtime.runtime_state.get("flags", {}).get("ethan_timestamp_checked", false)):
+		_fail("Signal Zero warning route did not unlock the timestamp investigation and old-station lead.")
+		return
 	signal_zero_runtime.queue_free()
 	var evidence_runtime := NightwireEpisodeRuntime.new()
 	root.add_child(evidence_runtime)
@@ -162,6 +172,16 @@ func _run() -> void:
 	var card_evidence_unlocked := str(evidence_runtime.runtime_state.get("features", {}).get("evidence", "")) == "unlocked"
 	if str(evidence_choice.get("status", "")) != "accepted" or str(card_choice.get("status", "")) != "accepted" or str(photo_prompt.get("choice_prompt_id", "")) != "maya_next_step" or str(photo_choice.get("status", "")) != "accepted" or not bool(evidence_runtime.runtime_state.get("flags", {}).get("card_photo_requested", false)) or not hacker_photo_guidance_found or not card_evidence_recovered or not card_evidence_unlocked:
 		_fail("Signal Zero's card-photo branch did not recover its evidence, unlock the evidence board, and reveal the episode-authorized hacker guidance.")
+		return
+	var card_investigation := evidence_runtime.open_conversation("maya_chat")
+	var number_choice := evidence_runtime.submit_command(evidence_runtime.make_command("choice.submit", {"conversation_id":"maya_chat","prompt_id":"maya_investigation","choice_id":"trace_card_number"}))
+	var number_followup_messages: Array = evidence_runtime.runtime_state.get("conversation_overrides", {}).get("unknown_chat", {}).get("messages", [])
+	var number_clue_found := false
+	for message_value in number_followup_messages:
+		if message_value is Dictionary and str(message_value.get("text", "")).contains("archived locker reference near the old railway station"):
+			number_clue_found = true
+	if str(card_investigation.get("choice_prompt_id", "")) != "maya_investigation" or str(number_choice.get("status", "")) != "accepted" or not number_clue_found or not bool(evidence_runtime.runtime_state.get("flags", {}).get("card_number_trace_requested", false)):
+		_fail("Signal Zero card route did not trace the number into the old-station lead.")
 		return
 	evidence_runtime.queue_free()
 	print("SIGNAL_ZERO_BOTH_BRANCHES_AND_FOLLOWUP_OK")
