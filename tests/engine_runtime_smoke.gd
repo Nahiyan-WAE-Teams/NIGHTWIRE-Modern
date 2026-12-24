@@ -125,7 +125,15 @@ func _run() -> void:
 	if not freeze_audit_prompt_found:
 		_fail("Signal Zero is missing the post-disappearance account-freeze investigation.")
 		return
-	for event_id in ["decode_annex_operator_tag", "trace_annex_second_device", "correlate_greybridge_maintenance", "recover_greybridge_access_ledger", "identify_greybridge_vendor", "reconstruct_greybridge_invoice", "audit_asterion_credential_issue", "trace_asterion_credential_approval", "recover_ethan_freeze_log", "compare_northline_override_signature"]:
+	var mara_origin_prompt_found := false
+	for prompt in signal_zero_maya.get("choice_prompts", []):
+		if str(prompt.get("id", "")) == "mara_override_origin":
+			mara_origin_prompt_found = true
+			break
+	if not mara_origin_prompt_found:
+		_fail("Signal Zero is missing the retired-account override origin investigation.")
+		return
+	for event_id in ["decode_annex_operator_tag", "trace_annex_second_device", "correlate_greybridge_maintenance", "recover_greybridge_access_ledger", "identify_greybridge_vendor", "reconstruct_greybridge_invoice", "audit_asterion_credential_issue", "trace_asterion_credential_approval", "recover_ethan_freeze_log", "compare_northline_override_signature", "trace_mara_override_origin_audit", "inspect_mara_delegation_record"]:
 		if not production_event_ids.has(event_id):
 			_fail("Signal Zero is missing the Greybridge relay investigation event: " + event_id)
 			return
@@ -168,6 +176,14 @@ func _run() -> void:
 			break
 	if not mara_override_evidence_found:
 		_fail("Retired Mara Vale account override evidence is missing or hidden from the hacker.")
+		return
+	var mara_origin_evidence_found := false
+	for evidence in signal_zero_data.get("evidence", []):
+		if str(evidence.get("id", "")) == "mara_override_origin_trace" and bool(evidence.get("visible_to_hacker", false)):
+			mara_origin_evidence_found = true
+			break
+	if not mara_origin_evidence_found:
+		_fail("Mara override origin evidence is missing or hidden from the hacker.")
 		return
 	print("SIGNAL_ZERO_GREYBRIDGE_RELAY_STORY_VALIDATION_OK")
 	print("SIGNAL_ZERO_RIVERSIDE_ANNEX_STORY_VALIDATION_OK")
