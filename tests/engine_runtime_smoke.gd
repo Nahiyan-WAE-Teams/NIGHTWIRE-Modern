@@ -427,8 +427,8 @@ func _run() -> void:
 		"command_type": "choice.submit",
 		"payload": {"conversation_id": "intro_chat", "prompt_id": "premium_prompt", "choice_id": "premium_shortcut"}
 	})
-	if str(duplicate_premium_purchase.get("code", "")) != "prompt_already_answered" or runtime.player_state.get_currency("gems") != gems_before_premium - 10:
-		_fail("A premium choice retry must not charge currency twice.")
+	if str(duplicate_premium_purchase.get("code", "")) != "duplicate_choice" or runtime.player_state.get_currency("gems") != gems_before_premium - 10:
+		_fail("A repeated premium choice must be rejected as a duplicate without charging currency twice.")
 		return
 	# A broken outcome reference must reject the choice before recording it.
 	var runtime_conversations: Array = runtime.active_episode.get("conversations", [])
