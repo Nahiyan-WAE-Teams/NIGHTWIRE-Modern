@@ -397,6 +397,18 @@ func _run() -> void:
 		_fail("Group chat participant and system messages did not use the shared chat renderer")
 		return
 	print("GROUP_CHAT_RENDERER_OK")
+	app.call("configure_conversation", {
+		"name": "Signal Zero sender alignment",
+		"messages": [
+			{"sender_id": "maya", "text": "Incoming episode message"},
+			{"sender_id": "player", "text": "Outgoing episode choice"}
+		]
+	})
+	var sender_messages: Array = app.get("chat_messages")
+	if sender_messages.size() != 2 or not bool(sender_messages[0].get("incoming", false)) or bool(sender_messages[1].get("incoming", true)):
+		_fail("Episode chat bubbles must align from sender_id rather than defaulting every message to outgoing.")
+		return
+	print("EPISODE_CHAT_SENDER_ALIGNMENT_OK")
 	app.call("configure_world_state", [
 		{"id": "unknown_hacker", "name": "UNKNOWN", "contact_visible": false, "conversation_id": "hacker_chat", "status": "online"}
 	], [
