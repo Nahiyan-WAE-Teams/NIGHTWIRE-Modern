@@ -431,6 +431,8 @@ func _command_submit_choice(command: Dictionary, payload: Dictionary) -> Diction
 	var conversation := _find_conversation(conversation_id)
 	if conversation.is_empty() or prompt_id.is_empty() or choice_id.is_empty():
 		return _reject("choice_not_found", "Choice prompt is unavailable.")
+	if conversation_id != active_conversation_id:
+		return _reject("conversation_unavailable", "The target conversation is not open.")
 	var prompt := _find_choice_prompt(conversation, prompt_id)
 	var choice := _find_choice(prompt, choice_id)
 	if prompt.is_empty() or choice.is_empty():
