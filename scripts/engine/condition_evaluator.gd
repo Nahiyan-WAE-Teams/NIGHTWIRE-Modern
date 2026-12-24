@@ -42,7 +42,10 @@ func evaluate(condition: Variant, context: Dictionary) -> bool:
 			var variables := _dictionary(episode.get("variables", {}))
 			return variables.get(str(expression["id"]), null) == expression["value"]
 		"currency_at_least":
-			var currencies := _dictionary(player.get("currencies", {}))
+			var raw_currencies: Variant = player.get("currencies", {})
+			if not raw_currencies is Dictionary:
+				return false
+			var currencies: Dictionary = raw_currencies
 			var balance: Variant = currencies.get(str(expression["currency_id"]), 0)
 			return _is_finite_number(balance) and float(balance) >= float(expression["amount"])
 		"item_owned":
