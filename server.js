@@ -39,7 +39,7 @@ const HTML = `<!doctype html>
       }
       .card {
         width: 100%;
-        max-width: 440px;
+        max-width: 560px;
         background: rgba(20, 26, 42, 0.92);
         border: 1px solid rgba(255, 255, 255, 0.08);
         border-radius: 20px;
@@ -48,20 +48,55 @@ const HTML = `<!doctype html>
         box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
       }
       .icon {
-        width: 220px;
-        height: 220px;
-        border-radius: 44px;
+        width: 200px;
+        height: 200px;
+        border-radius: 0;
         object-fit: cover;
         display: block;
-        margin: 0 auto 20px;
+        margin: 0 auto 18px;
         box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+      }
+      .masks {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin: 14px 0 12px;
+      }
+      .mask-card {
+        border-radius: 12px;
+        padding: 12px 8px 10px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        font-size: 11px;
+      }
+      .mask-card.dark { background: #101521; color: #9aa0b0; border: 1px solid rgba(255,255,255,0.06); }
+      .mask-card.light { background: #eef1f6; color: #2b3140; border: 1px solid rgba(0,0,0,0.08); }
+      .adaptive {
+        position: relative;
+        width: 84px;
+        height: 84px;
+        overflow: hidden;
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+      }
+      .adaptive.circle { border-radius: 50%; }
+      .adaptive.rounded { border-radius: 20px; }
+      .adaptive.squircle { border-radius: 28px; }
+      .adaptive img {
+        position: absolute;
+        left: -25%;
+        top: -25%;
+        width: 150%;
+        height: 150%;
+        object-fit: cover;
       }
       .sizes {
         display: flex;
         align-items: flex-end;
         justify-content: center;
-        gap: 16px;
-        margin: 18px 0 22px;
+        gap: 18px;
+        margin: 16px 0 18px;
       }
       .size-item {
         display: flex;
@@ -71,22 +106,25 @@ const HTML = `<!doctype html>
         font-size: 11px;
         color: #9aa0b0;
       }
-      .size-item img {
-        display: block;
-        object-fit: cover;
-        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
-      }
+      .size-item .adaptive { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45); }
       h1 {
-        margin: 0 0 6px;
-        font-size: 26px;
+        margin: 0 0 4px;
+        font-size: 25px;
         letter-spacing: 0.08em;
       }
       .sub {
-        margin: 0 0 18px;
+        margin: 0 0 16px;
         font-size: 12px;
         letter-spacing: 0.14em;
         color: #ff2e63;
         font-weight: 600;
+      }
+      .section-label {
+        margin: 16px 0 6px;
+        font-size: 11px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: #8f98ad;
       }
       .note {
         margin: 0;
@@ -95,40 +133,102 @@ const HTML = `<!doctype html>
         border: 1px solid rgba(255, 255, 255, 0.06);
         border-radius: 12px;
         font-size: 12px;
-        line-height: 1.5;
+        line-height: 1.55;
         color: #b8c0d3;
         text-align: left;
       }
       code {
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
         color: #ffc93c;
-        font-size: 11.5px;
+        font-size: 11.2px;
       }
     </style>
   </head>
   <body>
     <main class="card">
-      <img class="icon" src="/assets/icon.png" alt="NIGHTWIRE Game Icon" />
+      <img class="icon" src="/assets/icon.png" alt="NIGHTWIRE Official Full-Bleed Icon" />
       <h1>NIGHTWIRE</h1>
-      <p class="sub">WAE STUDIO · GODOT 4 PROJECT</p>
+      <p class="sub">WAE STUDIO · ANDROID LAUNCHER ICON PREVIEW</p>
+
+      <div class="section-label">Adaptive Icon Masks — Dark &amp; Light Launcher</div>
+      <div class="masks">
+        <div class="mask-card dark">
+          <div class="adaptive circle">
+            <img src="/assets/icons/android/icon_adaptive_background_432x432.png" alt="" />
+            <img src="/assets/icons/android/icon_adaptive_foreground_432x432.png" alt="Circle adaptive icon" />
+          </div>
+          <span>Circle (Dark)</span>
+        </div>
+        <div class="mask-card dark">
+          <div class="adaptive squircle">
+            <img src="/assets/icons/android/icon_adaptive_background_432x432.png" alt="" />
+            <img src="/assets/icons/android/icon_adaptive_foreground_432x432.png" alt="Squircle adaptive icon" />
+          </div>
+          <span>Squircle (Dark)</span>
+        </div>
+        <div class="mask-card dark">
+          <div class="adaptive rounded">
+            <img src="/assets/icons/android/icon_adaptive_background_432x432.png" alt="" />
+            <img src="/assets/icons/android/icon_adaptive_foreground_432x432.png" alt="Rounded-square adaptive icon" />
+          </div>
+          <span>Rounded (Dark)</span>
+        </div>
+        <div class="mask-card light">
+          <div class="adaptive circle">
+            <img src="/assets/icons/android/icon_adaptive_background_432x432.png" alt="" />
+            <img src="/assets/icons/android/icon_adaptive_foreground_432x432.png" alt="Circle adaptive icon light" />
+          </div>
+          <span>Circle (Light)</span>
+        </div>
+        <div class="mask-card light">
+          <div class="adaptive squircle">
+            <img src="/assets/icons/android/icon_adaptive_background_432x432.png" alt="" />
+            <img src="/assets/icons/android/icon_adaptive_foreground_432x432.png" alt="Squircle adaptive icon light" />
+          </div>
+          <span>Squircle (Light)</span>
+        </div>
+        <div class="mask-card light">
+          <div class="adaptive rounded">
+            <img src="/assets/icons/android/icon_adaptive_background_432x432.png" alt="" />
+            <img src="/assets/icons/android/icon_adaptive_foreground_432x432.png" alt="Rounded-square adaptive icon light" />
+          </div>
+          <span>Rounded (Light)</span>
+        </div>
+      </div>
+
+      <div class="section-label">Small Launcher Sizes</div>
       <div class="sizes" aria-label="Icon size preview">
         <div class="size-item">
-          <img src="/assets/icon.png" alt="96px icon" width="72" height="72" style="border-radius:16px" />
+          <div class="adaptive circle" style="width:72px;height:72px">
+            <img src="/assets/icons/android/icon_adaptive_background_432x432.png" alt="" />
+            <img src="/assets/icons/android/icon_adaptive_foreground_432x432.png" alt="72px icon" />
+          </div>
           <span>72px</span>
         </div>
         <div class="size-item">
-          <img src="/assets/icon.png" alt="48px icon" width="48" height="48" style="border-radius:11px" />
+          <div class="adaptive circle" style="width:48px;height:48px">
+            <img src="/assets/icons/android/icon_adaptive_background_432x432.png" alt="" />
+            <img src="/assets/icons/android/icon_adaptive_foreground_432x432.png" alt="48px icon" />
+          </div>
           <span>48px</span>
         </div>
         <div class="size-item">
-          <img src="/assets/icon.png" alt="24px icon" width="24" height="24" style="border-radius:6px" />
-          <span>24px</span>
+          <div class="adaptive circle" style="width:36px;height:36px">
+            <img src="/assets/icons/android/icon_adaptive_background_432x432.png" alt="" />
+            <img src="/assets/icons/android/icon_adaptive_foreground_432x432.png" alt="36px icon" />
+          </div>
+          <span>36px</span>
         </div>
       </div>
+
       <p class="note">
-        Game icon saved at <code>assets/icon.png</code> (1024×1024 PNG) and wired in <code>project.godot</code> with:<br />
-        <code>config/icon="res://assets/icon.png"</code><br /><br />
-        All existing Godot scenes, scripts, docs, and placeholder assets were left untouched. Open <code>project.godot</code> in Godot 4.3 to run the full game.
+        <strong>Project icon:</strong> <code>res://assets/icon.png</code> (1024×1024 RGB PNG, full-bleed)<br />
+        <strong>Android preset:</strong> <code>export_presets.cfg</code><br />
+        • <code>main_192x192</code> → <code>res://assets/icons/android/icon_192x192.png</code><br />
+        • <code>adaptive_foreground_432x432</code> → <code>res://assets/icons/android/icon_adaptive_foreground_432x432.png</code><br />
+        • <code>adaptive_background_432x432</code> → <code>res://assets/icons/android/icon_adaptive_background_432x432.png</code><br />
+        • Legacy mipmap PNGs generated for <code>mdpi</code> (48) through <code>xxxhdpi</code> (192).<br /><br />
+        All existing Godot scenes, scripts, docs, workflows, and placeholder assets were left untouched.
       </p>
     </main>
   </body>
