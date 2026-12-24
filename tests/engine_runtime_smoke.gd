@@ -746,6 +746,27 @@ func _run() -> void:
 		return
 	print("THREE_SLOT_STORY_SAVE_STORAGE_OK")
 
+	var runtime_package_install := runtime.package_store.install_episode_package(JSON.stringify(episode))
+	if str(runtime_package_install.get("status", "")) != "accepted":
+		_fail("Runtime save/load integration fixture could not be installed.")
+		return
+	if str(runtime.activate_episode(episode).get("status", "")) != "accepted":
+		_fail("Runtime could not activate the episode before slot persistence testing.")
+		return
+	runtime.player_state.set_display_name("Slot Restoration Check")
+	var runtime_slot_saved := runtime.save_slot(3)
+	if str(runtime_slot_saved.get("status", "")) != "accepted":
+		_fail("Runtime could not save an active episode into a numbered slot.")
+		return
+	runtime.deactivate_episode()
+	runtime.player_state.set_display_name("Unsaved Later State")
+	var runtime_slot_loaded := runtime.load_slot(3)
+	if str(runtime_slot_loaded.get("status", "")) != "accepted" or runtime.active_episode_id != "episode_smoke" or str(runtime.player_state.get_value("display_name", "")) != "Slot Restoration Check":
+		_fail("Loading a runtime slot did not restore its installed episode and player snapshot together.")
+		return
+	runtime.deactivate_episode()
+	print("RUNTIME_SLOT_EPISODE_REACTIVATION_OK")
+
 	var recovery_path := "user://engine_smoke/recovery_test.json"
 	if str(save_service.save_json(recovery_path, {"generation": 1}).get("status", "")) != "accepted" or str(save_service.save_json(recovery_path, {"generation": 2}).get("status", "")) != "accepted":
 		_fail("Save service could not create successive recovery generations.")
