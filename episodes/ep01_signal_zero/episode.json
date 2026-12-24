@@ -247,6 +247,31 @@
               "outcome_event_id": "compare_message_time"
             }
           ]
+        },
+        {
+          "id": "station_next_move",
+          "choices": [
+            {
+              "id": "inspect_locker",
+              "text": "Go to the station and inspect locker 0417.",
+              "cost_type": "free",
+              "condition": {
+                "op": "event_completed",
+                "event_id": "trace_card_number"
+              },
+              "outcome_event_id": "inspect_station_locker"
+            },
+            {
+              "id": "check_terminal",
+              "text": "Find the terminal that accessed Ethan's account.",
+              "cost_type": "free",
+              "condition": {
+                "op": "event_completed",
+                "event_id": "compare_message_time"
+              },
+              "outcome_event_id": "inspect_station_terminal"
+            }
+          ]
         }
       ]
     },
@@ -631,6 +656,128 @@
           }
         }
       ]
+    },
+    {
+      "id": "inspect_station_locker",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "station_locker_inspected",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "station_lead",
+          "value": "locker_receipt"
+        },
+        {
+          "type": "show_notification",
+          "notification": {
+            "title": "UNKNOWN",
+            "body": "A new record was recovered near locker 0417.",
+            "conversation_id": "unknown_chat"
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_station_locker_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "I'm at the station. Locker 0417 is open. There's dust everywhere, except for a fresh strip on the floor."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_station_locker_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "There's a torn claim ticket inside. The printed destination has been scratched off."
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "I recovered a partial locker claim record. Someone collected an item here recently, but the collection name is missing."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "station_locker_receipt"
+          }
+        }
+      ]
+    },
+    {
+      "id": "inspect_station_terminal",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "station_terminal_inspected",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "station_lead",
+          "value": "terminal_log"
+        },
+        {
+          "type": "show_notification",
+          "notification": {
+            "title": "UNKNOWN",
+            "body": "A terminal access record was recovered.",
+            "conversation_id": "unknown_chat"
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_station_terminal_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The station's old service terminal still has a local activity log. Someone accessed Ethan's account from here."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_station_terminal_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The user field is blank, but the session ended with a print command."
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "The terminal printed a collection receipt shortly after the account session. The receipt reference matches locker 0417."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "station_terminal_log"
+          }
+        }
+      ]
     }
   ],
   "typing_capabilities": {
@@ -664,6 +811,20 @@
       "id": "mysterious_card_photo",
       "title": "Photograph of the marked card",
       "description": "Maya's photograph shows a deliberate symbol and a handwritten number on the reverse. The number has not yet been identified.",
+      "source_conversation_id": "maya_chat",
+      "visible_to_hacker": true
+    },
+    {
+      "id": "station_locker_receipt",
+      "title": "Torn locker claim ticket",
+      "description": "A fresh strip of dust and a torn claim ticket suggest locker 0417 was accessed recently. The destination is scratched out.",
+      "source_conversation_id": "maya_chat",
+      "visible_to_hacker": true
+    },
+    {
+      "id": "station_terminal_log",
+      "title": "Station terminal access log",
+      "description": "A blank user session accessed Ethan's account and issued a print command before ending.",
       "source_conversation_id": "maya_chat",
       "visible_to_hacker": true
     }
