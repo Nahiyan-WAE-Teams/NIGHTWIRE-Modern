@@ -76,9 +76,10 @@ static func show_choice_sheet(layer: CanvasLayer, choices: Array, choose_action:
 	body.add_child(NightwireUITheme.make_label("CHOOSE YOUR RESPONSE", 12, Color("#B8A0E8"), true))
 	for option_value in choices:
 		if option_value is Dictionary and str(option_value.get("cost_type", "invalid")) == "premium":
-			var currency_id := str(option_value.get("currency_id", "gems")).to_upper()
+			var currency_id := str(option_value.get("currency_id", "gems")).to_lower()
+			var currency_label := "DIAMONDS" if currency_id in ["gems", "diamonds"] else currency_id.to_upper()
 			var balance := int(option_value.get("available_balance", 0))
-			body.add_child(NightwireUITheme.make_label(currency_id + " AVAILABLE: " + str(balance), 11, Color("#FFC93C"), true))
+			body.add_child(NightwireUITheme.make_label(currency_label + " AVAILABLE: " + str(balance), 11, Color("#FFC93C"), true))
 			break
 	var sheet_height := _responsive_sheet_height(layer)
 	var scroll := ScrollContainer.new()
