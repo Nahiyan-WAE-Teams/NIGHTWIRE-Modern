@@ -3471,29 +3471,77 @@ func _show_save_load_dialog() -> void:
 	dialog.title = "SAVE / LOAD GAME PROGRESS"
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 10)
-	content.add_child(_label("Choose a slot. Story progress storage will be connected in the engine phase.", 12, MUTED))
+	content.add_child(_label("Three local save slots. Story progress, choices, messages and player data are stored on this device.", 12, MUTED))
 	for index in range(3):
+		var slot_number := index + 1
+		var slot_info := episode_runtime.save_service.get_slot_info(slot_number) if is_instance_valid(episode_runtime) else {"status": "empty"}
+		var is_saved := str(slot_info.get("status", "")) == "accepted"
+		var episode_id := str(slot_info.get("episode_id", ""))
+		var slot_description := "EMPTY"
+		if is_saved:
+			var saved_at := int(slot_info.get("saved_at_unix", 0))
+			var date_text := Time.get_datetime_string_from_unix_time(saved_at, true) if saved_at > 0 else "Saved"
+			slot_description = (episode_id if not episode_id.is_empty() else "PLAYER DATA") + "\n" + date_text
 		var slot_row := HBoxContainer.new()
-		var slot_label := _label("SLOT 0%d   •   EMPTY" % (index + 1), 12, WHITE, true)
+		var slot_label := _label("SLOT 0%d   •   %s" % [slot_number, slot_description], 10, WHITE, true)
 		slot_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		slot_row.add_child(slot_label)
 		var save_button := _button("SAVE", PURPLE, func():
-			_save_profile_preferences()
-			_toast("Profile preferences saved locally. Story save data is not connected yet.")
+			_save_game_slot(slot_number, slot_label)
 		)
 		save_button.custom_minimum_size.x = 66
 		slot_row.add_child(save_button)
 		var load_button := _button("LOAD", Color("#293247"), func():
-			_toast("This slot has no story data yet.")
+			_load_game_slot(slot_number, dialog)
 		)
 		load_button.custom_minimum_size.x = 66
+		load_button.disabled = not is_saved
 		slot_row.add_child(load_button)
 		content.add_child(slot_row)
 	dialog.add_child(content)
 	add_child(dialog)
 	dialog.confirmed.connect(func(): dialog.queue_free())
 	dialog.close_requested.connect(func(): dialog.queue_free())
-	_popup_dialog_responsive(dialog, Vector2i(390, 280))
+	_popup_dialog_responsive(dialog, Vector2i(390, 330))
+
+func _save_game_slot(slot_number: int, slot_label: Label) -> void:
+	if not is_instance_valid(episode_runtime):
+		_toast("Save service is unavailable.")
+		return
+	var result := episode_runtime.save_slot(slot_number)
+	if str(result.get("status", "")) != "accepted":
+		_toast(str(result.get("message", "Save failed.")))
+		return
+	var episode_id := str(result.get("episode_id", ""))
+	var saved_at := int(result.get("saved_at_unix", 0))
+	var date_text := Time.get_datetime_string_from_unix_time(saved_at, true) if saved_at > 0 else "Saved"
+	slot_label.text = "SLOT 0%d   •   %s\n%s" % [slot_number, episode_id if not episode_id.is_empty() else "PLAYER DATA", date_text]
+	_toast("Game progress saved to Slot 0%d." % slot_number)
+
+func _load_game_slot(slot_number: int, dialog: AcceptDialog) -> void:
+	if not is_instance_valid(episode_runtime):
+		_toast("Save service is unavailable.")
+		return
+	var result := episode_runtime.load_slot(slot_number)
+	if str(result.get("status", "")) != "accepted":
+		_toast(str(result.get("message", "Save could not be loaded.")))
+		return
+	var saved_data := episode_runtime.player_state.snapshot()
+	player_profile_data["name"] = str(saved_data.get("display_name", "Player"))
+	var saved_profile: Dictionary = saved_data.get("profile", {})
+	profile_bio = _normalize_profile_bio(saved_profile.get("bio", {}))
+	selected_avatar = int(saved_profile.get("avatar_id", selected_avatar))
+	selected_frame = int(saved_profile.get("frame_id", selected_frame))
+	selected_background = int(saved_profile.get("background_id", selected_background))
+	var saved_preferences: Dictionary = saved_data.get("preferences", {})
+	subtitles_enabled = bool(saved_preferences.get("subtitles", subtitles_enabled))
+	achievement_notifications_enabled = bool(saved_preferences.get("notifications", achievement_notifications_enabled))
+	consent_decided = bool(saved_preferences.get("analytics_consent_decided", consent_decided))
+	analytics_allowed = bool(saved_preferences.get("analytics_allowed", analytics_allowed))
+	_save_profile_preferences()
+	dialog.queue_free()
+	show_screen(current_screen)
+	_toast("Slot 0%d loaded." % slot_number)
 
 func _show_reward_chest_dialog() -> void:
 	_show_info_dialog("REWARD CHEST", "Your reward chest will appear here when an episode or event grants one. No reward is claimed in this UI preview.")
