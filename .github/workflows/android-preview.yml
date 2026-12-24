@@ -26,17 +26,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Parse and import Godot project
+        shell: bash
         run: |
           set -o pipefail
           godot --headless --editor --quit --path . 2>&1 | tee /tmp/nightwire-parse.log
           if grep -E 'SCRIPT ERROR:|ERROR:' /tmp/nightwire-parse.log; then exit 1; fi
       - name: Run engine runtime smoke suite
+        shell: bash
         run: |
           set -o pipefail
           godot --headless --path . --script res://tests/engine_runtime_smoke.gd --quit-after 6000 2>&1 | tee /tmp/nightwire-engine-smoke.log
           grep -q 'NIGHTWIRE_ENGINE_SMOKE_TEST: PASS' /tmp/nightwire-engine-smoke.log
           if grep -E 'SCRIPT ERROR:|ERROR:' /tmp/nightwire-engine-smoke.log; then exit 1; fi
       - name: Run world and hacker smoke suite
+        shell: bash
         run: |
           set -o pipefail
           godot --headless --path . --script res://tests/world_director_smoke.gd --quit-after 1200 2>&1 | tee /tmp/nightwire-world-smoke.log
