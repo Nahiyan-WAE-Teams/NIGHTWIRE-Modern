@@ -197,6 +197,31 @@
               "outcome_event_id": "ask_about_card"
             }
           ]
+        },
+        {
+          "id": "maya_next_step",
+          "choices": [
+            {
+              "id": "ask_about_warning",
+              "text": "Did Ethan say anything strange before he disappeared?",
+              "cost_type": "free",
+              "condition": {
+                "op": "event_completed",
+                "event_id": "ask_last_seen"
+              },
+              "outcome_event_id": "ask_about_warning"
+            },
+            {
+              "id": "request_card_photo",
+              "text": "Can you send me the card photograph?",
+              "cost_type": "free",
+              "condition": {
+                "op": "event_completed",
+                "event_id": "ask_about_card"
+              },
+              "outcome_event_id": "request_card_photo"
+            }
+          ]
         }
       ]
     },
@@ -378,6 +403,92 @@
             "sender_id": "maya",
             "type": "text",
             "text": "I took a photo of it. I'll send it when I know this chat is safe."
+          }
+        }
+      ]
+    },
+    {
+      "id": "ask_about_warning",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "ethan_warning_confirmed",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "maya_next_lead",
+          "value": "deleted_message"
+        },
+        {
+          "type": "show_notification",
+          "notification": {
+            "title": "MAYA",
+            "body": "Maya remembered something Ethan said.",
+            "conversation_id": "maya_chat"
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_warning_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "There was one thing. He told me not to trust the first explanation if anything happened to him."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_warning_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "I thought he was being dramatic. Now I'm not so sure."
+          }
+        }
+      ]
+    },
+    {
+      "id": "request_card_photo",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "card_photo_requested",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "maya_next_lead",
+          "value": "card_photo"
+        },
+        {
+          "type": "show_notification",
+          "notification": {
+            "title": "FILE PENDING",
+            "body": "Maya is preparing the photograph.",
+            "conversation_id": "maya_chat"
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_photo_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "I'll send the picture. Give me a minute to find it."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_photo_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "There's a number on the back. I couldn't match it to anyone Ethan knew."
           }
         }
       ]
