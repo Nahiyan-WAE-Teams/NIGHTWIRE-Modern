@@ -727,6 +727,25 @@ func _run() -> void:
 		return
 	print("PLAYER_SAVE_LOAD_OK")
 
+	var empty_slot := save_service.get_slot_info(1)
+	if str(empty_slot.get("status", "")) != "empty":
+		_fail("Unused save slot must be reported as empty.")
+		return
+	var invalid_slot := save_service.save_slot(runtime.player_state, 4, "episode_smoke")
+	if str(invalid_slot.get("code", "")) != "invalid_slot":
+		_fail("Save service accepted an out-of-range slot.")
+		return
+	var slot_saved := save_service.save_slot(runtime.player_state, 2, "episode_smoke")
+	var slot_loaded := save_service.load_slot(2)
+	if str(slot_saved.get("status", "")) != "accepted" or str(slot_loaded.get("status", "")) != "accepted" or str(slot_loaded.get("episode_id", "")) != "episode_smoke" or str(slot_loaded.get("player_state", {}).get("display_name", "")) != "Mara's Investigator" or not bool(slot_loaded.get("player_state", {}).get("episode_progress", {}).get("episode_smoke", {}).get("flags", {}).get("met_mara", false)):
+		_fail("Save slot did not preserve the episode identity and durable player/story state.")
+		return
+	var slot_info := save_service.get_slot_info(2)
+	if str(slot_info.get("status", "")) != "accepted" or int(slot_info.get("saved_at_unix", 0)) <= 0:
+		_fail("Save slot metadata did not report a committed save timestamp.")
+		return
+	print("THREE_SLOT_STORY_SAVE_STORAGE_OK")
+
 	var recovery_path := "user://engine_smoke/recovery_test.json"
 	if str(save_service.save_json(recovery_path, {"generation": 1}).get("status", "")) != "accepted" or str(save_service.save_json(recovery_path, {"generation": 2}).get("status", "")) != "accepted":
 		_fail("Save service could not create successive recovery generations.")
