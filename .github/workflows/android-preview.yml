@@ -1,11 +1,19 @@
 name: NIGHTWIRE Android preview
 
 on:
-  # APK exports are intentionally manual. CI validates tests only.
+  # Build an installable preview whenever development code reaches the active branch.
+  push:
+    branches:
+      - engine-development
+  # Keep manual dispatch available for an on-demand preview.
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: nightwire-android-preview-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-preview:
