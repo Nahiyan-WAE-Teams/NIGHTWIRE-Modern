@@ -610,6 +610,10 @@ func _run() -> void:
 	if str(cancel_result.get("status", "")) != "accepted" or str(runtime.player_state.get_file_transfer("transfer-001").get("status", "")) != "cancelled":
 		_fail("Player could not cancel their pending file transfer")
 		return
+	var cancelled_retry := runtime.file_transfer_system.request_transfer(episode, runtime.player_state, "send_field_note", "intro_chat", "transfer-001", evaluator, {"player_state": runtime.player_state.snapshot(), "episode_state": runtime.runtime_state, "conversation_ids": ["intro_chat"]})
+	if str(cancelled_retry.get("status", "")) != "cancelled" or not bool(cancelled_retry.get("duplicate", false)):
+		_fail("Retrying a cancelled transfer must preserve its terminal status instead of reporting pending.")
+		return
 	var second_transfer := runtime.file_transfer_system.request_transfer(episode, runtime.player_state, "send_field_note", "intro_chat", "transfer-002", evaluator, {"player_state": runtime.player_state.snapshot(), "episode_state": runtime.runtime_state, "conversation_ids": ["intro_chat"]})
 	if str(second_transfer.get("status", "")) != "pending":
 		_fail("File transfer service did not create a second pending operation")
@@ -619,6 +623,10 @@ func _run() -> void:
 	var delivery_effect: Dictionary = runtime.call("_apply_effect_internal", {"type": "update_file_transfer", "transfer_id": "transfer-002", "status": "delivered", "details": {"delivery_event_id": "delivery_test"}})
 	if str(delivery_effect.get("status", "")) != "accepted" or str(runtime.player_state.get_file_transfer("transfer-002").get("status", "")) != "delivered" or transfer_updates.size() != 1:
 		_fail("Episode transfer outcome did not update player state and notify the UI")
+		return
+	var delivered_retry := runtime.file_transfer_system.request_transfer(episode, runtime.player_state, "send_field_note", "intro_chat", "transfer-002", evaluator, {"player_state": runtime.player_state.snapshot(), "episode_state": runtime.runtime_state, "conversation_ids": ["intro_chat"]})
+	if str(delivered_retry.get("status", "")) != "delivered" or not bool(delivered_retry.get("duplicate", false)):
+		_fail("Retrying a delivered transfer must preserve its terminal status.")
 		return
 	print("FILE_TRANSFER_PERMISSION_CANCELLATION_AND_DELIVERY_OK")
 	var created_transfers: Array[Dictionary] = []
