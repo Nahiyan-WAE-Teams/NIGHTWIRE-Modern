@@ -63,6 +63,28 @@ func _run() -> void:
 	if str(production_episode.get("episode_id", "")) != "ep01_signal_zero":
 		_fail("Signal Zero package loader returned the wrong episode identity.")
 		return
+
+	var signal_zero_data: Dictionary = production_episode.get("episode", {})
+	var signal_zero_maya: Dictionary = {}
+	for conversation in signal_zero_data.get("conversations", []):
+		if str(conversation.get("id", "")) == "maya_chat":
+			signal_zero_maya = conversation
+			break
+	var production_prompt_ids: Array[String] = []
+	for prompt in signal_zero_maya.get("choice_prompts", []):
+		production_prompt_ids.append(str(prompt.get("id", "")))
+	if not production_prompt_ids.has("annex_entry") or not production_prompt_ids.has("annex_confrontation"):
+		_fail("Signal Zero is missing the Riverside Annex entry or confrontation decision.")
+		return
+	var required_annex_events := ["enter_riverside_control_room", "enter_riverside_by_terminal", "challenge_annex_operator", "record_annex_operator"]
+	var production_event_ids: Array[String] = []
+	for event in signal_zero_data.get("events", []):
+		production_event_ids.append(str(event.get("id", "")))
+	for event_id in required_annex_events:
+		if not production_event_ids.has(event_id):
+			_fail("Signal Zero is missing Riverside Annex event: " + event_id)
+			return
+	print("SIGNAL_ZERO_RIVERSIDE_ANNEX_STORY_VALIDATION_OK")
 	print("SIGNAL_ZERO_EPISODE_PACKAGE_VALIDATION_OK")
 	var signal_zero_runtime := NightwireEpisodeRuntime.new()
 	root.add_child(signal_zero_runtime)
