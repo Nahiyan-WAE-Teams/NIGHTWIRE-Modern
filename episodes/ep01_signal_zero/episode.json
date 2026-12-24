@@ -590,6 +590,33 @@
               "outcome_event_id": "recover_greybridge_access_ledger"
             }
           ]
+        },
+        {
+          "id": "greybridge_contractor_trace",
+          "choices": [
+            {
+              "id": "search_vendor_registry",
+              "text": "Search the archived vendor registry for the contractor code.",
+              "cost_type": "free",
+              "condition": {
+                "op": "flag_equals",
+                "id": "greybridge_maintenance_correlated",
+                "value": true
+              },
+              "outcome_event_id": "identify_greybridge_vendor"
+            },
+            {
+              "id": "reconstruct_service_invoice",
+              "text": "Reconstruct the service invoice attached to the relay provisioning entry.",
+              "cost_type": "free",
+              "condition": {
+                "op": "flag_equals",
+                "id": "greybridge_ledger_recovered",
+                "value": true
+              },
+              "outcome_event_id": "reconstruct_greybridge_invoice"
+            }
+          ]
         }
       ]
     },
@@ -2246,6 +2273,128 @@
           }
         }
       ]
+    },
+    {
+      "id": "identify_greybridge_vendor",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "greybridge_vendor_identified",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "greybridge_vendor_code",
+          "value": "AFS-17"
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_vendor_registry_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The contractor code belongs to Asterion Field Services. Their registry entry lists them as a network maintenance subcontractor, but the company record has no named engineer attached to this job."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_vendor_registry_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "There's a temporary site credential, AFS-17, issued for the Greybridge service window. The holder field is masked in the archive."
+          }
+        },
+        {
+          "type": "show_notification",
+          "notification": {
+            "title": "CONTRACTOR IDENTIFIED",
+            "body": "Asterion Field Services is linked to the Greybridge relay.",
+            "conversation_id": "maya_chat"
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "A company name is a lead, not an identity. AFS-17 is the useful part. Find the credential's issue trail before assuming the subcontractor controlled the session."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "asterion_contractor_credential"
+          }
+        }
+      ]
+    },
+    {
+      "id": "reconstruct_greybridge_invoice",
+      "effects": [
+        {
+          "type": "set_flag",
+          "flag_id": "greybridge_vendor_identified",
+          "value": true
+        },
+        {
+          "type": "set_variable",
+          "variable_id": "greybridge_vendor_code",
+          "value": "AFS-17"
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_vendor_invoice_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The damaged invoice has one intact line: Asterion Field Services, temporary credential AFS-17, Greybridge relay maintenance. The payment was routed through a Northline facilities account."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_vendor_invoice_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The invoice confirms who billed for the work, not who used the credential. The credential issue record is still missing."
+          }
+        },
+        {
+          "type": "show_notification",
+          "notification": {
+            "title": "CONTRACTOR IDENTIFIED",
+            "body": "Asterion Field Services appears on the Greybridge invoice.",
+            "conversation_id": "maya_chat"
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.guide",
+            "message": {
+              "text": "The payment trail and the access trail are separate. We need the issue record for AFS-17, not just the company that invoiced Northline."
+            }
+          }
+        },
+        {
+          "type": "hacker_action",
+          "actor_id": "unknown_hacker",
+          "action": {
+            "type": "hacker.discover_evidence",
+            "evidence_id": "asterion_contractor_credential"
+          }
+        }
+      ]
     }
   ],
   "typing_capabilities": {
@@ -2398,6 +2547,13 @@
       "id": "greybridge_maintenance_window",
       "title": "Greybridge Exchange: maintenance window",
       "description": "A Greybridge service window overlaps the Riverside Annex session. A Northline contractor credential provisioned relay GBX-2 during that interval. The credential holder and the live remote operator are not yet independently identified.",
+      "source_conversation_id": "maya_chat",
+      "visible_to_hacker": true
+    },
+    {
+      "id": "asterion_contractor_credential",
+      "title": "Asterion Field Services: temporary credential",
+      "description": "Asterion Field Services billed Northline for Greybridge relay maintenance. Temporary site credential AFS-17 was issued for the relevant service window, but the archived holder field is masked. The invoice and contractor identity do not establish who operated the remote session.",
       "source_conversation_id": "maya_chat",
       "visible_to_hacker": true
     }
