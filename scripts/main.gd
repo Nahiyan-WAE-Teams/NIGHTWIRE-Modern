@@ -3486,12 +3486,13 @@ func _show_save_load_dialog() -> void:
 		var slot_label := _label("SLOT 0%d   •   %s" % [slot_number, slot_description], 10, WHITE, true)
 		slot_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		slot_row.add_child(slot_label)
+		var load_button: Button
 		var save_button := _button("SAVE", PURPLE, func():
 			_save_game_slot(slot_number, slot_label, load_button)
 		)
 		save_button.custom_minimum_size.x = 66
 		slot_row.add_child(save_button)
-		var load_button := _button("LOAD", Color("#293247"), func():
+		load_button = _button("LOAD", Color("#293247"), func():
 			_load_game_slot(slot_number, dialog)
 		)
 		load_button.custom_minimum_size.x = 66
