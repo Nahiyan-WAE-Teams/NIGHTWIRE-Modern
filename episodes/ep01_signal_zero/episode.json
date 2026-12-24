@@ -253,6 +253,26 @@
             "body": "Maya is willing to tell you more.",
             "conversation_id": "maya_chat"
           }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_support_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "Thank you. I thought everyone would tell me I was imagining things."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_support_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The last message Ethan sent me keeps bothering me. He sounded scared."
+          }
         }
       ]
     },
@@ -277,6 +297,26 @@
             "body": "Maya is preparing to show you what she found.",
             "conversation_id": "maya_chat"
           }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_evidence_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "It's a folded card. No name, just a strange mark and a number on the back."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_evidence_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "I didn't show it to anyone. I don't know who I can trust."
+          }
         }
       ]
     },
@@ -288,6 +328,26 @@
           "type": "set_flag",
           "flag_id": "last_seen_question_asked",
           "value": true
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_last_seen_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "Tuesday night. He said he had one last stop to make before coming home."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_last_seen_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "After that, his phone went silent. Nobody can give me a straight answer."
+          }
         }
       ]
     },
@@ -299,6 +359,26 @@
           "type": "set_flag",
           "flag_id": "card_question_asked",
           "value": true
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_card_001",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "The mark on the card looks deliberate. Ethan never carried anything like it before."
+          }
+        },
+        {
+          "type": "append_message",
+          "conversation_id": "maya_chat",
+          "message": {
+            "id": "maya_card_002",
+            "sender_id": "maya",
+            "type": "text",
+            "text": "I took a photo of it. I'll send it when I know this chat is safe."
+          }
         }
       ]
     }
