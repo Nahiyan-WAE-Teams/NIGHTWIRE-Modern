@@ -84,6 +84,28 @@ func _run() -> void:
 		if not production_event_ids.has(event_id):
 			_fail("Signal Zero is missing Riverside Annex event: " + event_id)
 			return
+
+	var annex_trace_prompt_found := false
+	for prompt in signal_zero_maya.get("choice_prompts", []):
+		if str(prompt.get("id", "")) == "annex_session_trace":
+			annex_trace_prompt_found = true
+			break
+	if not annex_trace_prompt_found:
+		_fail("Signal Zero is missing the Riverside Annex session-trace decision.")
+		return
+	for event_id in ["decode_annex_operator_tag", "trace_annex_second_device"]:
+		if not production_event_ids.has(event_id):
+			_fail("Signal Zero is missing the Greybridge relay investigation event: " + event_id)
+			return
+	var greybridge_evidence_found := false
+	for evidence in signal_zero_data.get("evidence", []):
+		if str(evidence.get("id", "")) == "greybridge_relay_route" and bool(evidence.get("visible_to_hacker", false)):
+			greybridge_evidence_found = true
+			break
+	if not greybridge_evidence_found:
+		_fail("Greybridge relay evidence is missing or not explicitly visible to the hacker.")
+		return
+	print("SIGNAL_ZERO_GREYBRIDGE_RELAY_STORY_VALIDATION_OK")
 	print("SIGNAL_ZERO_RIVERSIDE_ANNEX_STORY_VALIDATION_OK")
 	print("SIGNAL_ZERO_EPISODE_PACKAGE_VALIDATION_OK")
 	var signal_zero_runtime := NightwireEpisodeRuntime.new()
