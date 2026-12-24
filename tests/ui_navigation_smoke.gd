@@ -450,6 +450,21 @@ func _run() -> void:
 		return
 	print("PLAYER_PROFILE_DATA_OK")
 
+	# The player's own panel is editable and persists independently of episode defaults.
+	app.call("_save_own_profile_panel", "FIELD NOTES", "I keep the important clues here.")
+	var saved_profile_snapshot: Dictionary = app.get("episode_runtime").get("player_state").call("snapshot")
+	var saved_profile_section: Dictionary = saved_profile_snapshot.get("profile", {})
+	var saved_profile_bio: Dictionary = saved_profile_section.get("bio", {})
+	if str(saved_profile_bio.get("own_panel_title", "")) != "FIELD NOTES" or str(saved_profile_bio.get("own_panel_content", "")) != "I keep the important clues here.":
+		_fail("Own profile panel was not persisted in durable player state")
+		return
+	app.call("show_screen", "profile")
+	await process_frame
+	if not _contains_text(app.get("root_layer"), "FIELD NOTES") or not _contains_text(app.get("root_layer"), "I keep the important clues here."):
+		_fail("Saved own profile panel was not rendered on the player profile")
+		return
+	print("PLAYER_OWN_PANEL_EDIT_AND_PERSISTENCE_OK")
+
 	# Player identity is editable independently from episode-authored profile fields.
 	app.set("customize_tab", "BIO")
 	app.call("show_screen", "customize")

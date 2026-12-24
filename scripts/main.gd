@@ -1468,6 +1468,20 @@ func _build_profile(body: VBoxContainer) -> void:
 			show_screen("customize")
 		_card_row(body, field_text, "›", edit_field_action, false)
 
+	var own_panel_content := str(profile_bio.get("own_panel_content", "")).strip_edges()
+	if not own_panel_content.is_empty():
+		var own_panel := _panel(Color("#F5F5F7"), 16)
+		var own_panel_box := _padded_box(own_panel, 14, 12, 14, 12)
+		own_panel_box.add_child(_label(str(profile_bio.get("own_panel_title", "MY SPACE")), 13, Color("#20232C"), true))
+		var own_panel_text := _label(own_panel_content, 12, Color("#343846"))
+		own_panel_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		own_panel_box.add_child(own_panel_text)
+		own_panel_box.add_child(_button("EDIT PANEL", Color("#E5E6EB"), func():
+			customize_tab = "BIO"
+			show_screen("customize")
+		))
+		body.add_child(own_panel)
+
 	var awards_text := str(player_profile_data.get("awards", ""))
 	if is_ui_feature_visible("achievements") and not awards_text.is_empty():
 		_card_row(body, "AWARDS", awards_text, func(): show_screen("achievements"), false)
@@ -1605,8 +1619,24 @@ func _build_customize(body: VBoxContainer) -> void:
 			_add_bio_editor_row(body, field_key, field_placeholder)
 		var own := _panel(Color("#F5F5F7"), 13)
 		var own_box := _padded_box(own, 14, 12, 14, 12)
-		own_box.add_child(_label("OWN PANEL", 13, Color("#20232C"), true))
-		own_box.add_child(_label("Add a personal touch to your profile. Your own panel content will appear here.", 12, MUTED))
+		own_box.add_child(_label("YOUR OWN PANEL", 13, Color("#20232C"), true))
+		var own_title_input := LineEdit.new()
+		own_title_input.name = "OwnPanelTitleInput"
+		own_title_input.placeholder_text = "Panel title"
+		own_title_input.max_length = 32
+		own_title_input.text = str(profile_bio.get("own_panel_title", "MY SPACE"))
+		own_title_input.custom_minimum_size.y = 44
+		own_box.add_child(own_title_input)
+		var own_content_input := TextEdit.new()
+		own_content_input.name = "OwnPanelContentInput"
+		own_content_input.placeholder_text = "Write something you want on your profile..."
+		own_content_input.text = str(profile_bio.get("own_panel_content", ""))
+		own_content_input.custom_minimum_size.y = 104
+		own_content_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		own_box.add_child(own_content_input)
+		own_box.add_child(_button("SAVE PANEL", ACCENT, func():
+			_save_own_profile_panel(own_title_input.text, own_content_input.text)
+		))
 		body.add_child(own)
 	else:
 		var grid := GridContainer.new()
@@ -1678,6 +1708,19 @@ func _save_player_display_name(raw_name: String) -> void:
 	_save_profile_preferences()
 	show_screen("customize")
 	_toast("Display name saved.")
+
+func _save_own_profile_panel(raw_title: String, raw_content: String) -> void:
+	var clean_title := raw_title.strip_edges()
+	var clean_content := raw_content.strip_edges()
+	if clean_title.is_empty():
+		clean_title = "MY SPACE"
+	if clean_content.length() > 280:
+		clean_content = clean_content.substr(0, 280)
+	profile_bio["own_panel_title"] = clean_title.substr(0, 32)
+	profile_bio["own_panel_content"] = clean_content
+	_save_profile_preferences()
+	show_screen("customize")
+	_toast("Your profile panel was saved.")
 
 func _show_cosmetic_unlock_dialog(item: Dictionary, category: String) -> void:
 	var dialog := AcceptDialog.new()
