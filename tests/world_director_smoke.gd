@@ -96,6 +96,11 @@ func _initialize() -> void:
 	if str(evidence_intel.get("status", "")) != "accepted" or (evidence_intel.get("data", {}).get("evidence", []) as Array).size() != 1:
 		_fail("Hacker evidence discovery did not return the configured clue.")
 		return
+	var malformed_visibility_episode: Dictionary = episode.duplicate(true)
+	malformed_visibility_episode["evidence"][0]["visible_to_hacker"] = "false"
+	if bool(validator.validate_episode(malformed_visibility_episode).get("ok", true)):
+		_fail("Episode validator must reject non-boolean hacker evidence visibility.")
+		return
 	var implicit_evidence_episode: Dictionary = episode.duplicate(true)
 	implicit_evidence_episode["evidence"][0].erase("visible_to_hacker")
 	var implicit_evidence_director := NightwireWorldDirector.new()
