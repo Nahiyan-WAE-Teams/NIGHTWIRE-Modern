@@ -1,6 +1,23 @@
 name: NIGHTWIRE Android preview
 
 on:
+  push:
+    branches:
+      - engine-development
+    paths:
+      - '**/*.gd'
+      - '**/*.tscn'
+      - '**/*.tres'
+      - '**/*.json'
+      - '**/*.cfg'
+      - '**/*.godot'
+      - '**/*.gdshader'
+      - 'assets/**'
+      - 'episodes/**'
+      - 'scenes/**'
+      - 'scripts/**'
+      - 'export_presets.cfg'
+      - '.github/workflows/android-preview.yml'
   workflow_dispatch:
 
 permissions:
