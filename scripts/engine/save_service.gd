@@ -65,6 +65,46 @@ func load_json(path: String) -> Dictionary:
 		return _failure("invalid_json", "Primary and recovery save files are invalid.")
 	return {"status": "accepted", "data": parsed, "path": selected_path}
 
+func save_slot(state: NightwirePlayerState, slot: int, episode_id: String = "") -> Dictionary:
+	if slot < 1 or slot > 3:
+		return _failure("invalid_slot", "Save slot must be between 1 and 3.")
+	var payload := {
+		"slot_schema_version": 1,
+		"slot": slot,
+		"saved_at_unix": int(Time.get_unix_time_from_system()),
+		"episode_id": episode_id,
+		"player_state": state.snapshot()
+	}
+	var result := save_json(_slot_path(slot), payload)
+	if str(result.get("status", "")) != "accepted":
+		return result
+	return {"status": "accepted", "slot": slot, "saved_at_unix": payload["saved_at_unix"], "episode_id": episode_id}
+
+func load_slot(slot: int) -> Dictionary:
+	if slot < 1 or slot > 3:
+		return _failure("invalid_slot", "Save slot must be between 1 and 3.")
+	var result := load_json(_slot_path(slot))
+	if str(result.get("status", "")) != "accepted":
+		return result
+	var data: Dictionary = result.get("data", {})
+	var player_data: Variant = data.get("player_state", null)
+	var episode_id: Variant = data.get("episode_id", null)
+	var saved_at: Variant = data.get("saved_at_unix", null)
+	if int(data.get("slot_schema_version", 0)) != 1 or int(data.get("slot", 0)) != slot or not player_data is Dictionary or not episode_id is String or not (saved_at is int or saved_at is float) or not is_finite(float(saved_at)) or float(saved_at) < 0.0:
+		return _failure("invalid_slot_data", "Save slot data is incomplete or unsupported.")
+	return {"status": "accepted", "slot": slot, "saved_at_unix": int(saved_at), "episode_id": episode_id, "player_state": player_data.duplicate(true)}
+
+func get_slot_info(slot: int) -> Dictionary:
+	var result := load_slot(slot)
+	if str(result.get("status", "")) == "accepted":
+		return {"status": "accepted", "slot": slot, "saved_at_unix": int(result.get("saved_at_unix", 0)), "episode_id": str(result.get("episode_id", ""))}
+	if str(result.get("code", "")) == "not_found":
+		return {"status": "empty", "slot": slot}
+	return result
+
+func _slot_path(slot: int) -> String:
+	return "user://saves/slot_%d.json" % slot
+
 func _parse_dictionary(source: String) -> Variant:
 	# JSON.parse_string() logs malformed input as an engine ERROR. Save
 	# corruption is an expected recovery condition, so use the parser API
