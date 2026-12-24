@@ -1190,7 +1190,30 @@ func _run() -> void:
 		_fail("String call timing must be rejected without replacing the active call.")
 		return
 	runtime.call_system.hangup()
+	var interruptible_call := runtime.call_system.start_outgoing({"direction": "player_to_character", "enabled": true, "available": true, "response_mode": "voicemail", "ring_duration_seconds": 0.08, "voicemail_duration_seconds": 0.08})
+	if str(interruptible_call.get("status", "")) != "pending":
+		_fail("Call manager could not start an interruptible episode call.")
+		return
+	var interrupt_result := runtime.submit_command({"command_id": "call-interrupt-001", "command_type": "call.interrupt", "payload": {"reason": "episode_transition"}})
+	if str(interrupt_result.get("status", "")) != "accepted" or str(runtime.call_system.active_call.get("state", "")) != "interrupted" or str(runtime.call_system.active_call.get("interrupt_reason", "")) != "episode_transition":
+		_fail("Episode interruption did not preserve the call's terminal state and reason.")
+		return
+	await create_timer(0.14).timeout
+	if str(runtime.call_system.active_call.get("state", "")) != "interrupted":
+		_fail("A cancelled call timer changed state after an episode interruption.")
+		return
+	var replacement_call := runtime.call_system.start_outgoing({"direction": "player_to_character", "enabled": true, "available": true, "response_mode": "unavailable"})
+	var replacement_call_id := str(replacement_call.get("operation_id", ""))
+	var incoming_replacement := runtime.call_system.receive_incoming({"direction": "character_to_player", "number": "+100000002"})
+	if str(incoming_replacement.get("status", "")) != "pending" or str(runtime.call_system.active_call.get("state", "")) != "incoming_ringing" or str(runtime.call_system.active_call.get("call_id", "")) == replacement_call_id:
+		_fail("A valid incoming call did not replace the previous outgoing call cleanly.")
+		return
+	if str(runtime.call_system.active_call.get("state", "")) != "incoming_ringing":
+		_fail("Incoming replacement did not remain in the ringing state.")
+		return
+	runtime.call_system.hangup()
 	print("EPISODE_CALL_STATE_MACHINE_OK")
+	print("EPISODE_CALL_INTERRUPTION_AND_TIMER_CANCELLATION_OK")
 
 	var transfer_result := runtime.submit_command({"command_id": "transfer-001", "command_type": "file.transfer.request", "payload": {"event_id": "send_field_note", "conversation_id": "intro_chat"}})
 	if str(transfer_result.get("status", "")) != "pending":
