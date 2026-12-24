@@ -86,7 +86,7 @@ func _run() -> void:
 		_fail("Signal Zero's supportive opening choice did not unlock Maya's trust branch.")
 		return
 	var maya_followup := signal_zero_runtime.open_conversation("maya_chat")
-	if str(maya_followup.get("status", "")) != "accepted" or str(maya_followup.get("choice_prompt_id", "")) != "maya_followup" or int(maya_followup.get("choice_count", 0)) != 1:
+	if str(maya_followup.get("status", "")) != "accepted" or str(maya_followup.get("choice_prompt_id", "")) != "maya_followup" or int(maya_followup.get("choice_count", 0)) != 2:
 		_fail("Signal Zero did not reveal the correct conditional follow-up after the supportive choice.")
 		return
 	signal_zero_runtime.queue_free()
