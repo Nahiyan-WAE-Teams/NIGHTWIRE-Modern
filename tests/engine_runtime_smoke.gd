@@ -114,6 +114,17 @@ func _run() -> void:
 	if bool(store.validator.validate_manifest(invalid_manifest).get("ok", true)):
 		_fail("Release manifest accepted a path traversal package reference.")
 		return
+	for unsafe_package_path in ["episodes/episode.json?redirect=https://evil.invalid", "episodes/episode.json#fragment", "episodes/%2e%2e/private.json", "episodes\\\\private.json", "episodes/episode.json:alternate"]:
+		invalid_manifest = release_manifest.duplicate(true)
+		invalid_manifest["episodes"][0]["package"] = unsafe_package_path
+		if bool(store.validator.validate_manifest(invalid_manifest).get("ok", true)):
+			_fail("Release manifest accepted an unsafe package URL/path: " + unsafe_package_path)
+			return
+	invalid_manifest = release_manifest.duplicate(true)
+	invalid_manifest["episodes"][0]["package"] = "episodes/episode.json"
+	if not bool(store.validator.validate_manifest(invalid_manifest).get("ok", false)):
+		_fail("Release manifest rejected a valid JSON package path.")
+		return
 	print("RELEASE_CATALOGUE_COMPATIBILITY_AND_MANIFEST_SECURITY_OK")
 	var validator := NightwireEpisodeValidator.new()
 	var invalid_episode := episode.duplicate(true)
