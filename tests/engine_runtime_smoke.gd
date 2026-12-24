@@ -150,6 +150,16 @@ func _run() -> void:
 	if bool(validator.validate_episode(invalid_episode).get("ok", true)):
 		_fail("Premium choices with a zero price must be rejected by episode validation.")
 		return
+	for invalid_price in [INF, 1.5, 2147483648.0]:
+		invalid_episode = episode.duplicate(true)
+		var invalid_price_prompts: Array = invalid_episode["conversations"][0]["choice_prompts"]
+		var invalid_price_choices: Array = invalid_price_prompts[0]["choices"]
+		invalid_price_choices.append({"id": "invalid_price", "text": "Invalid price", "cost_type": "premium", "currency_id": "gems", "price": invalid_price})
+		invalid_price_prompts[0]["choices"] = invalid_price_choices
+		invalid_episode["conversations"][0]["choice_prompts"] = invalid_price_prompts
+		if bool(validator.validate_episode(invalid_episode).get("ok", true)):
+			_fail("Premium choices must reject non-finite, fractional, or out-of-range currency prices.")
+			return
 	invalid_episode = episode.duplicate(true)
 	test_prompts = invalid_episode["conversations"][0]["choice_prompts"]
 	test_choices = test_prompts[0]["choices"]
