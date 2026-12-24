@@ -373,6 +373,8 @@ func _route_command_internal(command: Dictionary) -> Dictionary:
 			return _command_request_file_transfer(command, payload)
 		"file.transfer.cancel":
 			return _command_cancel_file_transfer(payload)
+		"file.transfer.retry":
+			return _command_retry_file_transfer(payload)
 		"call.request":
 			return _command_request_call(payload)
 		"call.accept":
@@ -524,6 +526,15 @@ func _command_cancel_file_transfer(payload: Dictionary) -> Dictionary:
 	var result := file_transfer_system.cancel_transfer(player_state, transfer_id)
 	if str(result.get("status", "")) == "accepted":
 		_dispatch_trigger("on_file_transfer_cancelled", {"transfer_id": transfer_id})
+	return result
+
+func _command_retry_file_transfer(payload: Dictionary) -> Dictionary:
+	var transfer_id := str(payload.get("transfer_id", ""))
+	var result := file_transfer_system.retry_transfer(player_state, transfer_id)
+	if str(result.get("status", "")) == "accepted":
+		var transfer: Dictionary = result.get("data", {})
+		file_transfer_updated.emit(transfer_id, "pending", {"attempt_count": int(transfer.get("attempt_count", 1)), "retry": true})
+		_dispatch_trigger("on_file_transfer_retried", {"transfer_id": transfer_id, "attempt_count": int(transfer.get("attempt_count", 1))})
 	return result
 
 func _command_request_call(payload: Dictionary) -> Dictionary:

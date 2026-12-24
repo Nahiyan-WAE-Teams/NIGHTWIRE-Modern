@@ -1241,6 +1241,29 @@ func _run() -> void:
 	if str(delivered_retry.get("status", "")) != "delivered" or not bool(delivered_retry.get("duplicate", false)):
 		_fail("Retrying a delivered transfer must preserve its terminal status.")
 		return
+	var third_transfer := runtime.submit_command({"command_id": "transfer-003", "command_type": "file.transfer.request", "payload": {"event_id": "send_field_note", "conversation_id": "intro_chat"}})
+	if str(third_transfer.get("status", "")) != "pending":
+		_fail("A new transfer could not be created for retry recovery coverage.")
+		return
+	var failed_effect: Dictionary = runtime.call("_apply_effect_internal", {"type": "update_file_transfer", "transfer_id": "transfer-003", "status": "failed", "details": {"failure_reason": "temporary_network_error"}})
+	if str(failed_effect.get("status", "")) != "accepted":
+		_fail("A pending transfer could not enter its failed state.")
+		return
+	var retry_updates_before := transfer_updates.size()
+	var retry_result := runtime.submit_command({"command_id": "transfer-retry-003", "command_type": "file.transfer.retry", "payload": {"transfer_id": "transfer-003"}})
+	var retried_transfer := runtime.player_state.get_file_transfer("transfer-003")
+	if str(retry_result.get("status", "")) != "accepted" or str(retried_transfer.get("status", "")) != "pending" or int(retried_transfer.get("attempt_count", 0)) != 2 or str(retried_transfer.get("failure_reason", "not-cleared")) != "" or transfer_updates.size() != retry_updates_before + 1:
+		_fail("Failed player transfer did not recover to pending with a tracked retry attempt and UI update.")
+		return
+	var retry_again := runtime.submit_command({"command_id": "transfer-retry-003-again", "command_type": "file.transfer.retry", "payload": {"transfer_id": "transfer-003"}})
+	if str(retry_again.get("code", "")) != "transfer_not_retryable":
+		_fail("A pending transfer must not be retried a second time concurrently.")
+		return
+	var cancelled_retry_command := runtime.submit_command({"command_id": "transfer-retry-001", "command_type": "file.transfer.retry", "payload": {"transfer_id": "transfer-001"}})
+	if str(cancelled_retry_command.get("code", "")) != "transfer_not_retryable":
+		_fail("A cancelled transfer must remain terminal and non-retryable.")
+		return
+	print("FILE_TRANSFER_RETRY_AND_RECOVERY_OK")
 	print("FILE_TRANSFER_PERMISSION_CANCELLATION_AND_DELIVERY_OK")
 	var created_transfers: Array[Dictionary] = []
 	runtime.file_transfer_created.connect(func(data: Dictionary): created_transfers.append(data))

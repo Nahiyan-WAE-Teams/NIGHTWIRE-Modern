@@ -48,6 +48,7 @@ func request_transfer(episode: Dictionary, player_state: NightwirePlayerState, e
 		"sender_id": "player",
 		"recipient_id": str(event.get("recipient_id", "")),
 		"status": "pending",
+		"attempt_count": 1,
 		"requested_at_unix": Time.get_unix_time_from_system()
 	}
 	var save_result := player_state.set_file_transfer(operation_id, transfer)
@@ -111,6 +112,7 @@ func create_episode_transfer(episode: Dictionary, player_state: NightwirePlayerS
 		"recipient_ids": event.get("recipient_ids", []),
 		"visible_to_player": bool(event.get("visible_to_player", direction == "character_to_player")),
 		"status": "pending",
+		"attempt_count": 1,
 		"requested_at_unix": Time.get_unix_time_from_system()
 	}
 	var save_result := player_state.set_file_transfer(operation_id, transfer)
@@ -125,6 +127,29 @@ func cancel_transfer(player_state: NightwirePlayerState, transfer_id: String) ->
 	if str(transfer.get("sender_id", "")) != "player" or str(transfer.get("status", "")) != "pending":
 		return _reject("transfer_not_cancellable", "Only a pending player-initiated transfer can be cancelled.")
 	return player_state.update_file_transfer(transfer_id, "cancelled")
+
+func retry_transfer(player_state: NightwirePlayerState, transfer_id: String) -> Dictionary:
+	var transfer := player_state.get_file_transfer(transfer_id)
+	if transfer.is_empty():
+		return _reject("transfer_not_found", "Transfer operation was not found.")
+	if str(transfer.get("sender_id", "")) != "player":
+		return _reject("transfer_retry_denied", "Only player-initiated transfers can be retried.")
+	var previous_status := str(transfer.get("status", ""))
+	if previous_status not in ["failed", "unavailable"]:
+		return _reject("transfer_not_retryable", "Only failed or unavailable transfers can be retried.")
+	var attempt_count := int(transfer.get("attempt_count", 1))
+	if attempt_count >= 3:
+		return _reject("transfer_retry_limit", "This transfer has reached its retry limit.")
+	var retry_details := {
+		"attempt_count": attempt_count + 1,
+		"retry_of_status": previous_status,
+		"last_retry_at_unix": Time.get_unix_time_from_system(),
+		"failure_reason": ""
+	}
+	var result := player_state.update_file_transfer(transfer_id, "pending", retry_details)
+	if str(result.get("status", "")) != "accepted":
+		return result
+	return {"status": "accepted", "data": player_state.get_file_transfer(transfer_id)}
 
 func update_transfer_status(player_state: NightwirePlayerState, transfer_id: String, status: String, details: Dictionary = {}) -> Dictionary:
 	if not status in ["delivered", "completed", "failed", "unavailable"]:
