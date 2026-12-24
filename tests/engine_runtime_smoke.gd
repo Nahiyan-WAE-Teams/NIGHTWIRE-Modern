@@ -25,6 +25,10 @@ func _fail(message: String) -> void:
 
 func _run() -> void:
 	var damaged_player_state := NightwirePlayerState.new({
+		"display_name": "   ",
+		"profile": {"bio": "not-an-object"},
+		"currencies": {"coins": 8.0, "gems": "untrusted", "bad_float": INF, "negative": -2, "fractional": 1.5},
+		"inventory": {"owned_item_ids": ["avatar_01", "", 42, "avatar_01"], "selected": "not-an-object"},
 		"episode_progress": {
 			"invalid_episode_state": "not-an-object",
 			"episode_smoke": {
@@ -43,6 +47,12 @@ func _run() -> void:
 	var normalized_schedules: Dictionary = normalized_episode_state.get("scheduled_events", {})
 	if damaged_player_state.get_episode_progress("invalid_episode_state").get("flags", null) == null or not normalized_episode_state.get("flags", {}) is Dictionary or not normalized_episode_state.get("completed_choices", []) is Array or not normalized_episode_state.get("map_state", {}).get("saved_places", []) is Array or normalized_episode_state.get("conversation_overrides", {}).has("intro_chat") or normalized_schedules.has("invalid_delay") or not normalized_schedules.get("valid_delay", {}).get("payload", {}) is Dictionary:
 		_fail("Malformed nested save data was not normalized safely before episode use.")
+		return
+	var normalized_currencies: Dictionary = damaged_player_state.get_value("currencies", {})
+	var normalized_inventory: Dictionary = damaged_player_state.get_value("inventory", {})
+	var normalized_profile: Dictionary = damaged_player_state.get_value("profile", {})
+	if damaged_player_state.get_value("display_name", "") != "Player" or normalized_currencies.get("coins", 0) != 8 or normalized_currencies.get("gems", -1) != 0 or normalized_currencies.get("bad_float", -1) != 0 or normalized_currencies.get("negative", -1) != 0 or normalized_currencies.get("fractional", -1) != 0 or normalized_inventory.get("owned_item_ids", []) != ["avatar_01"] or not normalized_inventory.get("selected", {}) is Dictionary or not normalized_profile.get("bio", {}) is Dictionary:
+		_fail("Malformed player economy, identity, inventory, or profile data was not normalized safely.")
 		return
 	print("NESTED_EPISODE_SAVE_NORMALIZATION_OK")
 	var store := NightwireEpisodePackageStore.new()
