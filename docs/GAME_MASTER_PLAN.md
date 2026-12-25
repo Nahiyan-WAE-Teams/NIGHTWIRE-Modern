@@ -561,16 +561,24 @@ This section is a snapshot, not a claim that all listed code is complete or rele
 - Failed temporary-save promotion now removes the abandoned temporary file.
 - Added a regression case that forces a save commit failure, verifies state rollback and a non-success result, then retries the same command ID after restoring the save path.
 - CI was triggered automatically for the Phase 2 commits. The regression is not considered verified until the latest head's full workflow completes successfully.
-- Remaining transaction limitation: runtime/UI side effects such as emitted notifications, call transitions, world signals and file-transfer signals are not yet staged in a durable outbox. Restoring player/runtime data cannot retract a signal already emitted or undo every external timer/state transition. Phase 2 must add deferred side-effect dispatch/compensation and effect-batch rollback coverage before claiming full atomicity.
+- Added an in-memory post-commit side-effect queue for notification, call, typing, file-transfer, world/hacker, event-dispatch and selected UI presentation signals. Effects are flushed only after the owning command/event save succeeds; rejected/failed transactions discard the queue.
+- Call-system transaction snapshots now include the active call and remaining timer duration. Failed command/event commits restore the call state and re-arm the prior timer.
+- Scheduled-event timeout handling now removes the due schedule, applies its event, and persists both as one runtime transaction. A failed save restores the schedule and runtime/player/call state; a failed event consumes the malformed/failed due schedule without retaining partial effects.
+- Added a regression test that forces event persistence failure and verifies notification suppression plus state rollback.
+- Currency HUD values and the profile identifier now synchronize from authoritative player state after successful commits and save-slot loads. The drawer no longer displays a fabricated player identifier; it shows the saved identifier or NOT SET.
+- Important limitation: the side-effect queue is in-memory, not a durable transactional outbox. A process crash after the save succeeds but before queued UI effects are emitted can lose an ephemeral presentation effect. Consumers are not yet idempotent across process restarts. This is not exactly-once delivery and must not be described as a durable outbox.
+- Call state is still transient rather than persisted as player progress. Timer rollback is covered for synchronous commit failures, but process-death recovery for an active call is intentionally not implemented.
 - Remaining save-service coverage: test write-open, backup-rotation and commit-promotion failures independently, and verify recovery behavior after each failure.
+- CI run for the latest code head must finish before these changes are marked verified. Do not treat an earlier successful run as validation of later commits.
 
 ### Immediate next priorities
-1. Re-run CI and engine/UI tests on the current development head.
-2. Review the current engine modules against the contract; distinguish implemented, partially implemented, stubbed and untested behavior.
-3. Fix failing tests and integration gaps on `engine-development`.
-4. Complete UI-engine wiring and full gameplay path.
-5. Finish package/backend configuration only when the endpoint contract is available.
-6. Keep APK export deferred until the complete-game gate.
+1. Verify the latest full CI run and resolve any failures.
+2. Add save-service failure-injection coverage for write-open, backup rotation and commit promotion.
+3. Add premium-choice regression coverage proving cost, choice history, outcome effects and resulting messages commit together.
+4. Review and remove any remaining UI state duplicated outside the authoritative player-state view model.
+5. Continue the incremental engine/UI separation and complete gameplay path.
+6. Finish package/backend configuration only when the endpoint contract is available.
+7. Keep APK export deferred until the complete-game gate.
 
 ---
 
