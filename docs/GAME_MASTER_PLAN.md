@@ -573,14 +573,15 @@ This section is a snapshot, not a claim that all listed code is complete or rele
 - Fixed a misleading daily reward reset UI state: an active episode no longer makes RESET appear eligible unless episode data explicitly sets `reward_reset.eligible`. Runtime validation remains authoritative.
 - Added UI regression coverage for both ineligible and explicitly eligible reset states in `tests/ui_navigation_smoke.gd`.
 - Confirmed that WebFox search, store checkout/restore and the production release backend are not integrated; their current unavailable/presentation-only behavior is documented rather than presented as functional.
-- Confirmed that the achievements screen has no claim interaction yet, despite the runtime's `achievement.claim` command. Signal Zero currently defines no achievements or daily rewards.
-- Signal Zero feature flags remain intentional: Messenger/Profile unlocked; Calls/Evidence included but locked; Map/Puzzle/Apps excluded; Shop unlocked without a billing provider.
+- Implemented condition-driven achievement eligibility and validator checks; connected the achievements screen to the durable `achievement.claim` command.
+- Added four Signal Zero achievements and runtime/UI tests for eligibility, reward commit, duplicate prevention and save/reload. CI is pending for the latest integration commit.
+- Signal Zero feature flags: Messenger/Profile/Achievements unlocked; Calls/Evidence included but locked; Map/Puzzle/Apps excluded; Shop unlocked without a billing provider. Daily rewards remain undefined.
 - Physical Android QA remains outstanding; headless Godot CI does not verify device lifecycle, keyboard, audio focus, media decoding or real-device GL performance.
 
 ### Immediate next priorities
 
-1. Complete the achievement JSON contract and wire the achievements screen to the existing authoritative `achievement.claim` transaction, including duplicate-claim and save/reload tests.
-2. Continue the first-episode UI action audit and add regression tests for every action that should be authoritative or explicitly unavailable.
+1. Confirm green CI for achievement runtime/UI integration and fix any remaining failures.
+2. Continue the first-episode UI action audit and add regression tests for actions that should be authoritative or explicitly unavailable.
 3. Define backend contracts for episode releases, WebFox search and billing; implementation requires deployment endpoints/provider configuration and server-side verification.
 4. Author a second distinct episode package before extending cross-episode end-to-end coverage.
 5. Keep Android packaging deferred until the complete-game verification gate passes and owner authorization is given.
