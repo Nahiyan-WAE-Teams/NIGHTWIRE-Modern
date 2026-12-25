@@ -55,7 +55,7 @@ Those historical Actions artifacts remain subject to their configured retention 
 - Run `51726592043` confirmed parsing and main-scene startup, then exposed the UI component error described below.
 - The next UI run exposed a compact-width shop header overflow at 320 × 568.
 - The currency-pill layout was tightened in commit `78d78db...`.
-- A full validation run for that hardening snapshot was queued/in progress at the time this audit note was drafted. Its final result must be checked in Actions before treating the UI suite as green.
+- Full validation run `51727030747` completed successfully on commit `78d78db...`: project parsing, main-scene startup, UI navigation, engine runtime, and world/hacker smoke suites all passed. [View GitHub Actions run](https://github.com/WAE-Nahiyan/NIGHTWIRE-Modern/actions/runs/51727030747).
 
 ## 4. Implementation inventory
 
@@ -125,7 +125,7 @@ These are useful foundations, not proof that every path is complete or transacti
 
 - The pre-hardening CI run on `fcffed53...` passed project parsing, engine runtime smoke and world/hacker smoke, but that workflow also exported an APK.
 - After removing the exporter, CI correctly ran as a test-only workflow. The first two UI runs failed on concrete UI defects and were used to drive the fixes above.
-- Do not mark all tests green until the latest run on `78d78db...` completes successfully.
+- The latest full headless validation run on `78d78db...` passed all five stages: project parsing, main-scene startup, UI navigation, engine runtime, and world/hacker smoke.
 - Headless smoke tests do not replace physical Android testing.
 - No physical-device QA was performed during this audit: touch targets, safe areas, keyboard behavior, scrolling, audio/video, notification permission, app lifecycle and performance remain unverified on hardware.
 
