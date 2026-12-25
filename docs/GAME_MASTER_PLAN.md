@@ -568,17 +568,18 @@ This section is a snapshot, not a claim that all listed code is complete or rele
 - Currency HUD values and the profile identifier now synchronize from authoritative player state after successful commits and save-slot loads. The drawer no longer displays a fabricated player identifier; it shows the saved identifier or NOT SET.
 - Important limitation: the side-effect queue is in-memory, not a durable transactional outbox. A process crash after the save succeeds but before queued UI effects are emitted can lose an ephemeral presentation effect. Consumers are not yet idempotent across process restarts. This is not exactly-once delivery and must not be described as a durable outbox.
 - Call state is still transient rather than persisted as player progress. Timer rollback is covered for synchronous commit failures, but process-death recovery for an active call is intentionally not implemented.
-- Remaining save-service coverage: test write-open, backup-rotation and commit-promotion failures independently, and verify recovery behavior after each failure.
-- CI run for the latest code head must finish before these changes are marked verified. Do not treat an earlier successful run as validation of later commits.
+- Save-service failure-injection tests now cover temporary-file open, backup rotation and final promotion. The full engine workflow passed these tests on commit afc4596cbca5dd7575712fdaaaf7309a1aae4195.
+- Premium-choice regression now verifies that failed persistence rolls back gems, choice history, outcome event, branch flag, messages and notification delivery; retrying the same command ID commits the whole choice and emits its notification once. This passed CI on commit 9253ea3f58a3faeec82f38f11ca9370002a3a20c.
+- A final call-state rollback regression was added after those successful runs. It is awaiting CI on the current branch head; do not mark that newest test verified until the run finishes.
+- The in-memory side-effect queue is not durable across process death. Do not describe it as exactly-once or as a persistent outbox.
 
 ### Immediate next priorities
-1. Verify the latest full CI run and resolve any failures.
-2. Add save-service failure-injection coverage for write-open, backup rotation and commit promotion.
-3. Add premium-choice regression coverage proving cost, choice history, outcome effects and resulting messages commit together.
-4. Review and remove any remaining UI state duplicated outside the authoritative player-state view model.
-5. Continue the incremental engine/UI separation and complete gameplay path.
-6. Finish package/backend configuration only when the endpoint contract is available.
-7. Keep APK export deferred until the complete-game gate.
+1. Verify the latest CI run including the call-state rollback regression.
+2. Audit all remaining direct UI state writes and command/event side effects against the transaction boundary.
+3. Add process-restart recovery only for side effects that product design requires to survive process death; use stable IDs and idempotent consumers if a persisted outbox is warranted.
+4. Continue incremental engine/UI separation and complete gameplay path.
+5. Finish package/backend configuration only when the endpoint contract is available.
+6. Keep APK export deferred until the complete-game gate.
 
 ---
 
