@@ -5,6 +5,7 @@ extends Node
 signal episode_activated(episode_id: String, version: String)
 signal episode_deactivated(episode_id: String)
 signal command_resolved(command_id: String, result: Dictionary)
+signal player_state_committed(player_data: Dictionary)
 signal event_dispatched(event_id: String, result: Dictionary)
 signal notification_requested(notification_data: Dictionary)
 signal call_requested(contact_data: Dictionary)
@@ -244,6 +245,7 @@ func submit_command(command: Dictionary) -> Dictionary:
 	_processed_commands[command_id] = result.duplicate(true)
 	if str(result.get("status", "")) in ["accepted", "pending"]:
 		_flush_deferred_side_effects()
+		player_state_committed.emit(player_state.snapshot())
 	command_resolved.emit(command_id, result)
 	return result
 
@@ -315,6 +317,7 @@ func dispatch_event(event_id: String, event_payload: Dictionary = {}) -> Diction
 			_restore_scheduled_events()
 			_queue_side_effect("event_dispatched", {"event_id": event_id, "result": result})
 			_flush_deferred_side_effects()
+			player_state_committed.emit(player_state.snapshot())
 	else:
 		_queue_side_effect("event_dispatched", {"event_id": event_id, "result": result})
 	return result
