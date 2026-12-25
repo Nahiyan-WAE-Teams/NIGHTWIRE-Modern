@@ -365,17 +365,12 @@ func _run() -> void:
 		return
 	comments_button.pressed.emit()
 	await process_frame
-	var comments_dialog_found := false
-	for child in app.get_children():
-		if child is AcceptDialog and (child as AcceptDialog).title == "COMMENTS":
-			comments_dialog_found = true
-			if not str((child as AcceptDialog).dialog_text).contains("Interesting clue."):
-				_fail("Story comments dialog did not show episode-authored comments")
-				return
-			child.queue_free()
-	if not comments_dialog_found:
-		_fail("Story comments action did not open its dialog")
+	var comments_layer := app.get("modal_layer") as CanvasLayer
+	if not _contains_text(comments_layer, "COMMENTS") or not _contains_text(comments_layer, "Interesting clue."):
+		_fail("Story comments action did not show the episode-authored comments modal")
 		return
+	app.call("_close_custom_modal")
+	await process_frame
 
 	app.call("show_screen", "home")
 	await process_frame
