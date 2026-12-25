@@ -277,6 +277,32 @@ func _run() -> void:
 	if (maya_data.get("messages", []) as Array).size() != 3:
 		_fail("Signal Zero Maya conversation is missing its opening story messages.")
 		return
+
+	# A command must not report success or retain mutations when its durable
+	# player save cannot be committed. Retrying the same command ID is safe.
+	var original_player_name := str(signal_zero_runtime.player_state.get_value("display_name", "Player"))
+	var blocked_save_path := "user://engine_smoke/blocked_save_target"
+	var blocked_save_absolute := ProjectSettings.globalize_path(blocked_save_path)
+	if DirAccess.make_dir_recursive_absolute(blocked_save_absolute) != OK:
+		_fail("Could not prepare the save-failure regression fixture.")
+		return
+	signal_zero_runtime.player_save_path = blocked_save_path
+	var save_failure_command := {
+		"command_id": "save-failure-retry-001",
+		"command_type": "profile.name.set",
+		"payload": {"display_name": "Must Roll Back"}
+	}
+	var save_failure_result := signal_zero_runtime.submit_command(save_failure_command)
+	if str(save_failure_result.get("code", "")) != "persistence_failed" or str(signal_zero_runtime.player_state.get_value("display_name", "")) != original_player_name:
+		_fail("A failed durable save was reported as success or left player state mutated.")
+		return
+	signal_zero_runtime.player_save_path = "user://saves/player_state.json"
+	var save_retry_result := signal_zero_runtime.submit_command(save_failure_command)
+	if str(save_retry_result.get("status", "")) != "accepted" or str(signal_zero_runtime.player_state.get_value("display_name", "")) != "Must Roll Back":
+		_fail("A command rejected by save failure was incorrectly cached or could not be retried.")
+		return
+	signal_zero_runtime.player_state.set_display_name(original_player_name)
+	print("COMMAND_SAVE_FAILURE_ROLLBACK_AND_RETRY_OK")
 	var maya_choice := signal_zero_runtime.submit_command(signal_zero_runtime.make_command("choice.submit", {
 		"conversation_id": "maya_chat",
 		"prompt_id": "maya_first_response",
