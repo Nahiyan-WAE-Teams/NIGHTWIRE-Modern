@@ -437,6 +437,8 @@ func _route_command_internal(command: Dictionary) -> Dictionary:
 	match command_type:
 		"profile.name.set":
 			return player_state.set_display_name(str(payload.get("display_name", "")))
+		"profile.customize":
+			return _command_update_profile(payload)
 		"preference.set":
 			return player_state.set_preference(str(payload.get("key", "")), payload.get("value"))
 		"message.send":
@@ -483,6 +485,56 @@ func _route_command_internal(command: Dictionary) -> Dictionary:
 			return world_result
 		_:
 			return _reject("unknown_command", "Unsupported command type: " + command_type)
+
+func _command_update_profile(payload: Dictionary) -> Dictionary:
+	var bio_value: Variant = payload.get("bio", player_state.get_value("profile", {}).get("bio", {}))
+	if not bio_value is Dictionary:
+		return _reject("invalid_profile_bio", "Profile bio must be an object.")
+	var allowed_bio_fields := ["status", "relationship", "meet_me", "social", "zodiac", "own_panel_title", "own_panel_content"]
+	var clean_bio: Dictionary = {}
+	for key_value in bio_value:
+		if not key_value is String or not str(key_value) in allowed_bio_fields:
+			return _reject("invalid_profile_field", "Profile bio contains an unsupported field.")
+		var raw_value: Variant = bio_value[key_value]
+		if not raw_value is String:
+			return _reject("invalid_profile_value", "Profile bio fields must contain text.")
+		var field_key := str(key_value)
+		var max_length := 160
+		if field_key == "own_panel_title":
+			max_length = 32
+		elif field_key == "own_panel_content":
+			max_length = 280
+		clean_bio[field_key] = str(raw_value).strip_edges().substr(0, max_length)
+	for profile_key in ["avatar_id", "frame_id", "background_id"]:
+		if payload.has(profile_key):
+			var profile_value: Variant = payload[profile_key]
+			if not profile_value is int or int(profile_value) < 0:
+				return _reject("invalid_profile_value", "Cosmetic selections must be non-negative integer IDs.")
+	var preferences_value: Variant = payload.get("preferences", {})
+	if not preferences_value is Dictionary:
+		return _reject("invalid_preferences", "Profile preferences must be an object.")
+	for preference_key_value in preferences_value:
+		var preference_key := str(preference_key_value)
+		var preference_value: Variant = preferences_value[preference_key_value]
+		if preference_key not in ["language", "subtitles", "analytics_consent", "analytics_consent_decided", "analytics_allowed", "notifications"]:
+			return _reject("unknown_preference", "Unknown player preference.")
+		if preference_key in ["subtitles", "analytics_consent", "analytics_consent_decided", "analytics_allowed", "notifications"] and not preference_value is bool:
+			return _reject("invalid_preference_value", "This preference requires a boolean value.")
+		if preference_key == "language" and (not preference_value is String or str(preference_value).strip_edges().is_empty()):
+			return _reject("invalid_language", "A language code is required.")
+	var result := player_state.set_profile_value("bio", clean_bio)
+	if str(result.get("status", "")) != "accepted":
+		return result
+	for profile_key in ["avatar_id", "frame_id", "background_id"]:
+		if payload.has(profile_key):
+			result = player_state.set_profile_value(profile_key, int(payload[profile_key]))
+			if str(result.get("status", "")) != "accepted":
+				return result
+	for preference_key_value in preferences_value:
+		result = player_state.set_preference(str(preference_key_value), preferences_value[preference_key_value])
+		if str(result.get("status", "")) != "accepted":
+			return result
+	return _accept({"profile": player_state.get_value("profile", {}).duplicate(true), "preferences": player_state.get_value("preferences", {}).duplicate(true)})
 
 func _command_send_message(command: Dictionary, payload: Dictionary) -> Dictionary:
 	var conversation_id := str(payload.get("conversation_id", active_conversation_id))
