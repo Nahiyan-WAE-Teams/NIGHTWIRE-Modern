@@ -72,6 +72,12 @@ func evaluate(condition: Variant, context: Dictionary) -> bool:
 			return false
 
 
+func is_valid_condition(condition: Variant) -> bool:
+	if condition == null or condition is bool:
+		return true
+	return condition is Dictionary and _is_valid_expression(condition)
+
+
 func _is_valid_expression(expression: Dictionary) -> bool:
 	if expression.has("all"):
 		if expression.size() != 1 or not expression["all"] is Array:
