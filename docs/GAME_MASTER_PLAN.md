@@ -567,13 +567,24 @@ This section is a snapshot, not a claim that all listed code is complete or rele
 - Active call state is transient. Synchronous rollback restores the previous call and timer, but process-death recovery for an active call is not implemented.
 - No APK/AAB was generated. Physical Android QA, production episode backend configuration and complete end-to-end story verification remain release gates.
 
+### Production gameplay integration audit — 2026-12-25
+
+- Completed a first-pass UI-to-runtime audit and recorded the findings in [Production Gameplay Integration Audit](PRODUCTION_GAMEPLAY_INTEGRATION_AUDIT_2026-12-25.md).
+- Fixed a misleading daily reward reset UI state: an active episode no longer makes RESET appear eligible unless episode data explicitly sets `reward_reset.eligible`. Runtime validation remains authoritative.
+- Added UI regression coverage for both ineligible and explicitly eligible reset states in `tests/ui_navigation_smoke.gd`.
+- Confirmed that WebFox search, store checkout/restore and the production release backend are not integrated; their current unavailable/presentation-only behavior is documented rather than presented as functional.
+- Confirmed that the achievements screen has no claim interaction yet, despite the runtime's `achievement.claim` command. Signal Zero currently defines no achievements or daily rewards.
+- Signal Zero feature flags remain intentional: Messenger/Profile unlocked; Calls/Evidence included but locked; Map/Puzzle/Apps excluded; Shop unlocked without a billing provider.
+- Physical Android QA remains outstanding; headless Godot CI does not verify device lifecycle, keyboard, audio focus, media decoding or real-device GL performance.
+
 ### Immediate next priorities
 
-1. Extend end-to-end coverage to a second distinct episode package once one is authored and available.
-2. Audit the full first-episode UI path for remaining sample-only behavior, honest unavailable states and episode-authorized commands.
-3. Complete the production episode release-service contract only after the backend endpoint and server-side credentials are supplied.
-4. Keep Android packaging deferred until the complete-game verification gate passes and owner authorization is given.
-5. Enable GitHub branch protection/rulesets separately; the repository currently reports no branch protection on `main` or `engine-development`.
+1. Complete the achievement JSON contract and wire the achievements screen to the existing authoritative `achievement.claim` transaction, including duplicate-claim and save/reload tests.
+2. Continue the first-episode UI action audit and add regression tests for every action that should be authoritative or explicitly unavailable.
+3. Define backend contracts for episode releases, WebFox search and billing; implementation requires deployment endpoints/provider configuration and server-side verification.
+4. Author a second distinct episode package before extending cross-episode end-to-end coverage.
+5. Keep Android packaging deferred until the complete-game verification gate passes and owner authorization is given.
+6. Enable GitHub branch protection/rulesets separately; the repository currently reports no branch protection on `main` or `engine-development`.
 
 ---
 
