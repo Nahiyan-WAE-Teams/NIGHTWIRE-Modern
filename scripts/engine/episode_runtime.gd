@@ -294,6 +294,8 @@ func dispatch_event(event_id: String, event_payload: Dictionary = {}) -> Diction
 				world_director.configure_episode(active_episode, runtime_state)
 				runtime_state.merge(world_director.snapshot(), true)
 				_restore_scheduled_events()
+		else:
+			_restore_scheduled_events()
 	event_dispatched.emit(event_id, result)
 	return result
 
