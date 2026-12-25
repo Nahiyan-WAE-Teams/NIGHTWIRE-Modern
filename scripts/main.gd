@@ -679,19 +679,26 @@ func _add_episode_banner(parent: VBoxContainer) -> void:
 	row.add_child(help)
 	parent.add_child(banner)
 
-func _save_profile_preferences() -> void:
-	if is_instance_valid(episode_runtime):
-		var state := episode_runtime.player_state
-		state.set_display_name(str(player_profile_data.get("name", "Player")))
-		state.set_profile_value("bio", profile_bio)
-		state.set_profile_value("avatar_id", selected_avatar)
-		state.set_profile_value("frame_id", selected_frame)
-		state.set_profile_value("background_id", selected_background)
-		state.set_preference("notifications", achievement_notifications_enabled)
-		state.set_preference("subtitles", subtitles_enabled)
-		state.set_preference("analytics_consent_decided", consent_decided)
-		state.set_preference("analytics_allowed", analytics_allowed)
-		episode_runtime.save_player()
+func _save_profile_preferences() -> bool:
+	if not is_instance_valid(episode_runtime):
+		return false
+	var result := request_engine_command("profile.customize", {
+		"bio": profile_bio.duplicate(true),
+		"avatar_id": selected_avatar,
+		"frame_id": selected_frame,
+		"background_id": selected_background,
+		"preferences": {
+			"notifications": achievement_notifications_enabled,
+			"subtitles": subtitles_enabled,
+			"analytics_consent_decided": consent_decided,
+			"analytics_allowed": analytics_allowed
+		}
+	})
+	if str(result.get("status", "")) != "accepted":
+		_restore_profile_preferences_from_player_state()
+		push_warning("NIGHTWIRE: Profile preferences were not committed: %s" % str(result.get("message", "Save failed.")))
+		return false
+	# ConfigFile is a compatibility mirror only. PlayerState remains authoritative.
 	consent_config.set_value("profile", "display_name", str(player_profile_data.get("name", "Player")))
 	consent_config.set_value("profile", "bio", profile_bio)
 	consent_config.set_value("profile", "avatar", selected_avatar)
@@ -701,7 +708,23 @@ func _save_profile_preferences() -> void:
 	consent_config.set_value("profile", "subtitles_enabled", subtitles_enabled)
 	var save_error := consent_config.save("user://nightwire_settings.cfg")
 	if save_error != OK:
-		push_warning("NIGHTWIRE: Could not save profile preferences. Error: %s" % save_error)
+		push_warning("NIGHTWIRE: Could not update the compatibility preferences mirror. Error: %s" % save_error)
+	return true
+
+func _restore_profile_preferences_from_player_state() -> void:
+	if not is_instance_valid(episode_runtime):
+		return
+	var saved_data: Dictionary = episode_runtime.player_state.snapshot()
+	_sync_player_state_snapshot(saved_data, false)
+	var saved_profile: Dictionary = saved_data.get("profile", {})
+	selected_avatar = int(saved_profile.get("avatar_id", 0))
+	selected_frame = int(saved_profile.get("frame_id", 0))
+	selected_background = int(saved_profile.get("background_id", 0))
+	var saved_preferences: Dictionary = saved_data.get("preferences", {})
+	achievement_notifications_enabled = bool(saved_preferences.get("notifications", false))
+	subtitles_enabled = bool(saved_preferences.get("subtitles", false))
+	consent_decided = bool(saved_preferences.get("analytics_consent_decided", consent_decided))
+	analytics_allowed = bool(saved_preferences.get("analytics_allowed", analytics_allowed))
 
 func _normalize_profile_bio(raw_value: Variant) -> Dictionary:
 	var normalized: Dictionary = {}
