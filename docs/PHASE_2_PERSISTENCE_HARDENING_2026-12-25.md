@@ -71,6 +71,13 @@ The queue is **in-memory only**. It is not persisted as a transactional outbox a
 5. Audit remaining direct UI state writes and bind all currency/profile displays to authoritative player state.
 6. Verify the latest full CI workflow on the final code head and perform physical Android QA later.
 
+## Additional regression coverage added
+
+- Premium-choice failure injection now runs a configured outcome event that changes a story flag, appends an outcome message, requests a notification, and then records the choice/payment/message. With a deliberately invalid save target, the test verifies that gems, choice history, event completion, flags, messages and notification delivery all roll back. Retrying the same command ID with a valid save path commits the branch and emits its notification exactly once.
+- Save-service tests now force three independent filesystem failures: temporary-file open, backup rotation with a protected backup directory, and final temporary-file promotion. They verify stable error codes, preservation of the previous primary save during backup-rotation failure, and temporary-file cleanup after promotion failure.
+- The save-failure and premium-choice regressions passed the full CI workflow on commit afc4596cbca5dd7575712fdaaaf7309a1aae4195: [workflow run 51730203325](https://github.com/WAE-Nahiyan/NIGHTWIRE-Modern/actions/runs/51730203325).
+- A further test adds an incoming-call effect to the failed-event fixture and verifies that neither call-state signals nor an active call survive the failed commit. That newest test is awaiting CI on the current branch head.
+
 ## Additional UI state synchronization
 
 - Added a runtime player_state_committed signal after successful command/event commits.
