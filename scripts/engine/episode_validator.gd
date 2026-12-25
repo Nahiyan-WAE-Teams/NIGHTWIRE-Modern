@@ -25,6 +25,7 @@ func validate_episode(data: Dictionary) -> Dictionary:
 	_validate_entities(data.get("characters", []), "character", errors)
 	_validate_conversations(data.get("conversations", []), errors)
 	_validate_events(data.get("events", []), errors)
+	_validate_achievements(data.get("achievements", []), errors)
 	_validate_typing_capabilities(data, errors)
 	_validate_world_config(data, errors)
 	_validate_hacker_evidence_visibility(data, errors)
@@ -197,6 +198,50 @@ func _validate_events(value: Variant, errors: Array[String]) -> void:
 			seen[event_id] = true
 		if not event.get("effects", []) is Array:
 			errors.append("Event " + event_id + " effects must be an array.")
+
+
+func _validate_achievements(value: Variant, errors: Array[String]) -> void:
+	if not value is Array:
+		errors.append("Achievements must be an array.")
+		return
+	var seen: Dictionary = {}
+	var evaluator := NightwireConditionEvaluator.new()
+	for achievement_value in value:
+		if not achievement_value is Dictionary:
+			errors.append("Achievement entries must be objects.")
+			continue
+		var achievement: Dictionary = achievement_value
+		var achievement_id := str(achievement.get("id", ""))
+		if not _valid_id(achievement_id) or seen.has(achievement_id):
+			errors.append("Achievement ID is invalid or duplicated: " + achievement_id)
+		seen[achievement_id] = true
+		if str(achievement.get("title", "")).strip_edges().is_empty():
+			errors.append("Achievement " + achievement_id + " requires a title.")
+		if not achievement.get("description", "") is String:
+			errors.append("Achievement " + achievement_id + " description must be text.")
+		if not evaluator.is_valid_condition(achievement.get("condition", true)):
+			errors.append("Achievement " + achievement_id + " has an invalid condition.")
+		var payload: Variant = achievement.get("payload", {})
+		if not payload is Dictionary:
+			errors.append("Achievement " + achievement_id + " payload must be an object.")
+			continue
+		var currencies: Variant = payload.get("currencies", {})
+		var items: Variant = payload.get("items", [])
+		var progress: Variant = payload.get("progress", {})
+		if not currencies is Dictionary or not items is Array or not progress is Dictionary:
+			errors.append("Achievement " + achievement_id + " reward currencies, items and progress have invalid types.")
+			continue
+		for currency_id in currencies:
+			var amount: Variant = currencies[currency_id]
+			if str(currency_id).strip_edges().is_empty() or not (amount is int or amount is float) or not is_finite(float(amount)) or float(amount) < 0.0 or floorf(float(amount)) != float(amount) or float(amount) > 2147483647.0:
+				errors.append("Achievement " + achievement_id + " has an invalid currency reward.")
+		for item_id in items:
+			if not item_id is String or str(item_id).strip_edges().is_empty():
+				errors.append("Achievement " + achievement_id + " has an invalid item reward.")
+		for progress_id in progress:
+			var progress_value: Variant = progress[progress_id]
+			if str(progress_id).strip_edges().is_empty() or not (progress_value is int or progress_value is float) or not is_finite(float(progress_value)) or float(progress_value) < 0.0:
+				errors.append("Achievement " + achievement_id + " has an invalid progress reward.")
 
 
 func _validate_typing_capabilities(data: Dictionary, errors: Array[String]) -> void:
