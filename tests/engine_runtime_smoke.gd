@@ -119,6 +119,59 @@ func _run() -> void:
 	print("BUNDLED_EPISODE_FIRST_RUN_BOOTSTRAP_OK")
 
 	var signal_zero_data: Dictionary = production_episode.get("episode", {})
+
+	# Achievement claims are episode-defined, condition-gated, idempotent and durable.
+	var achievement_episode: Dictionary = production_episode.get("episode", {}).duplicate(true)
+	achievement_episode["achievements"] = [{
+		"id": "runtime_claim_test",
+		"title": "RUNTIME CLAIM TEST",
+		"description": "A test-only achievement.",
+		"condition": {"op": "flag_equals", "id": "test_achievement_unlocked", "value": true},
+		"payload": {"currencies": {"coins": 25}, "items": ["test_achievement_badge"], "progress": {"test_claims": 1}}
+	}]
+	var achievement_runtime := NightwireEpisodeRuntime.new()
+	root.add_child(achievement_runtime)
+	achievement_runtime.player_save_path = "user://engine_smoke/achievement_claims.json"
+	achievement_runtime.player_state.set_episode_flag("ep01_signal_zero", "test_achievement_unlocked", false)
+	if str(achievement_runtime.activate_episode(achievement_episode).get("status", "")) != "accepted":
+		_fail("Achievement test episode failed to activate.")
+		return
+	var locked_achievement := achievement_runtime.get_achievement_status("runtime_claim_test")
+	var locked_claim := achievement_runtime.submit_command(achievement_runtime.make_command("achievement.claim", {"achievement_id": "runtime_claim_test"}))
+	if bool(locked_achievement.get("can_claim", true)) or str(locked_claim.get("code", "")) != "achievement_incomplete" or achievement_runtime.player_state.get_currency("coins") != 0:
+		_fail("An achievement reward was claimable before its episode condition was satisfied.")
+		return
+	var achievement_flags: Dictionary = achievement_runtime.runtime_state.get("flags", {})
+	achievement_flags["test_achievement_unlocked"] = true
+	achievement_runtime.runtime_state["flags"] = achievement_flags
+	var ready_achievement := achievement_runtime.get_achievement_status("runtime_claim_test")
+	if not bool(ready_achievement.get("can_claim", false)):
+		_fail("A condition-satisfied achievement was not exposed as claimable.")
+		return
+	var achievement_claim := achievement_runtime.submit_command(achievement_runtime.make_command("achievement.claim", {"achievement_id": "runtime_claim_test"}))
+	if str(achievement_claim.get("status", "")) != "accepted" or achievement_runtime.player_state.get_currency("coins") != 25 or not achievement_runtime.player_state.owns_item("test_achievement_badge") or not achievement_runtime.player_state.has_episode_event("ep01_signal_zero", "achievement:runtime_claim_test"):
+		_fail("Achievement claim did not grant and persist its complete reward payload.")
+		return
+	var duplicate_achievement_claim := achievement_runtime.submit_command(achievement_runtime.make_command("achievement.claim", {"achievement_id": "runtime_claim_test"}))
+	if str(duplicate_achievement_claim.get("code", "")) != "achievement_already_claimed" or achievement_runtime.player_state.get_currency("coins") != 25:
+		_fail("Achievement reward could be claimed more than once.")
+		return
+	achievement_runtime.queue_free()
+	await process_frame
+	var achievement_reload_runtime := NightwireEpisodeRuntime.new()
+	root.add_child(achievement_reload_runtime)
+	achievement_reload_runtime.player_save_path = "user://engine_smoke/achievement_claims.json"
+	if str(achievement_reload_runtime.load_player(achievement_reload_runtime.player_save_path).get("status", "")) != "accepted" or str(achievement_reload_runtime.activate_episode(achievement_episode).get("status", "")) != "accepted":
+		_fail("Achievement save could not be loaded and its episode reactivated.")
+		return
+	var reloaded_achievement := achievement_reload_runtime.get_achievement_status("runtime_claim_test")
+	var reloaded_duplicate := achievement_reload_runtime.submit_command(achievement_reload_runtime.make_command("achievement.claim", {"achievement_id": "runtime_claim_test"}))
+	if not bool(reloaded_achievement.get("claimed", false)) or bool(reloaded_achievement.get("can_claim", true)) or achievement_reload_runtime.player_state.get_currency("coins") != 25 or not achievement_reload_runtime.player_state.owns_item("test_achievement_badge") or str(reloaded_duplicate.get("code", "")) != "achievement_already_claimed":
+		_fail("Achievement claim, reward balance or duplicate guard did not survive save/reload.")
+		return
+	achievement_reload_runtime.queue_free()
+	await process_frame
+	print("ACHIEVEMENT_CONDITION_CLAIM_DUPLICATE_AND_SAVE_RELOAD_OK")
 	var signal_zero_maya: Dictionary = {}
 	for conversation in signal_zero_data.get("conversations", []):
 		if str(conversation.get("id", "")) == "maya_chat":
