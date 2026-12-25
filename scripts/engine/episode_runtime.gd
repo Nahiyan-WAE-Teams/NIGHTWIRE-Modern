@@ -1060,12 +1060,47 @@ func _feature_is_available(feature_id: String) -> bool:
 	return str(runtime_state.get("features", {}).get(feature_id, "excluded")) == "unlocked"
 
 func _on_scheduled_event_due(event_id: String, payload: Dictionary) -> void:
+	if active_episode.is_empty():
+		return
+	var previous_player_state := player_state.snapshot()
+	var previous_runtime_state := runtime_state.duplicate(true)
+	var previous_call_state := call_system.transaction_snapshot() if is_instance_valid(call_system) else {}
+	_deferred_side_effects.clear()
+	_persistence_deferred = true
 	var scheduled_events: Dictionary = runtime_state.get("scheduled_events", {})
 	scheduled_events.erase(event_id)
 	runtime_state["scheduled_events"] = scheduled_events
-	_persist_runtime_progress()
-	save_player()
-	dispatch_event(event_id, payload)
+	var event_base_player_state := player_state.snapshot()
+	var event_base_runtime_state := runtime_state.duplicate(true)
+	var event_result := dispatch_event(event_id, payload)
+	if str(event_result.get("status", "")) != "accepted":
+		# A failed event does not retain partial effects, but the due schedule
+		# is consumed so a malformed event cannot create an endless retry loop.
+		player_state.reset(event_base_player_state)
+		runtime_state = event_base_runtime_state
+		if is_instance_valid(call_system):
+			call_system.restore_transaction_snapshot(previous_call_state)
+		_deferred_side_effects.clear()
+	_persistence_deferred = false
+	var progress_result := _persist_runtime_progress()
+	var save_result := save_player() if str(progress_result.get("status", "")) == "accepted" else progress_result
+	if str(progress_result.get("status", "")) != "accepted" or str(save_result.get("status", "")) != "accepted":
+		player_state.reset(previous_player_state)
+		runtime_state = previous_runtime_state
+		if is_instance_valid(call_system):
+			call_system.restore_transaction_snapshot(previous_call_state)
+		_deferred_side_effects.clear()
+		world_director.configure_episode(active_episode, runtime_state)
+		runtime_state.merge(world_director.snapshot(), true)
+		_restore_scheduled_events()
+		push_error("NIGHTWIRE could not commit a due scheduled event.")
+		return
+	_restore_scheduled_events()
+	if str(event_result.get("status", "")) == "accepted":
+		_flush_deferred_side_effects()
+	else:
+		_deferred_side_effects.clear()
+	player_state_committed.emit(player_state.snapshot())
 
 func _on_world_changed(change_type: String, entity_id: String, data: Dictionary) -> void:
 	_queue_side_effect("world_changed", {"change_type": change_type, "entity_id": entity_id, "data": data.duplicate(true)})
