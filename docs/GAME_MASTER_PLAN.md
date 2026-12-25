@@ -574,13 +574,13 @@ This section is a snapshot, not a claim that all listed code is complete or rele
 - Added UI regression coverage for both ineligible and explicitly eligible reset states in `tests/ui_navigation_smoke.gd`.
 - Confirmed that WebFox search, store checkout/restore and the production release backend are not integrated; their current unavailable/presentation-only behavior is documented rather than presented as functional.
 - Implemented condition-driven achievement eligibility and validator checks; connected the achievements screen to the durable `achievement.claim` command.
-- Added four Signal Zero achievements and runtime/UI tests for eligibility, reward commit, duplicate prevention and save/reload. CI is pending for the latest integration commit.
+- Added four Signal Zero achievements and runtime/UI tests for eligibility, reward commit, duplicate prevention and save/reload. Full CI passed in [run 51766263702](https://github.com/WAE-Nahiyan/NIGHTWIRE-Modern/actions/runs/51766263702) on the achievement integration commit.
 - Signal Zero feature flags: Messenger/Profile/Achievements unlocked; Calls/Evidence included but locked; Map/Puzzle/Apps excluded; Shop unlocked without a billing provider. Daily rewards remain undefined.
 - Physical Android QA remains outstanding; headless Godot CI does not verify device lifecycle, keyboard, audio focus, media decoding or real-device GL performance.
 
 ### Immediate next priorities
 
-1. Confirm green CI for achievement runtime/UI integration and fix any remaining failures.
+1. Continue the first-episode UI action audit and add regression tests for actions that should be authoritative or explicitly unavailable.
 2. Continue the first-episode UI action audit and add regression tests for actions that should be authoritative or explicitly unavailable.
 3. Define backend contracts for episode releases, WebFox search and billing; implementation requires deployment endpoints/provider configuration and server-side verification.
 4. Author a second distinct episode package before extending cross-episode end-to-end coverage.
