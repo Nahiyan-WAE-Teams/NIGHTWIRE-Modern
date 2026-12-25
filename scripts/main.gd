@@ -3873,7 +3873,7 @@ func _show_progress_dialog(progress_data: Dictionary = {}) -> void:
 
 func _show_reward_reset_confirmation(reset_value: Variant) -> void:
 	var reset_data: Dictionary = reset_value if reset_value is Dictionary else {}
-	var eligible := bool(reset_data.get("eligible", false)) or (is_instance_valid(episode_runtime) and not episode_runtime.active_episode_id.is_empty())
+	var eligible := bool(reset_data.get("eligible", false))
 	var dialog := ConfirmationDialog.new()
 	dialog.title = "RESET DAILY REWARDS"
 	dialog.dialog_text = str(reset_data.get("description", "Reset eligibility is determined by the active episode."))
