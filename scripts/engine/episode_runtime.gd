@@ -490,15 +490,16 @@ func _command_update_profile(payload: Dictionary) -> Dictionary:
 	var bio_value: Variant = payload.get("bio", player_state.get_value("profile", {}).get("bio", {}))
 	if not bio_value is Dictionary:
 		return _reject("invalid_profile_bio", "Profile bio must be an object.")
-	var allowed_bio_fields := ["status", "relationship", "meet_me", "social", "zodiac", "own_panel_title", "own_panel_content"]
 	var clean_bio: Dictionary = {}
 	for key_value in bio_value:
-		if not key_value is String or not str(key_value) in allowed_bio_fields:
-			return _reject("invalid_profile_field", "Profile bio contains an unsupported field.")
+		if not key_value is String:
+			return _reject("invalid_profile_field", "Profile bio field names must be text.")
+		var field_key := str(key_value).strip_edges()
+		if field_key.is_empty() or field_key.length() > 48:
+			return _reject("invalid_profile_field", "Profile bio field names must contain 1 to 48 characters.")
 		var raw_value: Variant = bio_value[key_value]
 		if not raw_value is String:
 			return _reject("invalid_profile_value", "Profile bio fields must contain text.")
-		var field_key := str(key_value)
 		var max_length := 160
 		if field_key == "own_panel_title":
 			max_length = 32
