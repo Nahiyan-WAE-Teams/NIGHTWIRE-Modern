@@ -377,6 +377,26 @@ func _restore_scheduled_events() -> void:
 			if str(progress_result.get("status", "")) != "accepted" or str(save_player().get("status", "")) != "accepted":
 				push_error("NIGHTWIRE could not persist the restored event schedule.")
 
+
+func get_achievement_status(achievement_id: String) -> Dictionary:
+	if active_episode.is_empty() or achievement_id.is_empty():
+		return {"status": "rejected", "code": "achievement_unavailable"}
+	var achievement := progression_system._find_by_id(active_episode.get("achievements", []), achievement_id)
+	if achievement.is_empty():
+		return {"status": "rejected", "code": "achievement_not_found"}
+	var claimed := player_state.has_episode_event(active_episode_id, "achievement:" + achievement_id)
+	var eligible := condition_evaluator.evaluate(achievement.get("condition", true), _build_condition_context())
+	return {
+		"status": "accepted",
+		"achievement_id": achievement_id,
+		"claimed": claimed,
+		"eligible": eligible,
+		"can_claim": eligible and not claimed,
+		"title": str(achievement.get("title", "Achievement")),
+		"description": str(achievement.get("description", "")),
+		"payload": achievement.get("payload", {}).duplicate(true) if achievement.get("payload", {}) is Dictionary else {}
+	}
+
 func get_feature_state(feature_id: String) -> String:
 	return str(runtime_state.get("features", {}).get(feature_id, "excluded"))
 
