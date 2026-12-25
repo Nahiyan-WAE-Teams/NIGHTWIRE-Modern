@@ -315,7 +315,7 @@ func dispatch_event(event_id: String, event_payload: Dictionary = {}) -> Diction
 				_restore_scheduled_events()
 		else:
 			_restore_scheduled_events()
-			_queue_side_effect("event_dispatched", {"event_id": event_id, "result": result})
+			_deferred_side_effects.append({"type": "event_dispatched", "data": {"event_id": event_id, "result": result.duplicate(true)}})
 			_flush_deferred_side_effects()
 			player_state_committed.emit(player_state.snapshot())
 	else:
