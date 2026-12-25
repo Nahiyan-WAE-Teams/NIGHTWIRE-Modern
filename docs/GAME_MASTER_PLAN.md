@@ -5,9 +5,9 @@
 **Engine:** Godot 4, GDScript-only  
 **Primary target:** Android, portrait  
 **Document status:** Master product, UI, runtime and release plan  
-**Last repository baseline inspected:** 2026-12-24  
+**Last repository baseline inspected:** 2026-12-25  
 **Implementation branch:** `engine-development`  
-**Release branch:** `main` (protected by project workflow; do not use for routine development)
+**Release branch:** `main` (do not use for routine development; GitHub branch protection must be enabled separately)
 
 > This document is the top-level product and execution plan. Detailed contracts remain in the linked specifications. If this plan and an implementation detail disagree, preserve the stricter security/data-ownership rule and update the relevant specification before changing behavior.
 
@@ -531,14 +531,14 @@ NIGHTWIRE is not complete because the UI renders, tests pass, or an APK exists. 
 
 ---
 
-## 12. Current repository baseline (verified 2026-12-24)
+## 12. Current repository baseline (verified 2026-12-25)
 
 This section is a snapshot, not a claim that all listed code is complete or release-ready.
 
 - Repository: `WAE-Nahiyan/NIGHTWIRE-Modern`.
 - Active development branch: `engine-development`.
-- Baseline branch head inspected: `a031d54f7a4910c6722951b5927f46891acaf4f5` (responsive full-screen modal dialogs).
-- `main` was separately inspected at `e4fd338c2079669e0d95fe94224e08ef7c7a7b47`; do not modify it for this plan.
+- Phase 1 audit baseline: `fcffed53a65099c5fc0aaadc994ce4d12f2166cf`; post-audit hardening snapshot before this documentation update: `5459fce10f1435982aea8203f5506e0bdf144b61`.
+- `main` was separately inspected at `e4fd338c2079669e0d95fe94224e08ef7c7a7b47`; do not modify it for this plan. GitHub branch metadata reports `protected: false` for both `main` and `engine-development`; required status checks are not enforced. The prior claim that `main` was protected was incorrect. Enable branch protection/rulesets in repository settings before relying on that safeguard.
 - Other existing branches include `engine-runtime`, `feature/episode-driven-world-and-hacker` and `ui-completion`. Do not merge or switch branches without reviewing their current state.
 - Godot project configuration and Android export preset exist.
 - UI scripts exist under `scripts/ui/`; main UI orchestration is in `scripts/main.gd`.
@@ -546,8 +546,9 @@ This section is a snapshot, not a claim that all listed code is complete or rele
 - Test suite includes `tests/engine_runtime_smoke.gd`.
 - Docs already present: `UI_SPECIFICATION.md`, `ENGINE_ARCHITECTURE.md`, `IMPLEMENTATION_ROADMAP.md`, `UI_ENGINE_CONTRACT.md`, `UI_ENGINE_MAPPING.md`, `WORLD_AND_HACKER_SCHEMA.md`.
 - Episode fixture exists at `episodes/ep01_signal_zero/episode.json`.
-- CI workflows include UI validation and Android preview workflow files. The project policy remains: no APK/AAB export until full-game gate and explicit authorization.
+- The Android preview workflow that exported APKs on every `engine-development` push has been removed. UI/engine/world validation now runs on development pushes and pull requests without packaging. A pre-removal run had already created a temporary APK artifact; see `docs/PHASE_1_AUDIT_2026-12-25.md`.
 - Existing source/docs describe a UI implementation and headless acceptance checkpoint, but physical Android QA and complete end-to-end gameplay remain release gates.
+- The Phase 1 repository audit and CI hardening findings are recorded in `PHASE_1_AUDIT_2026-12-25.md`.
 - A previous file-transfer pending-state correction was part of recent development context; its current full regression status must be verified by tests, not assumed from this document.
 - Profile display-name editor, WebFox query validation and other UI refinements are recorded in the UI specification. Re-check current code/tests before treating each as verified.
 
