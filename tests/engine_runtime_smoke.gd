@@ -1075,10 +1075,22 @@ func _run() -> void:
 	premium_prompts.append({
 		"id": "premium_prompt",
 		"choices": [
-			{"id": "premium_shortcut", "text": "Take the shortcut", "cost_type": "premium", "currency_id": "gems", "price": 10, "condition": true},
+			{"id": "premium_shortcut", "text": "Take the shortcut", "cost_type": "premium", "currency_id": "gems", "price": 10, "condition": true, "outcome_event_id": "premium_choice_outcome"},
 			{"id": "broken_branch", "text": "Broken branch", "cost_type": "premium", "currency_id": "gems", "price": 4, "condition": true, "outcome_event_id": "missing_outcome_event"}
 		]
 	})
+	var premium_outcome_event := {
+		"id": "premium_choice_outcome",
+		"condition": true,
+		"effects": [
+			{"type": "set_flag", "flag_id": "premium_outcome_committed", "value": true},
+			{"type": "append_message", "conversation_id": "intro_chat", "message": {"id": "premium_outcome_message", "sender_id": "mara", "text": "The shortcut is open."}},
+			{"type": "show_notification", "notification": {"title": "Route unlocked", "body": "Premium choice committed."}}
+		]
+	}
+	var premium_events: Array = runtime.active_episode.get("events", [])
+	premium_events.append(premium_outcome_event)
+	runtime.active_episode["events"] = premium_events
 	var premium_conversations: Array = runtime.active_episode.get("conversations", [])
 	premium_conversations[0]["choice_prompts"] = premium_prompts
 	runtime.active_episode["conversations"] = premium_conversations
@@ -1096,11 +1108,28 @@ func _run() -> void:
 		return
 	runtime.player_state.add_currency("gems", 12)
 	var gems_before_premium := runtime.player_state.get_currency("gems")
-	var purchased_premium_choice := runtime.submit_command({
+	var premium_notifications: Array = []
+	runtime.notification_requested.connect(func(data: Dictionary): premium_notifications.append(data))
+	var premium_messages_before: int = (runtime.runtime_state.get("conversation_overrides", {}).get("intro_chat", {}).get("messages", []) as Array).size()
+	var premium_blocked_path := "user://engine_smoke/premium_blocked_save"
+	var premium_blocked_absolute := ProjectSettings.globalize_path(premium_blocked_path)
+	var premium_blocked_error := DirAccess.make_dir_recursive_absolute(premium_blocked_absolute)
+	if premium_blocked_error != OK and premium_blocked_error != ERR_ALREADY_EXISTS:
+		_fail("Could not prepare the premium-choice save failure fixture.")
+		return
+	runtime.player_save_path = premium_blocked_path
+	var premium_purchase_command := {
 		"command_id": "choice-premium-purchase",
 		"command_type": "choice.submit",
 		"payload": {"conversation_id": "intro_chat", "prompt_id": "premium_prompt", "choice_id": "premium_shortcut"}
-	})
+	}
+	var failed_premium_purchase := runtime.submit_command(premium_purchase_command)
+	var premium_messages_after_failure: int = (runtime.runtime_state.get("conversation_overrides", {}).get("intro_chat", {}).get("messages", []) as Array).size()
+	if str(failed_premium_purchase.get("code", "")) != "persistence_failed" or runtime.player_state.get_currency("gems") != gems_before_premium or runtime.player_state.has_episode_choice("episode_smoke", "intro_chat", "premium_prompt", "premium_shortcut") or bool(runtime.runtime_state.get("flags", {}).get("premium_outcome_committed", false)) or premium_messages_after_failure != premium_messages_before or not premium_notifications.is_empty():
+		_fail("A premium choice save failure did not roll back its cost, branch, messages, choice history and notification.")
+		return
+	runtime.player_save_path = "user://saves/player_state.json"
+	var purchased_premium_choice := runtime.submit_command(premium_purchase_command)
 	if str(purchased_premium_choice.get("status", "")) != "accepted" or runtime.player_state.get_currency("gems") != gems_before_premium - 10 or not runtime.player_state.has_episode_choice("episode_smoke", "intro_chat", "premium_prompt", "premium_shortcut"):
 		_fail("A valid premium choice must atomically spend its configured gems and commit the choice.")
 		return
