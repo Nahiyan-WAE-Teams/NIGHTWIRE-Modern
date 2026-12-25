@@ -36,6 +36,8 @@ var runtime_state: Dictionary = {}
 var _processed_commands: Dictionary = {}
 var _command_sequence := 0
 var _dispatching_events: Dictionary = {}
+var player_save_path := "user://saves/player_state.json"
+var _persistence_deferred := false
 
 func _ready() -> void:
 	scheduler = NightwireEventScheduler.new()
@@ -198,11 +200,28 @@ func submit_command(command: Dictionary) -> Dictionary:
 	var requested_session := str(command.get("session_id", session_id))
 	if not requested_session.is_empty() and requested_session != session_id:
 		return _reject("stale_session", "Command belongs to an expired game session.")
+
+	# A command and every event it triggers share one durable commit boundary.
+	# Nested event/scheduler handlers defer writes until the command is complete.
+	var previous_player_state := player_state.snapshot()
+	var previous_runtime_state := runtime_state.duplicate(true)
+	_persistence_deferred = true
 	var result := command_router.route(command, self)
-	_processed_commands[command_id] = result.duplicate(true)
+	_persistence_deferred = false
 	if str(result.get("status", "")) in ["accepted", "pending"]:
-		_persist_runtime_progress()
-		save_player()
+		var progress_result := _persist_runtime_progress()
+		var save_result := save_player() if str(progress_result.get("status", "")) == "accepted" else progress_result
+		if str(progress_result.get("status", "")) != "accepted" or str(save_result.get("status", "")) != "accepted":
+			player_state.reset(previous_player_state)
+			runtime_state = previous_runtime_state
+			if not active_episode.is_empty():
+				world_director.configure_episode(active_episode, runtime_state)
+				runtime_state.merge(world_director.snapshot(), true)
+				_restore_scheduled_events()
+			result = _reject("persistence_failed", "The command was not committed because player progress could not be saved.")
+			command_resolved.emit(command_id, result)
+			return result
+	_processed_commands[command_id] = result.duplicate(true)
 	command_resolved.emit(command_id, result)
 	return result
 
@@ -303,8 +322,9 @@ func _restore_scheduled_events() -> void:
 func get_feature_state(feature_id: String) -> String:
 	return str(runtime_state.get("features", {}).get(feature_id, "excluded"))
 
-func save_player(path: String = "user://saves/player_state.json") -> Dictionary:
-	return save_service.save_player_state(player_state, path)
+func save_player(path: String = "") -> Dictionary:
+	var target_path := player_save_path if path.is_empty() else path
+	return save_service.save_player_state(player_state, target_path)
 
 func load_player(path: String = "user://saves/player_state.json") -> Dictionary:
 	return save_service.load_player_state(player_state, path)
@@ -914,14 +934,14 @@ func _configure_ui_from_episode() -> void:
 	if ui_root.has_method("configure_episode_map_state"):
 		ui_root.call("configure_episode_map_state", runtime_state.get("map_state", {}))
 
-func _persist_runtime_progress() -> void:
+func _persist_runtime_progress() -> Dictionary:
 	if active_episode_id.is_empty() or runtime_state.is_empty():
-		return
+		return _accept()
 	runtime_state.merge(world_director.snapshot(), true)
 	var durable_state := runtime_state.duplicate(true)
 	for transient_key in ["features", "event_context", "active_call", "active_operations"]:
 		durable_state.erase(transient_key)
-	player_state.set_episode_progress(active_episode_id, durable_state)
+	return player_state.set_episode_progress(active_episode_id, durable_state)
 
 func _build_condition_context() -> Dictionary:
 	var conversation_ids: Array = []
