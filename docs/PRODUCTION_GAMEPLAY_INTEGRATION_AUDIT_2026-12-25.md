@@ -86,6 +86,33 @@ The first episode is playable end-to-end and its save/reload path is covered by 
 4. Author a second distinct episode package and add cross-episode regression coverage.
 5. Run physical Android QA; do not claim release readiness from headless CI alone.
 
+
+### P2 — Second-pass UI action routing audit
+
+**Scope:** All direct request_engine_command() call sites in scripts/main.gd, plus player-facing buttons that do not call the runtime.
+
+**Runtime-backed UI actions confirmed:**
+- Profile customization and display-name changes use profile.customize / profile.name.set; PlayerState is authoritative and ConfigFile remains a compatibility mirror.
+- Message sending and episode choice submission use message.send / choice.submit.
+- Call request, accept, decline and hangup use the call runtime commands.
+- File transfer request, retry and cancel use the transfer runtime commands.
+- Daily reward claims/reset and achievement claims use progression commands.
+- Map place save/rating use map.place.save / map.place.rate.
+- Episode world actions are routed through world.action and persisted by the runtime. Evidence board content is read from the world snapshot rather than fabricated by the UI.
+
+**Explicitly unavailable or presentation-only actions confirmed:**
+- WebFox search generates no results until an approved provider/backend is configured.
+- Shop offer purchase and restore-purchases buttons do not grant currency or claim store ownership.
+- Featured shop packages are display-only.
+- Premium choice purchasing outside an active episode runtime is unavailable; the UI does not deduct gems.
+- RESET EPISODE, RESTART STORY and DELETE ACCOUNT are not destructive operations yet. Their confirmation surface explicitly reports that storage-phase implementation is pending and does not mutate progress.
+- Additional language packs, help center, privacy-policy destination, newsletter and personalized-offer services are not connected. Android system notification permission is not requested by the current UI.
+- Map sharing copies the episode-supplied place description to the clipboard; it does not invoke an external map or social provider.
+
+**Assessment:** No new UI-to-runtime bypass was found in the inspected action routes. The remaining gaps are provider/backend or storage lifecycle work and are intentionally surfaced as unavailable. Do not relabel these surfaces as implemented until the corresponding service and integration tests exist.
+
+**Next code-level audit target:** Verify command rejection/rollback feedback for map save/rating and profile bio editing, then continue with Android lifecycle and external-service contracts. This is separate from the physical-device QA gate below.
+
 ## Validation
 
 The new daily-reset UI regression is included in the existing `ui` and `full` GitHub Actions suites. The branch CI result must be checked after this audit commit.
