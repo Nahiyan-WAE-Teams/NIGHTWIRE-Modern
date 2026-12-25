@@ -221,6 +221,16 @@ func submit_command(command: Dictionary) -> Dictionary:
 			result = _reject("persistence_failed", "The command was not committed because player progress could not be saved.")
 			command_resolved.emit(command_id, result)
 			return result
+		_restore_scheduled_events()
+	else:
+		# Rejected commands must not retain mutations made by a partially
+		# executed effect batch or a nested event.
+		player_state.reset(previous_player_state)
+		runtime_state = previous_runtime_state
+		if not active_episode.is_empty():
+			world_director.configure_episode(active_episode, runtime_state)
+			runtime_state.merge(world_director.snapshot(), true)
+			_restore_scheduled_events()
 	_processed_commands[command_id] = result.duplicate(true)
 	command_resolved.emit(command_id, result)
 	return result
@@ -296,7 +306,7 @@ func schedule_event(event_id: String, delay_seconds: float, payload: Dictionary 
 	var safe_delay := maxf(0.01, delay_seconds)
 	scheduled_events[event_id] = {"due_at_unix": Time.get_unix_time_from_system() + safe_delay, "payload": payload.duplicate(true)}
 	runtime_state["scheduled_events"] = scheduled_events
-	if not scheduler.schedule(event_id, safe_delay, payload):
+	if not _persistence_deferred and not scheduler.schedule(event_id, safe_delay, payload):
 		scheduled_events.erase(event_id)
 		runtime_state["scheduled_events"] = scheduled_events
 		return false
