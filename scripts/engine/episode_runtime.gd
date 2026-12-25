@@ -923,8 +923,7 @@ func _notify_hacker_live_monitors(conversation_id: String, message: Dictionary) 
 		var message_text := str(message.get("text", message.get("filename", message.get("type", "message"))))
 		var visible_text := "Live intercept from " + sender_id + " in " + str(conversation.get("name", conversation_id)) + ": " + message_text
 		_append_hacker_message(destination_id, str(intelligence.get("actor_id", "")), visible_text, intelligence)
-		if is_instance_valid(ui_root) and ui_root.has_method("present_hacker_intelligence"):
-			ui_root.call_deferred("present_hacker_intelligence", intelligence)
+		_queue_ui_method("present_hacker_intelligence", [intelligence])
 
 func _append_hacker_message(conversation_id: String, sender_id: String, message_text: String, intelligence: Dictionary) -> void:
 	if conversation_id.is_empty() or _find_conversation(conversation_id).is_empty() or message_text.strip_edges().is_empty():
