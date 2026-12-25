@@ -33,6 +33,7 @@ func save_json(path: String, data: Dictionary) -> Dictionary:
 			return _failure("backup_error", "Could not rotate the previous save.")
 	var rename_error := DirAccess.rename_absolute(absolute_temp, absolute_path)
 	if rename_error != OK:
+		DirAccess.remove_absolute(absolute_temp)
 		if FileAccess.file_exists(backup_path):
 			DirAccess.rename_absolute(absolute_backup, absolute_path)
 		return _failure("commit_error", "Could not commit the new save.")
