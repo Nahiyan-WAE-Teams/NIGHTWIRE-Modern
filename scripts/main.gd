@@ -774,16 +774,15 @@ func _transition_to(screen_name: String) -> void:
 
 func _save_consent(allowed: bool) -> void:
 	consent_decided = true
+	analytics_allowed = allowed
+	if not _save_profile_preferences():
+		push_warning("NIGHTWIRE: Analytics consent was not committed to player state.")
+		return
 	consent_config.set_value("privacy", "analytics_decided", true)
 	consent_config.set_value("privacy", "analytics_allowed", allowed)
-	analytics_allowed = allowed
-	if is_instance_valid(episode_runtime):
-		episode_runtime.player_state.set_preference("analytics_consent_decided", true)
-		episode_runtime.player_state.set_preference("analytics_allowed", allowed)
-		episode_runtime.save_player()
 	var save_error := consent_config.save("user://nightwire_settings.cfg")
 	if save_error != OK:
-		push_warning("NIGHTWIRE: Could not persist analytics consent. Error: %s" % save_error)
+		push_warning("NIGHTWIRE: Could not update the analytics consent compatibility mirror. Error: %s" % save_error)
 
 func _add_fullscreen_asset(path: String) -> void:
 	if not ResourceLoader.exists(path):
