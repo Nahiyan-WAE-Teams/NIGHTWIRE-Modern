@@ -287,6 +287,33 @@ func _run() -> void:
 	if blocked_dir_error != OK and blocked_dir_error != ERR_ALREADY_EXISTS:
 		_fail("Could not prepare the save-failure regression fixture.")
 		return
+
+	# Visible effects are held in the runtime outbox until the event's state
+	# and player save have committed successfully.
+	var notification_outbox_hits: Array = []
+	signal_zero_runtime.notification_requested.connect(func(data: Dictionary): notification_outbox_hits.append(data))
+	var outbox_event := {
+		"id": "ci_outbox_save_failure",
+		"condition": true,
+		"complete_on_dispatch": true,
+		"effects": [
+			{"type": "set_flag", "flag_id": "ci_outbox_flag", "value": true},
+			{"type": "show_notification", "notification": {"title": "Must Not Escape", "body": "Uncommitted event"}}
+		]
+	}
+	var runtime_events: Array = signal_zero_runtime.active_episode.get("events", [])
+	runtime_events.append(outbox_event)
+	signal_zero_runtime.active_episode["events"] = runtime_events
+	signal_zero_runtime.player_save_path = blocked_save_path
+	var outbox_failure := signal_zero_runtime.dispatch_event("ci_outbox_save_failure")
+	var outbox_flags: Dictionary = signal_zero_runtime.player_state.get_episode_progress("ep01_signal_zero").get("flags", {})
+	if str(outbox_failure.get("code", "")) != "persistence_failed" or not notification_outbox_hits.is_empty() or bool(outbox_flags.get("ci_outbox_flag", false)):
+		_fail("A notification escaped the side-effect outbox or event state survived a failed save.")
+		return
+	runtime_events.erase(outbox_event)
+	signal_zero_runtime.active_episode["events"] = runtime_events
+	print("EVENT_OUTBOX_SAVE_FAILURE_SUPPRESSION_OK")
+
 	signal_zero_runtime.player_save_path = blocked_save_path
 	var save_failure_command := {
 		"command_id": "save-failure-retry-001",
