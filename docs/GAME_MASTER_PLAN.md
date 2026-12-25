@@ -554,32 +554,25 @@ This section is a snapshot, not a claim that all listed code is complete or rele
 
 ### Phase 2 progress — persistence and command transaction hardening (2026-12-25)
 
-- `submit_command()` now checks both episode-progress persistence and the player save result. An accepted/pending command is not cached or reported as successful when the durable save fails.
-- Failed command commits restore the prior player snapshot and episode runtime snapshot; rejected commands also discard in-memory state mutations from a failed effect/event path.
-- Nested events and scheduled-event changes triggered during a command defer their save until the outer command reaches its commit boundary. This prevents a choice outcome event from being durably saved before the choice/payment command completes.
-- Standalone event dispatch now checks persistence results and restores the prior player/runtime snapshots when the event cannot be committed.
-- Failed temporary-save promotion now removes the abandoned temporary file.
-- Added a regression case that forces a save commit failure, verifies state rollback and a non-success result, then retries the same command ID after restoring the save path.
-- CI was triggered automatically for the Phase 2 commits. The regression is not considered verified until the latest head's full workflow completes successfully.
-- Added an in-memory post-commit side-effect queue for notification, call, typing, file-transfer, world/hacker, event-dispatch and selected UI presentation signals. Effects are flushed only after the owning command/event save succeeds; rejected/failed transactions discard the queue.
-- Call-system transaction snapshots now include the active call and remaining timer duration. Failed command/event commits restore the call state and re-arm the prior timer.
-- Scheduled-event timeout handling now removes the due schedule, applies its event, and persists both as one runtime transaction. A failed save restores the schedule and runtime/player/call state; a failed event consumes the malformed/failed due schedule without retaining partial effects.
-- Added a regression test that forces event persistence failure and verifies notification suppression plus state rollback.
-- Currency HUD values and the profile identifier now synchronize from authoritative player state after successful commits and save-slot loads. The drawer no longer displays a fabricated player identifier; it shows the saved identifier or NOT SET.
-- Important limitation: the side-effect queue is in-memory, not a durable transactional outbox. A process crash after the save succeeds but before queued UI effects are emitted can lose an ephemeral presentation effect. Consumers are not yet idempotent across process restarts. This is not exactly-once delivery and must not be described as a durable outbox.
-- Call state is still transient rather than persisted as player progress. Timer rollback is covered for synchronous commit failures, but process-death recovery for an active call is intentionally not implemented.
-- Save-service failure-injection tests now cover temporary-file open, backup rotation and final promotion. The full engine workflow passed these tests on commit afc4596cbca5dd7575712fdaaaf7309a1aae4195.
-- Premium-choice regression now verifies that failed persistence rolls back gems, choice history, outcome event, branch flag, messages and notification delivery; retrying the same command ID commits the whole choice and emits its notification once. This passed CI on commit 9253ea3f58a3faeec82f38f11ca9370002a3a20c.
-- Call-state rollback regression now verifies a failed incoming-call effect emits no call-state signal and leaves no active call; it passed CI on commit a347adcdd6e3bcd2a9e5cccb36d09cc772a45d94. The nested-outbox-drain correction passed CI on commit aa4fe3334015cfc7148f91bd89b498e861e48b37; the latest live-hacker UI queue adjustment is awaiting CI.
-- The in-memory side-effect queue is not durable across process death. Do not describe it as exactly-once or as a persistent outbox.
+- `submit_command()` checks episode-progress persistence and player-save results. Failed commits restore player state, episode progress, call state and staged presentation effects; a failed command ID remains retryable.
+- Nested events and scheduled-event changes share the owning command's persistence boundary. Standalone event dispatch also checks both persistence steps and rolls back on failure.
+- Save-service failure injection covers temporary-file open, backup rotation and final temporary-file promotion.
+- Premium-choice regression verifies that currency cost, choice history, outcome event, branch flags, messages and notification delivery commit together or roll back together.
+- Failed-event rollback coverage includes notification suppression, call replacement restoration, file-transfer status rollback, world-group mutation rollback and scheduled-event rollback.
+- Profile bio, cosmetic selection, notification preferences, subtitle preferences and analytics consent now pass through the durable `profile.customize` command. The UI restores its view from authoritative PlayerState after a failed save; the ConfigFile is a compatibility mirror, not the source of truth.
+- Currency HUD values, display name, profile identifier and bio synchronize from committed PlayerState.
+- Latest full Godot 4.3 validation passed on commit `a45709a53123ecd967e870de51bb9a1f4600b759`: [workflow run 51764700482](https://github.com/WAE-Nahiyan/NIGHTWIRE-Modern/actions/runs/51764700482). It passed parsing, startup, UI, engine transaction and world/hacker suites.
+- Current transaction guarantees cover synchronous persistence failures. The post-commit presentation queue is in-memory, not a durable outbox. Current in-game presentation effects (typing, call UI, banners and toast-style notifications) are intentionally ephemeral; durable story consequences and player-visible history must already be saved. Any future external effect that must survive process death requires a persisted outbox with stable IDs and idempotent consumers.
+- Active call state is transient. Synchronous rollback restores the previous call and timer, but process-death recovery for an active call is not implemented.
+- No APK/AAB was generated. Physical Android QA, production episode backend configuration and complete end-to-end story verification remain release gates.
 
 ### Immediate next priorities
-1. Verify the latest CI run including the call-state rollback regression.
-2. Audit all remaining direct UI state writes and command/event side effects against the transaction boundary.
-3. Add process-restart recovery only for side effects that product design requires to survive process death; use stable IDs and idempotent consumers if a persisted outbox is warranted.
-4. Continue incremental engine/UI separation and complete gameplay path.
-5. Finish package/backend configuration only when the endpoint contract is available.
-6. Keep APK export deferred until the complete-game gate.
+
+1. Build an end-to-end Signal Zero playthrough test from startup through a valid ending path, including save/reload and branch consequences.
+2. Audit the full first-episode UI path for remaining sample-only behavior, honest unavailable states and episode-authorized commands.
+3. Complete the production episode release-service contract only after the backend endpoint and server-side credentials are supplied.
+4. Keep Android packaging deferred until the complete-game verification gate passes and owner authorization is given.
+5. Enable GitHub branch protection/rulesets separately; the repository currently reports no branch protection on `main` or `engine-development`.
 
 ---
 
