@@ -28,11 +28,10 @@ There is no in-game manual “Add Episode” feature. New compatible episodes ar
 
 ## Validation and Android builds
 
-- GitHub Actions CI runs project parsing, startup checks, UI navigation tests, engine runtime tests, and world/hacker tests.
-- APK/AAB export is **manual-only** through the Android Preview workflow. Pushes and pull requests must not trigger Android exports.
-- Android packaging is for device testing, not a release declaration. Release packaging follows completion and device validation of the full game.
-
-To request a preview APK, open **Actions → Android Preview → Run workflow** on `engine-development`.
+- GitHub Actions runs Godot 4.3 headless project parsing, main-scene startup, UI navigation, engine runtime, and world/hacker smoke tests on relevant pushes to `engine-development`, pull requests targeting `main`, and manual test dispatch.
+- CI is test-only. It does not export APK or AAB artifacts.
+- Android packaging remains disabled until the complete-game verification gate passes and the owner explicitly authorizes release packaging.
+- Physical Android device QA is a required release gate; a successful headless test run is not device validation.
 
 ## Remaining work
 
@@ -40,12 +39,12 @@ To request a preview APK, open **Actions → Android Preview → Run workflow** 
 2. Complete the first episode's playable story flow, content, media, and ending paths.
 3. Resolve remaining runtime, save, accessibility, and Android-device issues through testing.
 4. Configure and verify the production episode release backend.
-5. Perform a manual Android build and test it on physical devices.
-6. Harden the project for release only after the full game is complete.
+5. Complete end-to-end verification with at least two distinct episode packages.
+6. Harden the project for release only after the full game is complete and owner authorization is given.
 
 ## Open in Godot
 
-1. Import this repository's `project.godot` in Godot 4.3 or a compatible Godot 4 release.
+1. Import this repository's `project.godot` in Godot 4.3.
 2. Run the project using the configured main scene.
 
 The repository is a clean rebuild and does not inherit code from `NIGHTWIRE-experimental-`.
