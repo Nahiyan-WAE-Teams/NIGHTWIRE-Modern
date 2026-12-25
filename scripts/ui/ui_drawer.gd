@@ -2,7 +2,7 @@ class_name NightwireUIDrawer
 extends RefCounted
 ## Settings drawer overlay, kept independent from screen construction.
 
-static func open(layer: CanvasLayer, viewport_width: float, close_action: Callable, toast_action: Callable) -> void:
+static func open(layer: CanvasLayer, viewport_width: float, close_action: Callable, toast_action: Callable, player_identifier: String = "") -> void:
 	for child in layer.get_children():
 		child.queue_free()
 
@@ -53,7 +53,8 @@ static func open(layer: CanvasLayer, viewport_width: float, close_action: Callab
 	avatar_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	avatar_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	avatar.add_child(avatar_label)
-	var player_id := NightwireUITheme.make_label("ID: la2E2l41BloXpe6RFWXKcGhAuD...", 11, Color("#FFFFFF"))
+	var identifier_text := player_identifier.strip_edges() if not player_identifier.strip_edges().is_empty() else "NOT SET"
+	var player_id := NightwireUITheme.make_label("ID: " + identifier_text, 11, Color("#FFFFFF"))
 	player_id.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	player_id.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	identity.add_child(player_id)
