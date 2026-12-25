@@ -1568,6 +1568,63 @@ func _run() -> void:
 		_fail("Corrupted primary save did not recover the previous valid generation.")
 		return
 	print("SAVE_BACKUP_RECOVERY_OK")
+
+	# Exercise each filesystem failure boundary independently.
+	var write_open_path := "user://engine_smoke/write_open_failure.json"
+	var write_open_temp_dir := ProjectSettings.globalize_path(write_open_path + ".tmp")
+	var write_open_dir_error := DirAccess.make_dir_recursive_absolute(write_open_temp_dir)
+	if write_open_dir_error != OK and write_open_dir_error != ERR_ALREADY_EXISTS:
+		_fail("Could not prepare the temporary-write open failure fixture.")
+		return
+	var write_open_failure := save_service.save_json(write_open_path, {"value": "new"})
+	if str(write_open_failure.get("code", "")) != "write_open_error":
+		_fail("Save service did not report a temporary-file open failure.")
+		return
+	DirAccess.remove_absolute(write_open_temp_dir)
+
+	var backup_failure_path := "user://engine_smoke/backup_rotation_failure.json"
+	var previous_save_file := FileAccess.open(backup_failure_path, FileAccess.WRITE)
+	if previous_save_file == null:
+		_fail("Could not prepare the previous save for backup-rotation failure testing.")
+		return
+	previous_save_file.store_string("{\"generation\":1}")
+	previous_save_file.close()
+	var backup_failure_dir := ProjectSettings.globalize_path(backup_failure_path + ".bak")
+	var backup_dir_error := DirAccess.make_dir_recursive_absolute(backup_failure_dir)
+	if backup_dir_error != OK and backup_dir_error != ERR_ALREADY_EXISTS:
+		_fail("Could not prepare the backup-rotation failure fixture.")
+		return
+	var backup_sentinel := FileAccess.open(backup_failure_path + ".bak/keep.txt", FileAccess.WRITE)
+	if backup_sentinel == null:
+		_fail("Could not protect the backup-rotation fixture directory.")
+		return
+	backup_sentinel.store_string("keep")
+	backup_sentinel.close()
+	var backup_rotation_failure := save_service.save_json(backup_failure_path, {"generation": 2})
+	var preserved_primary := FileAccess.open(backup_failure_path, FileAccess.READ)
+	var preserved_primary_text := preserved_primary.get_as_text() if preserved_primary != null else ""
+	if preserved_primary != null:
+		preserved_primary.close()
+	if str(backup_rotation_failure.get("code", "")) != "backup_error" or preserved_primary_text != "{\"generation\":1}":
+		_fail("Backup rotation failure damaged the last committed primary save.")
+		return
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(backup_failure_path + ".bak/keep.txt"))
+	DirAccess.remove_absolute(backup_failure_dir)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(backup_failure_path))
+
+	var promotion_failure_path := "user://engine_smoke/promotion_failure.json"
+	var promotion_failure_dir := ProjectSettings.globalize_path(promotion_failure_path)
+	var promotion_dir_error := DirAccess.make_dir_recursive_absolute(promotion_failure_dir)
+	if promotion_dir_error != OK and promotion_dir_error != ERR_ALREADY_EXISTS:
+		_fail("Could not prepare the temporary-file promotion failure fixture.")
+		return
+	var promotion_failure := save_service.save_json(promotion_failure_path, {"generation": 1})
+	if str(promotion_failure.get("code", "")) != "commit_error" or FileAccess.file_exists(promotion_failure_path + ".tmp"):
+		_fail("Temporary-file promotion failure was not reported or left an abandoned temporary file.")
+		return
+	DirAccess.remove_absolute(promotion_failure_dir)
+	print("SAVE_WRITE_OPEN_BACKUP_ROTATION_AND_PROMOTION_FAILURES_OK")
+
 	if str(save_service.save_json("", {}).get("code", "")) != "invalid_path":
 		_fail("Save service accepted an empty path.")
 		return
