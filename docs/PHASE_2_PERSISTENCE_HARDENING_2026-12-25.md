@@ -78,7 +78,8 @@ The queue is **in-memory only**. It is not persisted as a transactional outbox a
 - The save-failure and premium-choice regressions passed the full CI workflow on commit afc4596cbca5dd7575712fdaaaf7309a1aae4195: [workflow run 51730203325](https://github.com/WAE-Nahiyan/NIGHTWIRE-Modern/actions/runs/51730203325).
 - A further test adds an incoming-call effect to the failed-event fixture and verifies that neither call-state signals nor an active call survive the failed commit. It passed the full CI workflow on commit a347adcdd6e3bcd2a9e5cccb36d09cc772a45d94: [workflow run 51730299100](https://github.com/WAE-Nahiyan/NIGHTWIRE-Modern/actions/runs/51730299100).
 
-- The outbox drain now continues until nested trigger events have also drained their queued effects; this prevents follow-up notifications from remaining stranded when a call-state effect triggers another event. This last queue-drain correction is awaiting CI on the current code head.
+- The outbox drain now continues until nested trigger events have also drained their queued effects; this prevents follow-up notifications from remaining stranded when a call-state effect triggers another event. It passed CI on commit aa4fe3334015cfc7148f91bd89b498e861e48b37: [workflow run 51730471370](https://github.com/WAE-Nahiyan/NIGHTWIRE-Modern/actions/runs/51730471370).
+- A final direct live-hacker UI presentation call was moved into the same post-commit queue. Its latest code commit is awaiting CI.
 
 ## Additional UI state synchronization
 
