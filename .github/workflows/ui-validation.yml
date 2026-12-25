@@ -1,8 +1,25 @@
 name: NIGHTWIRE validation
 
 on:
-  # Validate when a PR is first opened or made ready, not on every commit.
-  # Milestone checks are started manually with workflow_dispatch.
+  push:
+    branches: [engine-development]
+    paths:
+      - 'scripts/**'
+      - 'tests/**'
+      - 'episodes/**'
+      - 'scenes/**'
+      - 'assets/**'
+      - 'addons/**'
+      - '**/*.gd'
+      - '**/*.json'
+      - '**/*.tscn'
+      - '**/*.tres'
+      - '**/*.godot'
+      - '**/*.gdshader'
+      - '**/*.cfg'
+      - 'project.godot'
+      - 'export_presets.cfg'
+      - '.github/workflows/**'
   pull_request:
     branches: [main]
     types: [opened, reopened, ready_for_review, synchronize]
@@ -58,7 +75,7 @@ jobs:
           if grep -E 'SCRIPT ERROR:|ERROR:' /tmp/nightwire-parse.log; then exit 1; fi
 
       - name: Smoke-test main scene startup
-        if: github.event_name == 'pull_request' || inputs.suite == 'full' || inputs.suite == 'project'
+        if: github.event_name == 'pull_request' || github.event_name == 'push' || inputs.suite == 'full' || inputs.suite == 'project'
         run: |
           set -o pipefail
           godot --headless --path . --quit-after 180 2>&1 | tee /tmp/nightwire-startup.log
@@ -66,7 +83,7 @@ jobs:
           grep -q 'run/main_scene="res://scenes/main.tscn"' project.godot
 
       - name: Exercise every UI screen and core interactions
-        if: github.event_name == 'pull_request' || inputs.suite == 'full' || inputs.suite == 'ui'
+        if: github.event_name == 'pull_request' || github.event_name == 'push' || inputs.suite == 'full' || inputs.suite == 'ui'
         run: |
           set -o pipefail
           godot --headless --path . --script res://tests/ui_navigation_smoke.gd --quit-after 6000 2>&1 | tee /tmp/nightwire-ui-smoke.log
@@ -75,7 +92,7 @@ jobs:
           if grep -E 'SCRIPT ERROR:|ERROR:' /tmp/nightwire-ui-smoke.log | grep -v 'resources still in use at exit'; then exit 1; fi
 
       - name: Exercise episode runtime, state, conditions and transactions
-        if: github.event_name == 'pull_request' || inputs.suite == 'full' || inputs.suite == 'engine'
+        if: github.event_name == 'pull_request' || github.event_name == 'push' || inputs.suite == 'full' || inputs.suite == 'engine'
         run: |
           set -o pipefail
           godot --headless --path . --script res://tests/engine_runtime_smoke.gd --quit-after 6000 2>&1 | tee /tmp/nightwire-engine-smoke.log
@@ -83,11 +100,9 @@ jobs:
           if grep -E 'SCRIPT ERROR:|ERROR:' /tmp/nightwire-engine-smoke.log; then exit 1; fi
 
       - name: Exercise episode-driven world and hacker NPC
-        if: github.event_name == 'pull_request' || inputs.suite == 'full' || inputs.suite == 'world'
+        if: github.event_name == 'pull_request' || github.event_name == 'push' || inputs.suite == 'full' || inputs.suite == 'world'
         run: |
           set -o pipefail
           godot --headless --path . --script res://tests/world_director_smoke.gd --quit-after 1200 2>&1 | tee /tmp/nightwire-world-smoke.log
           grep -q 'NIGHTWIRE_WORLD_DIRECTOR_TEST: PASS' /tmp/nightwire-world-smoke.log
           if grep -E 'SCRIPT ERROR:|ERROR:' /tmp/nightwire-world-smoke.log; then exit 1; fi
-
-# Android preview APK exports run in android-preview.yml after engine and world smoke validation.
