@@ -1151,10 +1151,13 @@ func _flush_deferred_side_effects() -> void:
 	if _flushing_side_effects or _persistence_deferred:
 		return
 	_flushing_side_effects = true
-	var pending := _deferred_side_effects.duplicate(true)
-	_deferred_side_effects.clear()
-	for entry in pending:
-		_dispatch_side_effect(entry)
+	# A delivered call-state effect may dispatch a follow-up episode event,
+	# which can append more effects. Drain until nested transactions are empty.
+	while not _deferred_side_effects.is_empty():
+		var pending := _deferred_side_effects.duplicate(true)
+		_deferred_side_effects.clear()
+		for entry in pending:
+			_dispatch_side_effect(entry)
 	_flushing_side_effects = false
 
 func _dispatch_side_effect(entry: Dictionary) -> void:
