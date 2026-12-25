@@ -64,12 +64,12 @@ The queue is **in-memory only**. It is not persisted as a transactional outbox a
 
 ## Remaining work — do not call this fully atomic yet
 
-1. Add save-service failure-injection coverage for write-open, backup rotation and temporary-file promotion.
-2. Add premium-choice regression coverage proving currency cost, choice history, outcome effects and resulting messages commit together.
-3. Test rollback after each effect type, including call replacement, world mutation, file transfer creation/update and scheduled-event changes.
-4. Decide which player-visible effects must survive process death. If any must, introduce a persisted outbox with stable IDs and idempotent consumers; do not persist ephemeral UI effects by default.
-5. Audit remaining direct UI state writes and bind all currency/profile displays to authoritative player state.
-6. Verify the latest full CI workflow on the final code head and perform physical Android QA later.
+1. Verify the latest full CI run after the call-replacement rollback regression on the final code head.
+2. Perform physical Android QA later; headless CI is not device validation.
+
+### Process-death side-effect policy
+
+In-game presentation effects (typing indicators, transient banners, call-ring UI and toast-style notifications) are ephemeral. Durable story consequences, message history, player choices, inventory, currency and transfer state must be committed to player/episode saves before presentation effects are released. A persisted outbox is not required for those ephemeral UI effects. If a future feature introduces an external side effect that must survive process death (for example, OS-level notifications or a remote delivery), implement a persisted outbox with stable IDs and idempotent consumers before enabling it.
 
 ## Additional regression coverage added
 
@@ -86,6 +86,10 @@ The queue is **in-memory only**. It is not persisted as a transactional outbox a
 ## Additional UI state synchronization
 
 - Added a runtime player_state_committed signal after successful command/event commits.
+- Profile bio, cosmetic selection, notification preferences, subtitle preferences and analytics consent now use the durable `profile.customize` command instead of direct UI writes to PlayerState.
+- The UI restores its displayed profile/preferences from the authoritative PlayerState snapshot when a customization save fails. The ConfigFile is retained only as a compatibility mirror.
+- Added regression coverage for successful profile customization and rollback when the player save cannot be committed. The full CI run on commit `bf120a256b6fe06c2cebcc4d5fca4d774f7a014e` passed all suites: [workflow run 51764595605](https://github.com/WAE-Nahiyan/NIGHTWIRE-Modern/actions/runs/51764595605).
+- Added a further regression for restoring an existing outgoing call after an incoming-call effect replaces it during a failed event commit. CI for commit `a45709a53123ecd967e870de51bb9a1f4600b759` is in progress.
 - Main UI now synchronizes coins, gems, display name, profile identifier and bio from the authoritative player-state snapshot.
 - The currency HUD refreshes on relevant screens after committed state changes.
 - The settings drawer receives the saved profile identifier. When none is configured, it displays NOT SET rather than a fabricated identifier.
