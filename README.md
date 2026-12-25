@@ -4,7 +4,7 @@ A cinematic interactive mystery game by **WAE STUDIO (We Are Everything)**.
 
 ## Current development state
 
-NIGHTWIRE is being built in Godot 4.3 with GDScript. The active development branch is `engine-development`; the protected main branch is not the working branch.
+NIGHTWIRE is being built in Godot 4.3 with GDScript. The active development branch is `engine-development`; `main` is the release branch and is not the working branch. GitHub currently reports that neither branch has branch protection enabled.
 
 The current build contains:
 
