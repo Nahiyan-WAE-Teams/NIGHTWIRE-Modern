@@ -552,6 +552,18 @@ This section is a snapshot, not a claim that all listed code is complete or rele
 - A previous file-transfer pending-state correction was part of recent development context; its current full regression status must be verified by tests, not assumed from this document.
 - Profile display-name editor, WebFox query validation and other UI refinements are recorded in the UI specification. Re-check current code/tests before treating each as verified.
 
+### Phase 2 progress — persistence and command transaction hardening (2026-12-25)
+
+- `submit_command()` now checks both episode-progress persistence and the player save result. An accepted/pending command is not cached or reported as successful when the durable save fails.
+- Failed command commits restore the prior player snapshot and episode runtime snapshot; rejected commands also discard in-memory state mutations from a failed effect/event path.
+- Nested events and scheduled-event changes triggered during a command defer their save until the outer command reaches its commit boundary. This prevents a choice outcome event from being durably saved before the choice/payment command completes.
+- Standalone event dispatch now checks persistence results and restores the prior player/runtime snapshots when the event cannot be committed.
+- Failed temporary-save promotion now removes the abandoned temporary file.
+- Added a regression case that forces a save commit failure, verifies state rollback and a non-success result, then retries the same command ID after restoring the save path.
+- CI was triggered automatically for the Phase 2 commits. The regression is not considered verified until the latest head's full workflow completes successfully.
+- Remaining transaction limitation: runtime/UI side effects such as emitted notifications, call transitions, world signals and file-transfer signals are not yet staged in a durable outbox. Restoring player/runtime data cannot retract a signal already emitted or undo every external timer/state transition. Phase 2 must add deferred side-effect dispatch/compensation and effect-batch rollback coverage before claiming full atomicity.
+- Remaining save-service coverage: test write-open, backup-rotation and commit-promotion failures independently, and verify recovery behavior after each failure.
+
 ### Immediate next priorities
 1. Re-run CI and engine/UI tests on the current development head.
 2. Review the current engine modules against the contract; distinguish implemented, partially implemented, stubbed and untested behavior.
