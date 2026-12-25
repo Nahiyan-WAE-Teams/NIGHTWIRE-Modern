@@ -13,7 +13,8 @@
     "map": "excluded",
     "shop": "unlocked",
     "puzzle": "excluded",
-    "apps": "excluded"
+    "apps": "excluded",
+    "achievements": "unlocked"
   },
   "player_profile": {
     "identifier": "PLAYER",
