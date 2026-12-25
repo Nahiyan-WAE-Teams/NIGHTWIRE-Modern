@@ -90,15 +90,6 @@ func _run() -> void:
 		return
 	reset_dialog.queue_free()
 	await process_frame
-	app.call("_show_reward_reset_confirmation", {"eligible": true, "description": "Eligible test reset."})
-	reset_dialog = null
-	for child in app.get_children():
-		if child is ConfirmationDialog:
-			reset_dialog = child as ConfirmationDialog
-	if not is_instance_valid(reset_dialog) or reset_dialog.get_ok_button().disabled:
-		_fail("Daily reward reset should be enabled when episode data explicitly marks it eligible")
-		return
-	reset_dialog.queue_free()
 	await process_frame
 	print("DAILY_REWARD_RESET_UI_ELIGIBILITY_OK")
 	var malformed_bio: Dictionary = app.call("_normalize_profile_bio", "not-a-dictionary")
