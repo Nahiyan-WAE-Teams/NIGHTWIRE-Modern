@@ -1793,7 +1793,9 @@ func _build_customize(body: VBoxContainer) -> void:
 					selected_frame = index
 				else:
 					selected_background = index
-				_save_profile_preferences()
+				if not _save_profile_preferences():
+					show_screen("customize")
+					return
 				show_screen("customize")
 			)
 			tile.custom_minimum_size = Vector2(0, 132 if customize_tab == "AVATAR" else 180)
@@ -1837,7 +1839,9 @@ func _save_player_display_name(raw_name: String) -> void:
 		_toast(str(result.get("message", "Display name could not be saved.")))
 		return
 	player_profile_data["name"] = clean_name
-	_save_profile_preferences()
+	if not _save_profile_preferences():
+		_toast("Profile preferences could not be saved.")
+		return
 	show_screen("customize")
 	_toast("Display name saved.")
 
@@ -1850,7 +1854,9 @@ func _save_own_profile_panel(raw_title: String, raw_content: String) -> void:
 		clean_content = clean_content.substr(0, 280)
 	profile_bio["own_panel_title"] = clean_title.substr(0, 32)
 	profile_bio["own_panel_content"] = clean_content
-	_save_profile_preferences()
+	if not _save_profile_preferences():
+		_toast("Your profile panel could not be saved.")
+		return
 	show_screen("customize")
 	_toast("Your profile panel was saved.")
 
@@ -1881,9 +1887,12 @@ func _edit_bio_field(key: String, placeholder: String) -> void:
 	dialog.add_child(editor)
 	dialog.confirmed.connect(func():
 		profile_bio[key] = editor.text.strip_edges()
-		_save_profile_preferences()
-		show_screen("customize")
+		var saved := _save_profile_preferences()
 		dialog.queue_free()
+		if not saved:
+			_toast("Profile field could not be saved.")
+			return
+		show_screen("customize")
 	)
 	dialog.canceled.connect(func(): dialog.queue_free())
 	add_child(dialog)
@@ -3993,8 +4002,11 @@ func _show_notification_permission_dialog() -> void:
 	add_child(dialog)
 	dialog.confirmed.connect(func():
 		achievement_notifications_enabled = not achievement_notifications_enabled
-		_save_profile_preferences()
+		var saved := _save_profile_preferences()
 		dialog.queue_free()
+		if not saved:
+			_toast("Notification preference could not be saved.")
+			return
 		if current_screen in ["profile", "settings"]:
 			show_screen(current_screen)
 		_toast("Achievement notification preference saved.")
@@ -4011,8 +4023,11 @@ func _show_subtitle_toggle() -> void:
 	add_child(dialog)
 	dialog.confirmed.connect(func():
 		subtitles_enabled = not subtitles_enabled
-		_save_profile_preferences()
+		var saved := _save_profile_preferences()
 		dialog.queue_free()
+		if not saved:
+			_toast("Subtitle preference could not be saved.")
+			return
 		show_screen("settings")
 		_toast("Subtitle preference saved. Episode playback will respect this setting.")
 	)
