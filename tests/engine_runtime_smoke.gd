@@ -372,6 +372,30 @@ func _run() -> void:
 		return
 	signal_zero_runtime.player_state.set_display_name(original_player_name)
 	print("COMMAND_SAVE_FAILURE_ROLLBACK_AND_RETRY_OK")
+	var original_profile_snapshot: Dictionary = signal_zero_runtime.player_state.snapshot()
+	var profile_customization_command := signal_zero_runtime.make_command("profile.customize", {
+		"bio": {"status": "Investigator", "own_panel_title": "CASE FILES", "own_panel_content": "Evidence notes stay private."},
+		"avatar_id": 1,
+		"frame_id": 2,
+		"background_id": 3,
+		"preferences": {"notifications": true, "subtitles": true, "analytics_consent_decided": true, "analytics_allowed": false}
+	})
+	signal_zero_runtime.player_save_path = blocked_save_path
+	var failed_profile_customization := signal_zero_runtime.submit_command(profile_customization_command)
+	var profile_after_failed_customization: Dictionary = signal_zero_runtime.player_state.snapshot()
+	if str(failed_profile_customization.get("code", "")) != "persistence_failed" or profile_after_failed_customization.get("profile", {}) != original_profile_snapshot.get("profile", {}) or profile_after_failed_customization.get("preferences", {}) != original_profile_snapshot.get("preferences", {}):
+		_fail("A failed profile customization save did not roll back profile fields, cosmetics and preferences.")
+		return
+	signal_zero_runtime.player_save_path = "user://saves/player_state.json"
+	var saved_profile_customization := signal_zero_runtime.submit_command(profile_customization_command)
+	var committed_profile: Dictionary = signal_zero_runtime.player_state.get_value("profile", {})
+	var committed_preferences: Dictionary = signal_zero_runtime.player_state.get_value("preferences", {})
+	if str(saved_profile_customization.get("status", "")) != "accepted" or str(committed_profile.get("bio", {}).get("status", "")) != "Investigator" or int(committed_profile.get("avatar_id", -1)) != 1 or int(committed_profile.get("frame_id", -1)) != 2 or int(committed_profile.get("background_id", -1)) != 3 or not bool(committed_preferences.get("notifications", false)) or not bool(committed_preferences.get("subtitles", false)):
+		_fail("A valid profile customization command did not commit all profile and preference fields.")
+		return
+	signal_zero_runtime.player_state.reset(original_profile_snapshot)
+	signal_zero_runtime.save_player()
+	print("PROFILE_CUSTOMIZATION_COMMAND_ATOMIC_SAVE_OK")
 	var maya_choice := signal_zero_runtime.submit_command(signal_zero_runtime.make_command("choice.submit", {
 		"conversation_id": "maya_chat",
 		"prompt_id": "maya_first_response",
