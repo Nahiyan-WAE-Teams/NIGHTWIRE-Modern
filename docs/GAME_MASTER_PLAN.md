@@ -537,7 +537,7 @@ This section is a snapshot, not a claim that all listed code is complete or rele
 
 - Repository: `WAE-Nahiyan/NIGHTWIRE-Modern`.
 - Active development branch: `engine-development`.
-- Phase 1 audit baseline: `fcffed53a65099c5fc0aaadc994ce4d12f2166cf`; post-audit hardening snapshot before this documentation update: `5459fce10f1435982aea8203f5506e0bdf144b61`.
+- Phase 1 audit baseline: `fcffed53a65099c5fc0aaadc994ce4d12f2166cf`; post-audit CI/UI hardening snapshot: `78d78db47a84c6210150b8761f7291d7e8c534e9`.
 - `main` was separately inspected at `e4fd338c2079669e0d95fe94224e08ef7c7a7b47`; do not modify it for this plan. GitHub branch metadata reports `protected: false` for both `main` and `engine-development`; required status checks are not enforced. The prior claim that `main` was protected was incorrect. Enable branch protection/rulesets in repository settings before relying on that safeguard.
 - Other existing branches include `engine-runtime`, `feature/episode-driven-world-and-hacker` and `ui-completion`. Do not merge or switch branches without reviewing their current state.
 - Godot project configuration and Android export preset exist.
