@@ -50,7 +50,7 @@ The first episode is playable end-to-end and its save/reload path is covered by 
 - Added runtime regression coverage for locked eligibility, reward payload, duplicate claim rejection and save/reload.
 - Added UI regression coverage for a condition-ready claim, currency grant and claimed-state refresh.
 
-**Validation status:** GitHub Actions is running against the latest branch commit. Do not mark this integration validated until the runtime and UI suites both pass.
+**Validation status:** Full GitHub Actions run [51766263702](https://github.com/WAE-Nahiyan/NIGHTWIRE-Modern/actions/runs/51766263702) passed on commit `542ede2619c63f856351625057884054a5e10b2d`. Project parse, startup, UI navigation and interactions, runtime/state/transaction tests, Signal Zero end-to-end save/reload, and world/hacker tests all passed.
 
 **Remaining requirement:** Physical Android interaction QA and balance review of achievement rewards before release.
 
