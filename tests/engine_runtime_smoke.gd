@@ -291,14 +291,17 @@ func _run() -> void:
 	# Visible effects are held in the runtime outbox until the event's state
 	# and player save have committed successfully.
 	var notification_outbox_hits: Array = []
+	var call_state_outbox_hits: Array = []
 	signal_zero_runtime.notification_requested.connect(func(data: Dictionary): notification_outbox_hits.append(data))
+	signal_zero_runtime.call_state_changed.connect(func(state: String, data: Dictionary): call_state_outbox_hits.append(state))
 	var outbox_event := {
 		"id": "ci_outbox_save_failure",
 		"condition": true,
 		"complete_on_dispatch": true,
 		"effects": [
 			{"type": "set_flag", "flag_id": "ci_outbox_flag", "value": true},
-			{"type": "show_notification", "notification": {"title": "Must Not Escape", "body": "Uncommitted event"}}
+			{"type": "show_notification", "notification": {"title": "Must Not Escape", "body": "Uncommitted event"}},
+			{"type": "present_call", "call": {"direction": "character_to_player", "number": "Mara", "ring_timeout_seconds": 60.0}}
 		]
 	}
 	var runtime_events: Array = signal_zero_runtime.active_episode.get("events", [])
@@ -307,8 +310,8 @@ func _run() -> void:
 	signal_zero_runtime.player_save_path = blocked_save_path
 	var outbox_failure := signal_zero_runtime.dispatch_event("ci_outbox_save_failure")
 	var outbox_flags: Dictionary = signal_zero_runtime.player_state.get_episode_progress("ep01_signal_zero").get("flags", {})
-	if str(outbox_failure.get("code", "")) != "persistence_failed" or not notification_outbox_hits.is_empty() or bool(outbox_flags.get("ci_outbox_flag", false)):
-		_fail("A notification escaped the side-effect outbox or event state survived a failed save.")
+	if str(outbox_failure.get("code", "")) != "persistence_failed" or not notification_outbox_hits.is_empty() or not call_state_outbox_hits.is_empty() or signal_zero_runtime.call_system.is_call_active() or bool(outbox_flags.get("ci_outbox_flag", false)):
+		_fail("A notification/call escaped the side-effect outbox or event state survived a failed save.")
 		return
 	runtime_events.erase(outbox_event)
 	signal_zero_runtime.active_episode["events"] = runtime_events
