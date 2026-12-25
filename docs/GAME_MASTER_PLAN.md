@@ -570,7 +570,7 @@ This section is a snapshot, not a claim that all listed code is complete or rele
 - Call state is still transient rather than persisted as player progress. Timer rollback is covered for synchronous commit failures, but process-death recovery for an active call is intentionally not implemented.
 - Save-service failure-injection tests now cover temporary-file open, backup rotation and final promotion. The full engine workflow passed these tests on commit afc4596cbca5dd7575712fdaaaf7309a1aae4195.
 - Premium-choice regression now verifies that failed persistence rolls back gems, choice history, outcome event, branch flag, messages and notification delivery; retrying the same command ID commits the whole choice and emits its notification once. This passed CI on commit 9253ea3f58a3faeec82f38f11ca9370002a3a20c.
-- Call-state rollback regression now verifies a failed incoming-call effect emits no call-state signal and leaves no active call; it passed CI on commit a347adcdd6e3bcd2a9e5cccb36d09cc772a45d94. A subsequent nested-outbox-drain correction is awaiting CI on the current code head.
+- Call-state rollback regression now verifies a failed incoming-call effect emits no call-state signal and leaves no active call; it passed CI on commit a347adcdd6e3bcd2a9e5cccb36d09cc772a45d94. The nested-outbox-drain correction passed CI on commit aa4fe3334015cfc7148f91bd89b498e861e48b37; the latest live-hacker UI queue adjustment is awaiting CI.
 - The in-memory side-effect queue is not durable across process death. Do not describe it as exactly-once or as a persistent outbox.
 
 ### Immediate next priorities
