@@ -38,6 +38,8 @@ var _command_sequence := 0
 var _dispatching_events: Dictionary = {}
 var player_save_path := "user://saves/player_state.json"
 var _persistence_deferred := false
+var _deferred_side_effects: Array[Dictionary] = []
+var _flushing_side_effects := false
 
 func _ready() -> void:
 	scheduler = NightwireEventScheduler.new()
@@ -205,6 +207,8 @@ func submit_command(command: Dictionary) -> Dictionary:
 	# Nested event/scheduler handlers defer writes until the command is complete.
 	var previous_player_state := player_state.snapshot()
 	var previous_runtime_state := runtime_state.duplicate(true)
+	var previous_call_state := call_system.transaction_snapshot() if is_instance_valid(call_system) else {}
+	_deferred_side_effects.clear()
 	_persistence_deferred = true
 	var result := command_router.route(command, self)
 	_persistence_deferred = false
@@ -214,6 +218,9 @@ func submit_command(command: Dictionary) -> Dictionary:
 		if str(progress_result.get("status", "")) != "accepted" or str(save_result.get("status", "")) != "accepted":
 			player_state.reset(previous_player_state)
 			runtime_state = previous_runtime_state
+			if is_instance_valid(call_system):
+				call_system.restore_transaction_snapshot(previous_call_state)
+			_deferred_side_effects.clear()
 			if not active_episode.is_empty():
 				world_director.configure_episode(active_episode, runtime_state)
 				runtime_state.merge(world_director.snapshot(), true)
@@ -227,11 +234,16 @@ func submit_command(command: Dictionary) -> Dictionary:
 		# executed effect batch or a nested event.
 		player_state.reset(previous_player_state)
 		runtime_state = previous_runtime_state
+		if is_instance_valid(call_system):
+			call_system.restore_transaction_snapshot(previous_call_state)
+		_deferred_side_effects.clear()
 		if not active_episode.is_empty():
 			world_director.configure_episode(active_episode, runtime_state)
 			runtime_state.merge(world_director.snapshot(), true)
 			_restore_scheduled_events()
 	_processed_commands[command_id] = result.duplicate(true)
+	if str(result.get("status", "")) in ["accepted", "pending"]:
+		_flush_deferred_side_effects()
 	command_resolved.emit(command_id, result)
 	return result
 
@@ -269,7 +281,9 @@ func dispatch_event(event_id: String, event_payload: Dictionary = {}) -> Diction
 	var owns_persistence_boundary := not _persistence_deferred
 	var previous_player_state := player_state.snapshot() if owns_persistence_boundary else {}
 	var previous_runtime_state := runtime_state.duplicate(true) if owns_persistence_boundary else {}
+	var previous_call_state := call_system.transaction_snapshot() if owns_persistence_boundary and is_instance_valid(call_system) else {}
 	if owns_persistence_boundary:
+		_deferred_side_effects.clear()
 		_persistence_deferred = true
 	_dispatching_events[event_id] = true
 	var result := effect_executor.apply_all(event_data.get("effects", []), self)
@@ -290,13 +304,18 @@ func dispatch_event(event_id: String, event_payload: Dictionary = {}) -> Diction
 		if str(result.get("status", "")) != "accepted":
 			player_state.reset(previous_player_state)
 			runtime_state = previous_runtime_state
+			if is_instance_valid(call_system):
+				call_system.restore_transaction_snapshot(previous_call_state)
+			_deferred_side_effects.clear()
 			if not active_episode.is_empty():
 				world_director.configure_episode(active_episode, runtime_state)
 				runtime_state.merge(world_director.snapshot(), true)
 				_restore_scheduled_events()
 		else:
 			_restore_scheduled_events()
-	event_dispatched.emit(event_id, result)
+			_queue_side_effect("event_dispatched", {"event_id": event_id, "result": result})
+	else:
+		_queue_side_effect("event_dispatched", {"event_id": event_id, "result": result})
 	return result
 
 func schedule_event(event_id: String, delay_seconds: float, payload: Dictionary = {}) -> bool:
@@ -580,7 +599,7 @@ func _command_cancel_file_transfer(payload: Dictionary) -> Dictionary:
 	var transfer_id := str(payload.get("transfer_id", ""))
 	var result := file_transfer_system.cancel_transfer(player_state, transfer_id)
 	if str(result.get("status", "")) == "accepted":
-		file_transfer_updated.emit(transfer_id, "cancelled", {"cancelled": true})
+		_queue_side_effect("file_transfer_updated", {"transfer_id": transfer_id, "status": "cancelled", "details": {"cancelled": true}})
 		_dispatch_trigger("on_file_transfer_cancelled", {"transfer_id": transfer_id})
 	return result
 
@@ -589,7 +608,7 @@ func _command_retry_file_transfer(payload: Dictionary) -> Dictionary:
 	var result := file_transfer_system.retry_transfer(player_state, transfer_id)
 	if str(result.get("status", "")) == "accepted":
 		var transfer: Dictionary = result.get("data", {})
-		file_transfer_updated.emit(transfer_id, "pending", {"attempt_count": int(transfer.get("attempt_count", 1)), "retry": true})
+		_queue_side_effect("file_transfer_updated", {"transfer_id": transfer_id, "status": "pending", "details": {"attempt_count": int(transfer.get("attempt_count", 1)), "retry": true}})
 		_dispatch_trigger("on_file_transfer_retried", {"transfer_id": transfer_id, "attempt_count": int(transfer.get("attempt_count", 1))})
 	return result
 
@@ -611,7 +630,7 @@ func _command_request_call(payload: Dictionary) -> Dictionary:
 		var call_result := call_system.start_outgoing(contact) if is_instance_valid(call_system) else _reject("call_system_unavailable", "Call system is unavailable.")
 		if str(call_result.get("status", "")) != "pending":
 			return call_result
-		call_requested.emit(contact.duplicate(true))
+		_queue_side_effect("call_requested", {"contact": contact.duplicate(true)})
 		_dispatch_trigger("on_call_requested", contact)
 		return call_result
 	return _reject("call_contact_not_found", "Call contact is not configured.")
@@ -741,15 +760,13 @@ func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 			return _accept()
 		"show_notification":
 			var notification: Dictionary = effect.get("notification", {}).duplicate(true)
-			notification_requested.emit(notification)
+			_queue_side_effect("notification", {"notification": notification})
 			return _accept()
 		"start_typing":
-			if is_instance_valid(ui_root) and ui_root.has_method("present_episode_typing_event"):
-				ui_root.call("present_episode_typing_event", effect.get("event", {}).duplicate(true))
+			_queue_ui_method("present_episode_typing_event", [effect.get("event", {}).duplicate(true)])
 			return _accept()
 		"stop_typing":
-			if is_instance_valid(ui_root) and ui_root.has_method("stop_episode_typing_event"):
-				ui_root.call("stop_episode_typing_event", str(effect.get("participant_id", "")))
+			_queue_ui_method("stop_episode_typing_event", [str(effect.get("participant_id", ""))])
 			return _accept()
 		"schedule_event":
 			var scheduled := schedule_event(str(effect.get("event_id", "")), float(effect.get("delay_seconds", 0.0)), effect.get("payload", {}))
@@ -773,7 +790,7 @@ func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 					call_system.record_character_to_character(call_data)
 			else:
 				return _reject("invalid_call_direction", "Episode call direction is invalid.")
-			call_requested.emit(call_data)
+			_queue_side_effect("call_requested", {"contact": call_data})
 			return _accept()
 		"end_call":
 			if is_instance_valid(call_system) and call_system.is_call_active():
@@ -784,7 +801,7 @@ func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 			var transfer_result := file_transfer_system.create_episode_transfer(active_episode, player_state, transfer_request, condition_evaluator, _build_condition_context())
 			if str(transfer_result.get("status", "")) == "pending":
 				var created_transfer: Dictionary = transfer_result.get("data", {})
-				file_transfer_created.emit(created_transfer.duplicate(true))
+				_queue_side_effect("file_transfer_created", {"transfer": created_transfer.duplicate(true)})
 				_dispatch_trigger("on_file_transfer_created", created_transfer)
 			return transfer_result
 		"update_file_transfer":
@@ -793,7 +810,7 @@ func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 			var transfer_details: Dictionary = effect.get("details", {})
 			var transfer_result := file_transfer_system.update_transfer_status(player_state, transfer_id, transfer_status, transfer_details)
 			if str(transfer_result.get("status", "")) == "accepted":
-				file_transfer_updated.emit(transfer_id, transfer_status, transfer_details.duplicate(true))
+				_queue_side_effect("file_transfer_updated", {"transfer_id": transfer_id, "status": transfer_status, "details": transfer_details.duplicate(true)})
 				_dispatch_trigger("on_file_transfer_" + transfer_status, {"transfer_id": transfer_id, "status": transfer_status})
 			return transfer_result
 		"world_action", "hacker_action":
@@ -814,25 +831,22 @@ func _apply_effect_internal(effect: Dictionary) -> Dictionary:
 					var destination_id := str(result_data.get("delivery_conversation_id", ""))
 					if not destination_id.is_empty():
 						_append_hacker_message(destination_id, actor_id, _format_hacker_intelligence(action_type, result_data), result_data)
-					if is_instance_valid(ui_root) and ui_root.has_method("present_hacker_intelligence"):
-						ui_root.call_deferred("present_hacker_intelligence", result_data)
+					_queue_ui_method("present_hacker_intelligence", [result_data])
 				elif action_type in ["hacker.send_message", "hacker.guide"]:
 					var action_data: Dictionary = result_data.get("action", {})
 					var message_value: Variant = action_data.get("message", {})
 					var message_text := str(message_value.get("text", "") if message_value is Dictionary else message_value)
 					var destination_id := str(action_data.get("conversation_id", result_data.get("delivery_conversation_id", "")))
 					_append_hacker_message(destination_id, actor_id, message_text, {})
-					if is_instance_valid(ui_root) and ui_root.has_method("present_hacker_intelligence"):
-						ui_root.call_deferred("present_hacker_intelligence", {"actor_id": actor_id, "delivery_conversation_id": destination_id})
+					_queue_ui_method("present_hacker_intelligence", [{"actor_id": actor_id, "delivery_conversation_id": destination_id}])
 				elif action_type == "hacker.notify":
-					notification_requested.emit(result_data.get("action", {}).get("notification", {}))
+					_queue_side_effect("notification", {"notification": result_data.get("action", {}).get("notification", {})})
 			return world_result
 		"unlock_feature":
 			var features: Dictionary = runtime_state.get("features", {})
 			features[str(effect.get("feature_id", ""))] = "unlocked"
 			runtime_state["features"] = features
-			if is_instance_valid(ui_root) and ui_root.has_method("configure_episode_features"):
-				ui_root.call("configure_episode_features", features)
+			_queue_ui_method("configure_episode_features", [features.duplicate(true)])
 			return _accept()
 		"complete_reward":
 			var reward_event_id := "reward:" + str(effect.get("reward_id", ""))
@@ -1050,14 +1064,18 @@ func _on_scheduled_event_due(event_id: String, payload: Dictionary) -> void:
 	dispatch_event(event_id, payload)
 
 func _on_world_changed(change_type: String, entity_id: String, data: Dictionary) -> void:
-	world_changed.emit(change_type, entity_id, data.duplicate(true))
-	if is_instance_valid(ui_root) and ui_root.has_method("on_world_changed"):
-		ui_root.call("on_world_changed", change_type, entity_id, data.duplicate(true))
+	_queue_side_effect("world_changed", {"change_type": change_type, "entity_id": entity_id, "data": data.duplicate(true)})
 
 func _on_hacker_intelligence_revealed(data: Dictionary) -> void:
-	hacker_intelligence_revealed.emit(data.duplicate(true))
+	_queue_side_effect("hacker_intelligence", {"data": data.duplicate(true)})
 
 func _on_call_state_changed(state: String, call_data: Dictionary) -> void:
+	if _persistence_deferred:
+		_queue_side_effect("call_state", {"state": state, "call_data": call_data.duplicate(true)})
+		return
+	_process_call_state_changed(state, call_data)
+
+func _process_call_state_changed(state: String, call_data: Dictionary) -> void:
 	call_state_changed.emit(state, call_data.duplicate(true))
 	match state:
 		"connected":
@@ -1076,6 +1094,60 @@ func _on_call_state_changed(state: String, call_data: Dictionary) -> void:
 			_dispatch_trigger("on_scripted_call_answer", call_data)
 		"character_to_character_activity":
 			_dispatch_trigger("on_character_call_activity", call_data)
+
+
+func _queue_ui_method(method_name: String, arguments: Array = []) -> void:
+	_queue_side_effect("ui_method", {"method": method_name, "arguments": arguments.duplicate(true)})
+
+func _queue_side_effect(effect_type: String, data: Dictionary) -> void:
+	var entry := {"type": effect_type, "data": data.duplicate(true)}
+	if _persistence_deferred:
+		_deferred_side_effects.append(entry)
+	else:
+		_dispatch_side_effect(entry)
+
+func _flush_deferred_side_effects() -> void:
+	if _flushing_side_effects or _persistence_deferred:
+		return
+	_flushing_side_effects = true
+	var pending := _deferred_side_effects.duplicate(true)
+	_deferred_side_effects.clear()
+	for entry in pending:
+		_dispatch_side_effect(entry)
+	_flushing_side_effects = false
+
+func _dispatch_side_effect(entry: Dictionary) -> void:
+	var data: Dictionary = entry.get("data", {})
+	match str(entry.get("type", "")):
+		"notification":
+			var notification: Variant = data.get("notification", {})
+			notification_requested.emit(notification.duplicate(true) if notification is Dictionary else {})
+		"call_requested":
+			var contact: Variant = data.get("contact", {})
+			call_requested.emit(contact.duplicate(true) if contact is Dictionary else {})
+		"call_state":
+			_process_call_state_changed(str(data.get("state", "")), data.get("call_data", {}))
+		"file_transfer_updated":
+			file_transfer_updated.emit(str(data.get("transfer_id", "")), str(data.get("status", "")), data.get("details", {}).duplicate(true))
+		"file_transfer_created":
+			var transfer: Variant = data.get("transfer", {})
+			file_transfer_created.emit(transfer.duplicate(true) if transfer is Dictionary else {})
+		"world_changed":
+			var change_type := str(data.get("change_type", ""))
+			var entity_id := str(data.get("entity_id", ""))
+			var world_data: Dictionary = data.get("data", {}).duplicate(true)
+			world_changed.emit(change_type, entity_id, world_data)
+			if is_instance_valid(ui_root) and ui_root.has_method("on_world_changed"):
+				ui_root.call("on_world_changed", change_type, entity_id, world_data)
+		"hacker_intelligence":
+			var intelligence: Variant = data.get("data", {})
+			hacker_intelligence_revealed.emit(intelligence.duplicate(true) if intelligence is Dictionary else {})
+		"event_dispatched":
+			event_dispatched.emit(str(data.get("event_id", "")), data.get("result", {}).duplicate(true))
+		"ui_method":
+			var method_name := str(data.get("method", ""))
+			if is_instance_valid(ui_root) and not method_name.is_empty() and ui_root.has_method(method_name):
+				ui_root.callv(method_name, data.get("arguments", []))
 
 func _start_new_session() -> void:
 	_command_sequence += 1
