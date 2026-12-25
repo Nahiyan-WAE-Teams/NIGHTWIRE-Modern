@@ -292,8 +292,20 @@ func _run() -> void:
 	# and player save have committed successfully.
 	var notification_outbox_hits: Array = []
 	var call_state_outbox_hits: Array = []
+	var transfer_outbox_hits: Array = []
 	signal_zero_runtime.notification_requested.connect(func(data: Dictionary): notification_outbox_hits.append(data))
 	signal_zero_runtime.call_state_changed.connect(func(state: String, data: Dictionary): call_state_outbox_hits.append(state))
+	signal_zero_runtime.file_transfer_updated.connect(func(transfer_id: String, status: String, details: Dictionary): transfer_outbox_hits.append({ "transfer_id": transfer_id, "status": status }))
+	var seeded_transfer := signal_zero_runtime.player_state.set_file_transfer("ci_outbox_transfer", {
+		"operation_id": "ci_outbox_transfer",
+		"status": "pending",
+		"sender_id": "player",
+		"recipient_id": "mara",
+		"attempt_count": 1
+	})
+	if str(seeded_transfer.get("status", "")) != "accepted":
+		_fail("Could not prepare file-transfer rollback fixture.")
+		return
 	var previous_outbox_call_capabilities: Dictionary = signal_zero_runtime.active_episode.get("call_capabilities", {}).duplicate(true)
 	var outbox_call_capabilities := previous_outbox_call_capabilities.duplicate(true)
 	outbox_call_capabilities["character_to_player"] = true
@@ -305,7 +317,8 @@ func _run() -> void:
 		"effects": [
 			{"type": "set_flag", "flag_id": "ci_outbox_flag", "value": true},
 			{"type": "show_notification", "notification": {"title": "Must Not Escape", "body": "Uncommitted event"}},
-			{"type": "present_call", "call": {"direction": "character_to_player", "number": "Mara", "ring_timeout_seconds": 60.0}}
+			{"type": "present_call", "call": {"direction": "character_to_player", "number": "Mara", "ring_timeout_seconds": 60.0}},
+			{"type": "update_file_transfer", "transfer_id": "ci_outbox_transfer", "status": "delivered", "details": {"delivery_event_id": "ci_outbox_save_failure"}}
 		]
 	}
 	var runtime_events: Array = signal_zero_runtime.active_episode.get("events", [])
@@ -314,8 +327,9 @@ func _run() -> void:
 	signal_zero_runtime.player_save_path = blocked_save_path
 	var outbox_failure := signal_zero_runtime.dispatch_event("ci_outbox_save_failure")
 	var outbox_flags: Dictionary = signal_zero_runtime.player_state.get_episode_progress("ep01_signal_zero").get("flags", {})
-	if str(outbox_failure.get("code", "")) != "persistence_failed" or not notification_outbox_hits.is_empty() or not call_state_outbox_hits.is_empty() or signal_zero_runtime.call_system.is_call_active() or bool(outbox_flags.get("ci_outbox_flag", false)):
-		_fail("A notification/call escaped the side-effect outbox or event state survived a failed save.")
+	var rolled_back_transfer := signal_zero_runtime.player_state.get_file_transfer("ci_outbox_transfer")
+	if str(outbox_failure.get("code", "")) != "persistence_failed" or not notification_outbox_hits.is_empty() or not call_state_outbox_hits.is_empty() or not transfer_outbox_hits.is_empty() or signal_zero_runtime.call_system.is_call_active() or str(rolled_back_transfer.get("status", "")) != "pending" or bool(outbox_flags.get("ci_outbox_flag", false)):
+		_fail("A notification/call/file-transfer effect escaped the side-effect outbox or event state survived a failed save.")
 		return
 	runtime_events.erase(outbox_event)
 	signal_zero_runtime.active_episode["events"] = runtime_events
