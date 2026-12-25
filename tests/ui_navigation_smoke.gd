@@ -77,6 +77,28 @@ func _run() -> void:
 	var app: Node = packed.instantiate()
 	root.add_child(app)
 	await process_frame
+
+	# An active episode alone must never unlock a daily reset. The episode
+	# must explicitly mark the reset eligible; runtime validation remains authoritative.
+	app.call("_show_reward_reset_confirmation", {"eligible": false, "description": "Not eligible in this test."})
+	var reset_dialog: ConfirmationDialog
+	for child in app.get_children():
+		if child is ConfirmationDialog:
+			reset_dialog = child as ConfirmationDialog
+	if not is_instance_valid(reset_dialog) or not reset_dialog.get_ok_button().disabled:
+		_fail("Daily reward reset must remain disabled when the episode does not mark it eligible")
+		return
+	reset_dialog.queue_free()
+	app.call("_show_reward_reset_confirmation", {"eligible": true, "description": "Eligible test reset."})
+	reset_dialog = null
+	for child in app.get_children():
+		if child is ConfirmationDialog:
+			reset_dialog = child as ConfirmationDialog
+	if not is_instance_valid(reset_dialog) or reset_dialog.get_ok_button().disabled:
+		_fail("Daily reward reset should be enabled when episode data explicitly marks it eligible")
+		return
+	reset_dialog.queue_free()
+	print("DAILY_REWARD_RESET_UI_ELIGIBILITY_OK")
 	var malformed_bio: Dictionary = app.call("_normalize_profile_bio", "not-a-dictionary")
 	if not malformed_bio.is_empty():
 		_fail("Malformed saved profile bio must normalize to an empty dictionary")
