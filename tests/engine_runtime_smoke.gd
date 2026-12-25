@@ -294,6 +294,10 @@ func _run() -> void:
 	var call_state_outbox_hits: Array = []
 	signal_zero_runtime.notification_requested.connect(func(data: Dictionary): notification_outbox_hits.append(data))
 	signal_zero_runtime.call_state_changed.connect(func(state: String, data: Dictionary): call_state_outbox_hits.append(state))
+	var previous_outbox_call_capabilities: Dictionary = signal_zero_runtime.active_episode.get("call_capabilities", {}).duplicate(true)
+	var outbox_call_capabilities := previous_outbox_call_capabilities.duplicate(true)
+	outbox_call_capabilities["character_to_player"] = true
+	signal_zero_runtime.active_episode["call_capabilities"] = outbox_call_capabilities
 	var outbox_event := {
 		"id": "ci_outbox_save_failure",
 		"condition": true,
@@ -315,6 +319,7 @@ func _run() -> void:
 		return
 	runtime_events.erase(outbox_event)
 	signal_zero_runtime.active_episode["events"] = runtime_events
+	signal_zero_runtime.active_episode["call_capabilities"] = previous_outbox_call_capabilities
 	print("EVENT_OUTBOX_SAVE_FAILURE_SUPPRESSION_OK")
 
 	signal_zero_runtime.player_save_path = blocked_save_path
