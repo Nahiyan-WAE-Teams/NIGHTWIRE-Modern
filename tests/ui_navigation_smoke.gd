@@ -1500,6 +1500,34 @@ func _run() -> void:
 	print("PREMIUM_CHOICE_LIVE_UI_TRANSACTION_OK")
 	print("PREMIUM_CHOICE_INSUFFICIENT_BALANCE_GUARD_OK")
 
+	# The achievements screen must expose a condition-ready reward and commit it
+	# through the runtime, then render the durable claimed state after refresh.
+	var achievement_runtime: NightwireEpisodeRuntime = app.get("episode_runtime")
+	achievement_runtime.player_save_path = "user://ui_smoke/achievement_claims.json"
+	var signal_zero_package: Dictionary = achievement_runtime.package_store.load_installed_episode("ep01_signal_zero")
+	if str(signal_zero_package.get("status", "")) != "accepted":
+		_fail("Signal Zero package could not be loaded for the achievement UI test.")
+		return
+	achievement_runtime.player_state.record_episode_event("ep01_signal_zero", "player_asks_evidence")
+	var achievement_activation := achievement_runtime.activate_episode(signal_zero_package.get("episode", {}))
+	if str(achievement_activation.get("status", "")) != "accepted":
+		_fail("Signal Zero could not be activated for the achievement UI test.")
+		return
+	app.call("show_screen", "achievements")
+	await process_frame
+	var first_contact_status: Dictionary = achievement_runtime.get_achievement_status("first_contact")
+	var first_contact_button := _find_button(app.get("root_layer"), "CLAIM REWARD")
+	if not bool(first_contact_status.get("can_claim", false)) or not is_instance_valid(first_contact_button) or first_contact_button.disabled:
+		_fail("A condition-complete achievement did not expose an enabled claim button.")
+		return
+	first_contact_button.pressed.emit()
+	await process_frame
+	if achievement_runtime.player_state.get_currency("coins") != 10 or not achievement_runtime.player_state.has_episode_event("ep01_signal_zero", "achievement:first_contact") or not _contains_text(app.get("root_layer"), "REWARD CLAIMED"):
+		_fail("Achievement UI claim did not grant the reward and refresh to the claimed state.")
+		return
+	print("ACHIEVEMENT_UI_CLAIM_AND_REFRESH_OK")
+	achievement_runtime.deactivate_episode()
+
 	app.call("_open_drawer")
 	await process_frame
 	var drawer_layer := app.get("drawer_layer") as CanvasLayer
