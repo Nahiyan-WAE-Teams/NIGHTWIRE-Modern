@@ -1130,15 +1130,16 @@ func _run() -> void:
 		return
 	runtime.player_save_path = "user://saves/player_state.json"
 	var purchased_premium_choice := runtime.submit_command(premium_purchase_command)
-	if str(purchased_premium_choice.get("status", "")) != "accepted" or runtime.player_state.get_currency("gems") != gems_before_premium - 10 or not runtime.player_state.has_episode_choice("episode_smoke", "intro_chat", "premium_prompt", "premium_shortcut"):
-		_fail("A valid premium choice must atomically spend its configured gems and commit the choice.")
+	var premium_messages_after_success: int = (runtime.runtime_state.get("conversation_overrides", {}).get("intro_chat", {}).get("messages", []) as Array).size()
+	if str(purchased_premium_choice.get("status", "")) != "accepted" or runtime.player_state.get_currency("gems") != gems_before_premium - 10 or not runtime.player_state.has_episode_choice("episode_smoke", "intro_chat", "premium_prompt", "premium_shortcut") or not bool(runtime.runtime_state.get("flags", {}).get("premium_outcome_committed", false)) or premium_messages_after_success != premium_messages_before + 2 or premium_notifications.size() != 1:
+		_fail("A valid premium choice must atomically spend gems, commit its branch/messages/choice and emit its notification once.")
 		return
 	var duplicate_premium_purchase := runtime.submit_command({
 		"command_id": "choice-premium-purchase-duplicate",
 		"command_type": "choice.submit",
 		"payload": {"conversation_id": "intro_chat", "prompt_id": "premium_prompt", "choice_id": "premium_shortcut"}
 	})
-	if str(duplicate_premium_purchase.get("code", "")) != "duplicate_choice" or runtime.player_state.get_currency("gems") != gems_before_premium - 10:
+	if str(duplicate_premium_purchase.get("code", "")) != "duplicate_choice" or runtime.player_state.get_currency("gems") != gems_before_premium - 10 or premium_notifications.size() != 1:
 		_fail("A repeated premium choice must be rejected as a duplicate without charging currency twice.")
 		return
 	# A broken outcome reference must reject the choice before recording it.
