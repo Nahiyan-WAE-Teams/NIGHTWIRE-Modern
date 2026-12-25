@@ -31,7 +31,7 @@ func claim_achievement(episode: Dictionary, player_state: NightwirePlayerState, 
 	var achievement := _find_by_id(episode.get("achievements", []), achievement_id)
 	if achievement.is_empty():
 		return _reject("achievement_not_found", "Achievement is not part of this episode.")
-	if not bool(achievement.get("completed", false)) or not evaluator.evaluate(achievement.get("condition", true), context):
+	if not evaluator.evaluate(achievement.get("condition", true), context):
 		return _reject("achievement_incomplete", "Achievement is not complete.")
 	var payload_value: Variant = achievement.get("payload", {})
 	var validation := _validate_payload(payload_value, player_state)
