@@ -6,7 +6,8 @@ static func currency_pill(symbol: String, amount: String, tint: Color, ui_scale:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", NightwireUITheme.panel_style(Color("#293247"), 22))
 	panel.custom_minimum_size = Vector2(84.0 * ui_scale, 42.0 * ui_scale)
-	panel.custom_maximum_size.x = 108.0 * ui_scale
+	# Godot 4.3 Control exposes custom_minimum_size, not custom_maximum_size.
+	# Keep the pill content compact through its shrink-end layout flags.
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_END
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", int(round(11.0 * ui_scale)))
