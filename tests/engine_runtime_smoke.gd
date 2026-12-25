@@ -283,7 +283,8 @@ func _run() -> void:
 	var original_player_name := str(signal_zero_runtime.player_state.get_value("display_name", "Player"))
 	var blocked_save_path := "user://engine_smoke/blocked_save_target"
 	var blocked_save_absolute := ProjectSettings.globalize_path(blocked_save_path)
-	if DirAccess.make_dir_recursive_absolute(blocked_save_absolute) != OK:
+	var blocked_dir_error := DirAccess.make_dir_recursive_absolute(blocked_save_absolute)
+	if blocked_dir_error != OK and blocked_dir_error != ERR_ALREADY_EXISTS:
 		_fail("Could not prepare the save-failure regression fixture.")
 		return
 	signal_zero_runtime.player_save_path = blocked_save_path
