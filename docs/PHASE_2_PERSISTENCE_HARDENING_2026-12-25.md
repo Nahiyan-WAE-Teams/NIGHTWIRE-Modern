@@ -89,7 +89,7 @@ In-game presentation effects (typing indicators, transient banners, call-ring UI
 - Profile bio, cosmetic selection, notification preferences, subtitle preferences and analytics consent now use the durable `profile.customize` command instead of direct UI writes to PlayerState.
 - The UI restores its displayed profile/preferences from the authoritative PlayerState snapshot when a customization save fails. The ConfigFile is retained only as a compatibility mirror.
 - Added regression coverage for successful profile customization and rollback when the player save cannot be committed. The full CI run on commit `bf120a256b6fe06c2cebcc4d5fca4d774f7a014e` passed all suites: [workflow run 51764595605](https://github.com/WAE-Nahiyan/NIGHTWIRE-Modern/actions/runs/51764595605).
-- Added a further regression for restoring an existing outgoing call after an incoming-call effect replaces it during a failed event commit. CI for commit `a45709a53123ecd967e870de51bb9a1f4600b759` is in progress.
+- Added a further regression for restoring an existing outgoing call after an incoming-call effect replaces it during a failed event commit. The full CI run on commit `a45709a53123ecd967e870de51bb9a1f4600b759` passed all suites: [workflow run 51764700482](https://github.com/WAE-Nahiyan/NIGHTWIRE-Modern/actions/runs/51764700482).
 - Main UI now synchronizes coins, gems, display name, profile identifier and bio from the authoritative player-state snapshot.
 - The currency HUD refreshes on relevant screens after committed state changes.
 - The settings drawer receives the saved profile identifier. When none is configured, it displays NOT SET rather than a fabricated identifier.
