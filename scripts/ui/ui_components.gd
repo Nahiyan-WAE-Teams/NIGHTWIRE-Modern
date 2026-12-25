@@ -3,26 +3,33 @@ extends RefCounted
 ## Reusable shared UI components. Screen scripts provide state and navigation callbacks.
 
 static func currency_pill(symbol: String, amount: String, tint: Color, ui_scale: float = 1.0) -> Control:
+	var scale_factor := clampf(ui_scale, 0.70, 1.0)
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", NightwireUITheme.panel_style(Color("#293247"), 22))
-	panel.custom_minimum_size = Vector2(84.0 * ui_scale, 42.0 * ui_scale)
-	# Godot 4.3 Control exposes custom_minimum_size, not custom_maximum_size.
-	# Keep the pill content compact through its shrink-end layout flags.
+	var pill_style := NightwireUITheme.panel_style(Color("#293247"), 22)
+	# Currency HUD is informational, not a touch target. Keep its content
+	# compact so two balances fit beside the title on narrow portrait devices.
+	pill_style.content_margin_left = 4.0 * scale_factor
+	pill_style.content_margin_right = 4.0 * scale_factor
+	pill_style.content_margin_top = 3.0 * scale_factor
+	pill_style.content_margin_bottom = 3.0 * scale_factor
+	panel.add_theme_stylebox_override("panel", pill_style)
+	panel.custom_minimum_size = Vector2(72.0 * scale_factor, 36.0 * scale_factor)
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_END
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", int(round(11.0 * ui_scale)))
-	margin.add_theme_constant_override("margin_right", int(round(11.0 * ui_scale)))
-	margin.add_theme_constant_override("margin_top", int(round(5.0 * ui_scale)))
-	margin.add_theme_constant_override("margin_bottom", int(round(5.0 * ui_scale)))
+	margin.add_theme_constant_override("margin_left", int(round(5.0 * scale_factor)))
+	margin.add_theme_constant_override("margin_right", int(round(5.0 * scale_factor)))
+	margin.add_theme_constant_override("margin_top", int(round(3.0 * scale_factor)))
+	margin.add_theme_constant_override("margin_bottom", int(round(3.0 * scale_factor)))
 	panel.add_child(margin)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
+	row.add_theme_constant_override("separation", int(round(3.0 * scale_factor)))
 	margin.add_child(row)
-	var icon_label := NightwireUITheme.make_label(symbol, int(round(26.0 * ui_scale)), tint, true)
+	var icon_label := NightwireUITheme.make_label(symbol, int(round(20.0 * scale_factor)), tint, true)
 	icon_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(icon_label)
-	var amount_label := NightwireUITheme.make_label(amount, int(round(16.0 * ui_scale)), Color("#FFFFFF"), true)
+	var amount_label := NightwireUITheme.make_label(amount, int(round(12.0 * scale_factor)), Color("#FFFFFF"), true)
 	amount_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	amount_label.size_flags_horizontal = Control.SIZE_SHRINK_END
 	row.add_child(amount_label)
 	return panel
 
