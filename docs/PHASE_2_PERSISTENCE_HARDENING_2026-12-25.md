@@ -44,25 +44,40 @@ The engine smoke test creates a directory at the configured player-save target t
 
 The repository's ui-validation.yml workflow is triggered automatically by each development-branch push. The Phase 2 changes are **not verified** until the workflow run for the latest branch head completes with all required stages passing. No physical Android QA has been performed.
 
-## Known remaining work — do not call this fully atomic yet
+## Side-effect staging added — still not a durable outbox
 
-The current rollback protects player and episode data, but it does not yet provide a durable side-effect outbox. Signals or external transitions may occur before the final save, including:
+The runtime now has an in-memory post-commit side-effect queue. During a command/event transaction, selected outward effects are recorded instead of being emitted immediately. The queue is flushed only after player and episode progress save successfully; failed/rejected transactions discard it.
 
-- Notification and UI presentation signals.
-- Call state transitions and their timers.
-- World-director signals.
-- File-transfer signals and nested trigger dispatch.
+Staged effects currently include:
 
-Restoring data snapshots cannot retract an already emitted signal or reliably reverse every timer/external transition. Before full atomicity can be claimed, implement staged side effects (or explicit compensating actions), then test failures after each effect type.
+- Notification requests and selected UI methods (typing, hacker intelligence, feature refresh).
+- Call-request and call-state signals.
+- File-transfer created/updated signals.
+- World-change and hacker-intelligence signals.
+- Event-dispatched notifications.
 
-Further Phase 2 work:
+The call system exposes a transaction snapshot containing its active call and remaining timer duration. Failed synchronous commits restore that snapshot and re-arm the prior timer. World-director state is reconstructed from the prior episode runtime snapshot on rollback. Scheduled-event timeout handling now commits schedule removal and event effects together; a failed save restores the due schedule, while a rejected event consumes the failed due schedule without retaining partial state/effects.
 
-1. Make effect batches atomic for both data and non-data effects.
-2. Add an outbox/commit phase for notifications, calls, typing, world updates and transfer events.
-3. Add deterministic failure-injection tests for write-open, backup rotation, temp promotion, event application and command persistence.
-4. Verify premium choice cost, choice history, outcome effects and resulting messages are one durable transaction.
-5. Bind currency HUD and profile identity to authoritative player state.
-6. Re-run the complete CI workflow on the final Phase 2 head.
+A regression test forces a standalone event save failure and verifies that its flag mutation is rolled back and its notification is not emitted.
+
+The queue is **in-memory only**. It is not persisted as a transactional outbox and does not provide exactly-once delivery across process death. A crash after the state save but before queue flush can lose an ephemeral presentation effect. Active call state is also transient; timer restoration covers synchronous commit failure, not process-death recovery.
+
+## Remaining work — do not call this fully atomic yet
+
+1. Add save-service failure-injection coverage for write-open, backup rotation and temporary-file promotion.
+2. Add premium-choice regression coverage proving currency cost, choice history, outcome effects and resulting messages commit together.
+3. Test rollback after each effect type, including call replacement, world mutation, file transfer creation/update and scheduled-event changes.
+4. Decide which player-visible effects must survive process death. If any must, introduce a persisted outbox with stable IDs and idempotent consumers; do not persist ephemeral UI effects by default.
+5. Audit remaining direct UI state writes and bind all currency/profile displays to authoritative player state.
+6. Verify the latest full CI workflow on the final code head and perform physical Android QA later.
+
+## Additional UI state synchronization
+
+- Added a runtime player_state_committed signal after successful command/event commits.
+- Main UI now synchronizes coins, gems, display name, profile identifier and bio from the authoritative player-state snapshot.
+- The currency HUD refreshes on relevant screens after committed state changes.
+- The settings drawer receives the saved profile identifier. When none is configured, it displays NOT SET rather than a fabricated identifier.
+
 
 ## Release policy
 
