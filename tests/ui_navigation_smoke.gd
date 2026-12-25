@@ -89,6 +89,7 @@ func _run() -> void:
 		_fail("Daily reward reset must remain disabled when the episode does not mark it eligible")
 		return
 	reset_dialog.queue_free()
+	await process_frame
 	app.call("_show_reward_reset_confirmation", {"eligible": true, "description": "Eligible test reset."})
 	reset_dialog = null
 	for child in app.get_children():
@@ -98,6 +99,7 @@ func _run() -> void:
 		_fail("Daily reward reset should be enabled when episode data explicitly marks it eligible")
 		return
 	reset_dialog.queue_free()
+	await process_frame
 	print("DAILY_REWARD_RESET_UI_ELIGIBILITY_OK")
 	var malformed_bio: Dictionary = app.call("_normalize_profile_bio", "not-a-dictionary")
 	if not malformed_bio.is_empty():
