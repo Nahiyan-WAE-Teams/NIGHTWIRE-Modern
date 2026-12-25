@@ -37,11 +37,22 @@ The first episode is playable end-to-end and its save/reload path is covered by 
 
 **Release requirement:** Deploy catalogue/manifest, package delivery, checksum/signature policy, version compatibility, rollout/rollback and operational monitoring. Keep repository credentials on the backend. The client must continue to support installed validated episodes offline.
 
-### P2 — Achievement UI does not yet expose the runtime claim transaction
+### P2 — Achievement claim integration
 
-**Evidence:** The runtime supports `achievement.claim`, but the current achievements screen only renders configured achievement data and progress; it has no claim action. Signal Zero currently supplies no achievement definitions in its episode package.
+**Previous gap:** The runtime supported `achievement.claim`, but the UI had no claim action and Signal Zero had no achievement definitions.
 
-**Release requirement:** Define achievement completion and payload data in episode JSON, derive completion from runtime conditions, show claimed/unclaimed state from player state, and expose a claim button only when eligible. Route all claims through `achievement.claim` and verify save/reload and duplicate-claim rejection.
+**Implemented on `engine-development`:**
+- Added episode-validator checks for unique achievement IDs, titles, safe condition expressions and reward payload shapes.
+- Made achievement eligibility condition-driven; a static `completed` boolean is no longer required.
+- Added `get_achievement_status()` to expose the active episode's condition result, claimed state and claimability without duplicating condition logic in UI.
+- Connected the achievements screen to `achievement.claim`. Claim buttons are enabled only when the runtime reports `can_claim`; the transaction commits through the existing save boundary and the screen refreshes to the claimed state.
+- Added four Signal Zero achievements: First Contact, Paper Trail, A Name in the Archive and Signal Zero. The episode now explicitly unlocks the Achievements feature.
+- Added runtime regression coverage for locked eligibility, reward payload, duplicate claim rejection and save/reload.
+- Added UI regression coverage for a condition-ready claim, currency grant and claimed-state refresh.
+
+**Validation status:** GitHub Actions is running against the latest branch commit. Do not mark this integration validated until the runtime and UI suites both pass.
+
+**Remaining requirement:** Physical Android interaction QA and balance review of achievement rewards before release.
 
 ### P2 — Map, gallery and story media depend on episode/provider content
 
@@ -63,15 +74,16 @@ The first episode is playable end-to-end and its save/reload path is covered by 
 - Evidence: included but locked.
 - Map, Puzzle and Apps: excluded.
 - Shop: unlocked, but store checkout/restore are not integrated.
-- No daily rewards or achievements are currently defined in the episode package.
+- Achievements: unlocked; four episode-defined condition-gated rewards are configured and wired to runtime claims.
+- Daily rewards: none are currently defined in the episode package.
 - No story circles are supplied.
 
 ## Next implementation sequence
 
-1. Finish the achievement data contract and wire the achievements screen to runtime claim transactions.
-2. Add an episode-driven integration test for claim eligibility, duplicate prevention and save/reload.
-3. Audit all remaining UI actions for either an authoritative runtime command or an explicit unavailable state.
-4. Define the backend contracts for release catalogue, search and billing before wiring live services.
+1. Confirm green CI for the new achievement runtime and UI integration, and fix any failures.
+2. Audit all remaining UI actions for either an authoritative runtime command or an explicit unavailable state.
+3. Define backend contracts for release catalogue, search and billing before wiring live services.
+4. Author a second distinct episode package and add cross-episode regression coverage.
 5. Run physical Android QA; do not claim release readiness from headless CI alone.
 
 ## Validation
