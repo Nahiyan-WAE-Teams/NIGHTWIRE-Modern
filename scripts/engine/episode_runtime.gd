@@ -314,6 +314,7 @@ func dispatch_event(event_id: String, event_payload: Dictionary = {}) -> Diction
 		else:
 			_restore_scheduled_events()
 			_queue_side_effect("event_dispatched", {"event_id": event_id, "result": result})
+			_flush_deferred_side_effects()
 	else:
 		_queue_side_effect("event_dispatched", {"event_id": event_id, "result": result})
 	return result
