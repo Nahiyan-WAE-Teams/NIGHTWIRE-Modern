@@ -562,14 +562,14 @@ This section is a snapshot, not a claim that all listed code is complete or rele
 - Profile bio, cosmetic selection, notification preferences, subtitle preferences and analytics consent now pass through the durable `profile.customize` command. The UI restores its view from authoritative PlayerState after a failed save; the ConfigFile is a compatibility mirror, not the source of truth.
 - Currency HUD values, display name, profile identifier and bio synchronize from committed PlayerState.
 - Latest full Godot 4.3 validation passed on commit `a45709a53123ecd967e870de51bb9a1f4600b759`: [workflow run 51764700482](https://github.com/WAE-Nahiyan/NIGHTWIRE-Modern/actions/runs/51764700482). It passed parsing, startup, UI, engine transaction and world/hacker suites.
-- Added `tests/signal_zero_end_to_end.gd` and a dedicated CI step that walks all 21 Maya choice prompts through a valid ending, then reloads the saved player state and verifies the ending and final choice remain committed. The new full workflow is running: [workflow run 51765054202](https://github.com/WAE-Nahiyan/NIGHTWIRE-Modern/actions/runs/51765054202).
+- Added `tests/signal_zero_end_to_end.gd` and a dedicated CI step that walks all 21 Maya choice prompts through a valid ending, then reloads the saved player state and verifies the ending and final choice remain committed. The complete Godot 4.3 workflow passed: [workflow run 51765054202](https://github.com/WAE-Nahiyan/NIGHTWIRE-Modern/actions/runs/51765054202).
 - Current transaction guarantees cover synchronous persistence failures. The post-commit presentation queue is in-memory, not a durable outbox. Current in-game presentation effects (typing, call UI, banners and toast-style notifications) are intentionally ephemeral; durable story consequences and player-visible history must already be saved. Any future external effect that must survive process death requires a persisted outbox with stable IDs and idempotent consumers.
 - Active call state is transient. Synchronous rollback restores the previous call and timer, but process-death recovery for an active call is not implemented.
 - No APK/AAB was generated. Physical Android QA, production episode backend configuration and complete end-to-end story verification remain release gates.
 
 ### Immediate next priorities
 
-1. Validate the new Signal Zero end-to-end playthrough test in CI and fix any story-path, ending or save/reload failures.
+1. Extend end-to-end coverage to a second distinct episode package once one is authored and available.
 2. Audit the full first-episode UI path for remaining sample-only behavior, honest unavailable states and episode-authorized commands.
 3. Complete the production episode release-service contract only after the backend endpoint and server-side credentials are supplied.
 4. Keep Android packaging deferred until the complete-game verification gate passes and owner authorization is given.
