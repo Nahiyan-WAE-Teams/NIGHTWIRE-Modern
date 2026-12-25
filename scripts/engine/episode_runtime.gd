@@ -1078,6 +1078,8 @@ func _on_scheduled_event_due(event_id: String, payload: Dictionary) -> void:
 		# is consumed so a malformed event cannot create an endless retry loop.
 		player_state.reset(event_base_player_state)
 		runtime_state = event_base_runtime_state
+		world_director.configure_episode(active_episode, runtime_state)
+		runtime_state.merge(world_director.snapshot(), true)
 		if is_instance_valid(call_system):
 			call_system.restore_transaction_snapshot(previous_call_state)
 		_deferred_side_effects.clear()
