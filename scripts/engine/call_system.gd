@@ -100,6 +100,22 @@ func is_call_active() -> bool:
 func snapshot() -> Dictionary:
 	return active_call.duplicate(true)
 
+## Captures transient call state for an enclosing runtime transaction.
+func transaction_snapshot() -> Dictionary:
+	return {
+		"active_call": active_call.duplicate(true),
+		"timer_remaining_seconds": _timer.time_left if is_instance_valid(_timer) and not _timer.is_stopped() else 0.0
+	}
+
+## Restores call state and its remaining timer after a failed runtime commit.
+func restore_transaction_snapshot(value: Dictionary) -> void:
+	if is_instance_valid(_timer):
+		_timer.stop()
+	active_call = value.get("active_call", {}).duplicate(true)
+	var remaining := maxf(0.0, float(value.get("timer_remaining_seconds", 0.0)))
+	if remaining > 0.0 and is_call_active() and is_instance_valid(_timer):
+		_timer.start(remaining)
+
 func clear() -> void:
 	if is_instance_valid(_timer):
 		_timer.stop()
