@@ -3252,17 +3252,44 @@ func _build_dedicated_feature_screen(page: VBoxContainer, screen_id: String) -> 
 			if achievements.is_empty():
 				body.add_child(_label("No achievements are configured for this episode yet.", 12, MUTED))
 			for achievement_value in achievements:
-				var achievement_data: Dictionary = achievement_value if achievement_value is Dictionary else {"title": str(achievement_value)}
-				var completed := bool(achievement_data.get("completed", false))
-				var achievement := _panel(Color("#F2E8D5") if completed else Color("#D8DAE1"), 12)
+				if not achievement_value is Dictionary:
+					continue
+				var achievement_data: Dictionary = achievement_value
+				var achievement_id := str(achievement_data.get("id", ""))
+				var achievement_status: Dictionary = episode_runtime.get_achievement_status(achievement_id) if is_instance_valid(episode_runtime) else {"status": "rejected"}
+				var claimed := bool(achievement_status.get("claimed", false))
+				var eligible := bool(achievement_status.get("eligible", false))
+				var can_claim := bool(achievement_status.get("can_claim", false))
+				var status_text := "✦   REWARD CLAIMED" if claimed else ("✦   READY TO CLAIM" if eligible else "○   IN PROGRESS")
+				var status_color := Color("#7D633A") if claimed or eligible else Color("#606775")
+				var achievement := _panel(Color("#F2E8D5") if claimed or eligible else Color("#D8DAE1"), 12)
 				var achievement_box := _padded_box(achievement, 14, 12, 14, 12)
-				achievement_box.add_child(_label("✦   COMPLETED" if completed else "○   IN PROGRESS", 10, Color("#7D633A") if completed else Color("#606775"), true))
+				achievement_box.add_child(_label(status_text, 10, status_color, true))
 				achievement_box.add_child(_label(str(achievement_data.get("title", "Achievement")), 14, Color("#25232A"), true))
 				achievement_box.add_child(_label(str(achievement_data.get("description", "")), 11, Color("#77727A")))
-				if not completed:
-					var progress := ProgressBar.new()
-					progress.value = clampf(float(achievement_data.get("progress", 0.0)), 0.0, 100.0)
-					achievement_box.add_child(progress)
+				var reward_payload: Dictionary = achievement_data.get("payload", {}) if achievement_data.get("payload", {}) is Dictionary else {}
+				var reward_currencies: Dictionary = reward_payload.get("currencies", {}) if reward_payload.get("currencies", {}) is Dictionary else {}
+				var reward_summary := PackedStringArray()
+				for currency_id in reward_currencies:
+					reward_summary.append("+%s %s" % [str(reward_currencies[currency_id]), str(currency_id)])
+				for item_id in reward_payload.get("items", []):
+					reward_summary.append("ITEM: " + str(item_id))
+				if not reward_summary.is_empty():
+					achievement_box.add_child(_label("REWARD  •  " + "  /  ".join(reward_summary), 10, Color("#8A6A35"), true))
+				var claim_button := _button("CLAIM REWARD" if can_claim else ("CLAIMED" if claimed else "NOT YET UNLOCKED"), GOLD if can_claim else Color("#778397"), func():
+					if not is_instance_valid(episode_runtime):
+						_toast("Episode runtime is unavailable.")
+						return
+					var claim_result := request_engine_command("achievement.claim", {"achievement_id": achievement_id})
+					if str(claim_result.get("status", "")) == "accepted":
+						_toast("Achievement reward claimed.")
+						show_screen("achievements")
+					else:
+						_toast(str(claim_result.get("message", "Achievement reward could not be claimed.")))
+				)
+				claim_button.custom_minimum_size.y = 48
+				claim_button.disabled = not can_claim
+				achievement_box.add_child(claim_button)
 				body.add_child(achievement)
 		"evidence":
 			_build_evidence_board(body)
