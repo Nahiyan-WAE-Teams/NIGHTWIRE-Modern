@@ -256,6 +256,11 @@ func dispatch_event(event_id: String, event_payload: Dictionary = {}) -> Diction
 	context["event_payload"] = event_payload.duplicate(true)
 	if not condition_evaluator.evaluate(event_data.get("condition", true), context):
 		return _reject("condition_not_met", "Event conditions are not satisfied.")
+	var owns_persistence_boundary := not _persistence_deferred
+	var previous_player_state := player_state.snapshot() if owns_persistence_boundary else {}
+	var previous_runtime_state := runtime_state.duplicate(true) if owns_persistence_boundary else {}
+	if owns_persistence_boundary:
+		_persistence_deferred = true
 	_dispatching_events[event_id] = true
 	var result := effect_executor.apply_all(event_data.get("effects", []), self)
 	_dispatching_events.erase(event_id)
@@ -265,8 +270,20 @@ func dispatch_event(event_id: String, event_payload: Dictionary = {}) -> Diction
 		if not completed_events.has(event_id):
 			completed_events.append(event_id)
 		runtime_state["completed_events"] = completed_events
-		_persist_runtime_progress()
-		save_player()
+	if owns_persistence_boundary:
+		_persistence_deferred = false
+		if str(result.get("status", "")) == "accepted":
+			var progress_result := _persist_runtime_progress()
+			var save_result := save_player() if str(progress_result.get("status", "")) == "accepted" else progress_result
+			if str(progress_result.get("status", "")) != "accepted" or str(save_result.get("status", "")) != "accepted":
+				result = _reject("persistence_failed", "The event was not committed because player progress could not be saved.")
+		if str(result.get("status", "")) != "accepted":
+			player_state.reset(previous_player_state)
+			runtime_state = previous_runtime_state
+			if not active_episode.is_empty():
+				world_director.configure_episode(active_episode, runtime_state)
+				runtime_state.merge(world_director.snapshot(), true)
+				_restore_scheduled_events()
 	event_dispatched.emit(event_id, result)
 	return result
 
@@ -283,8 +300,10 @@ func schedule_event(event_id: String, delay_seconds: float, payload: Dictionary 
 		scheduled_events.erase(event_id)
 		runtime_state["scheduled_events"] = scheduled_events
 		return false
-	_persist_runtime_progress()
-	save_player()
+	if not _persistence_deferred:
+		var progress_result := _persist_runtime_progress()
+		if str(progress_result.get("status", "")) != "accepted" or str(save_player().get("status", "")) != "accepted":
+			return false
 	return true
 
 func cancel_event(event_id: String) -> bool:
@@ -293,8 +312,10 @@ func cancel_event(event_id: String) -> bool:
 	if scheduled_events.has(event_id):
 		scheduled_events.erase(event_id)
 		runtime_state["scheduled_events"] = scheduled_events
-		_persist_runtime_progress()
-		save_player()
+		if not _persistence_deferred:
+			var progress_result := _persist_runtime_progress()
+			if str(progress_result.get("status", "")) != "accepted" or str(save_player().get("status", "")) != "accepted":
+				return false
 		return true
 	return cancelled
 
@@ -316,8 +337,10 @@ func _restore_scheduled_events() -> void:
 			changed = true
 	if changed:
 		runtime_state["scheduled_events"] = scheduled_events
-		_persist_runtime_progress()
-		save_player()
+		if not _persistence_deferred:
+			var progress_result := _persist_runtime_progress()
+			if str(progress_result.get("status", "")) != "accepted" or str(save_player().get("status", "")) != "accepted":
+				push_error("NIGHTWIRE could not persist the restored event schedule.")
 
 func get_feature_state(feature_id: String) -> String:
 	return str(runtime_state.get("features", {}).get(feature_id, "excluded"))
