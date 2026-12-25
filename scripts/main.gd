@@ -144,6 +144,7 @@ func _ready() -> void:
 	add_child(episode_runtime)
 	episode_runtime.attach_ui(self)
 	episode_runtime.notification_requested.connect(_on_runtime_notification_requested)
+	episode_runtime.player_state_committed.connect(_on_runtime_player_state_committed)
 	episode_runtime.call_state_changed.connect(_on_runtime_call_state_changed)
 	episode_runtime.file_transfer_updated.connect(_on_runtime_file_transfer_updated)
 	episode_runtime.file_transfer_created.connect(_on_runtime_file_transfer_created)
@@ -152,6 +153,7 @@ func _ready() -> void:
 		var saved_data: Dictionary = episode_runtime.player_state.snapshot()
 		player_profile_data["name"] = str(saved_data.get("display_name", "Player"))
 		var saved_profile: Dictionary = saved_data.get("profile", {})
+		_sync_player_state_snapshot(saved_data, false)
 		profile_bio = saved_profile.get("bio", profile_bio)
 		selected_avatar = int(saved_profile.get("avatar_id", selected_avatar))
 		selected_frame = int(saved_profile.get("frame_id", selected_frame))
@@ -194,6 +196,21 @@ func _seed_engine_player_state() -> void:
 	state.set_preference("analytics_consent_decided", consent_decided)
 	state.set_preference("analytics_allowed", analytics_allowed)
 	episode_runtime.save_player()
+	_sync_player_state_snapshot(state.snapshot(), false)
+
+func _on_runtime_player_state_committed(player_data: Dictionary) -> void:
+	_sync_player_state_snapshot(player_data, true)
+
+func _sync_player_state_snapshot(player_data: Dictionary, refresh_visible_hud: bool) -> void:
+	var currencies: Dictionary = player_data.get("currencies", {})
+	coins = int(currencies.get("coins", 0))
+	gems = int(currencies.get("gems", 0))
+	player_profile_data["name"] = str(player_data.get("display_name", "Player"))
+	var profile: Dictionary = player_data.get("profile", {})
+	player_profile_data["identifier"] = str(profile.get("identifier", ""))
+	profile_bio = _normalize_profile_bio(profile.get("bio", profile_bio))
+	if refresh_visible_hud and current_screen in ["home", "character_profile", "puzzle", "achievements", "shop", "profile", "customize"]:
+		show_screen(current_screen)
 
 func request_engine_command(command_type: String, payload: Dictionary = {}) -> Dictionary:
 	if not is_instance_valid(episode_runtime):
@@ -3679,7 +3696,13 @@ func _build_bottom_nav(page: VBoxContainer) -> void:
 	page.add_child(NightwireUIComponents.bottom_navigation(current_screen, func(target: String): show_screen(target), feature_state, get_viewport_rect().size))
 
 func _open_drawer() -> void:
-	NightwireUIDrawer.open(drawer_layer, get_viewport_rect().size.x, func(): _close_drawer(), func(message: String): _handle_drawer_action(message))
+	NightwireUIDrawer.open(
+		drawer_layer,
+		get_viewport_rect().size.x,
+		func(): _close_drawer(),
+		func(message: String): _handle_drawer_action(message),
+		str(player_profile_data.get("identifier", ""))
+	)
 
 func _handle_drawer_action(message: String) -> void:
 	var action := message.replace(" selected.", "")
@@ -3792,6 +3815,7 @@ func _load_game_slot(slot_number: int, dialog: Node) -> void:
 		_toast(str(result.get("message", "Save could not be loaded.")))
 		return
 	var saved_data := episode_runtime.player_state.snapshot()
+	_sync_player_state_snapshot(saved_data, false)
 	player_profile_data["name"] = str(saved_data.get("display_name", "Player"))
 	var saved_profile: Dictionary = saved_data.get("profile", {})
 	profile_bio = _normalize_profile_bio(saved_profile.get("bio", {}))
