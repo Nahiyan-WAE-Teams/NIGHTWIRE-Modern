@@ -288,6 +288,21 @@ func _run() -> void:
 		_fail("Could not prepare the save-failure regression fixture.")
 		return
 
+	# Keep a live outgoing call before the failed event. Its incoming-call
+	# effect replaces this call temporarily, so rollback must restore its ID,
+	# state and remaining timer rather than merely leaving the call system idle.
+	var baseline_call_result := signal_zero_runtime.call_system.start_outgoing({
+		"direction": "player_to_character",
+		"enabled": true,
+		"available": true,
+		"response_mode": "voicemail",
+		"ring_duration_seconds": 60.0,
+		"voicemail_duration_seconds": 30.0
+	})
+	if str(baseline_call_result.get("status", "")) != "pending":
+		_fail("Could not prepare the active-call replacement rollback fixture.")
+		return
+	var baseline_call_id := str(signal_zero_runtime.call_system.active_call.get("call_id", ""))
 	# Visible effects are held in the runtime outbox until the event's state
 	# and player save have committed successfully.
 	var notification_outbox_hits: Array = []
@@ -345,7 +360,7 @@ func _run() -> void:
 		if str(group_data.get("id", "")) == "rollback_group":
 			rollback_group_exists = true
 	var rolled_back_schedules: Dictionary = signal_zero_runtime.runtime_state.get("scheduled_events", {})
-	if str(outbox_failure.get("code", "")) != "persistence_failed" or not notification_outbox_hits.is_empty() or not call_state_outbox_hits.is_empty() or not transfer_outbox_hits.is_empty() or not world_outbox_hits.is_empty() or signal_zero_runtime.call_system.is_call_active() or str(rolled_back_transfer.get("status", "")) != "pending" or bool(outbox_flags.get("ci_outbox_flag", false)) or rollback_group_exists or rolled_back_schedules.has("player_supports_maya"):
+	if str(outbox_failure.get("code", "")) != "persistence_failed" or not notification_outbox_hits.is_empty() or not call_state_outbox_hits.is_empty() or not transfer_outbox_hits.is_empty() or not world_outbox_hits.is_empty() or str(signal_zero_runtime.call_system.active_call.get("call_id", "")) != baseline_call_id or str(signal_zero_runtime.call_system.active_call.get("state", "")) != "outgoing_ringing" or str(rolled_back_transfer.get("status", "")) != "pending" or bool(outbox_flags.get("ci_outbox_flag", false)) or rollback_group_exists or rolled_back_schedules.has("player_supports_maya"):
 		_fail("A notification/call/file-transfer/world/scheduler effect escaped the side-effect outbox or state survived a failed save.")
 		return
 	runtime_events.erase(outbox_event)
@@ -353,7 +368,8 @@ func _run() -> void:
 	signal_zero_runtime.active_episode["call_capabilities"] = previous_outbox_call_capabilities
 	signal_zero_runtime.active_episode["world_management"] = previous_outbox_world_management
 	signal_zero_runtime.world_director.configure_episode(signal_zero_runtime.active_episode, signal_zero_runtime.runtime_state)
-	print("EVENT_OUTBOX_CALL_FILE_WORLD_AND_SCHEDULER_ROLLBACK_OK")
+	signal_zero_runtime.call_system.clear()
+	print("EVENT_OUTBOX_CALL_REPLACEMENT_FILE_WORLD_AND_SCHEDULER_ROLLBACK_OK")
 
 	signal_zero_runtime.player_save_path = blocked_save_path
 	var save_failure_command := {
