@@ -52,6 +52,7 @@ on:
           - project
           - ui
           - engine
+          - story
           - world
 
 jobs:
@@ -98,6 +99,14 @@ jobs:
           godot --headless --path . --script res://tests/engine_runtime_smoke.gd --quit-after 6000 2>&1 | tee /tmp/nightwire-engine-smoke.log
           grep -q 'NIGHTWIRE_ENGINE_SMOKE_TEST: PASS' /tmp/nightwire-engine-smoke.log
           if grep -E 'SCRIPT ERROR:|ERROR:' /tmp/nightwire-engine-smoke.log; then exit 1; fi
+
+      - name: Play through Signal Zero and verify save/reload
+        if: github.event_name == 'pull_request' || github.event_name == 'push' || inputs.suite == 'full' || inputs.suite == 'story'
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/signal_zero_end_to_end.gd --quit-after 6000 2>&1 | tee /tmp/nightwire-story-e2e.log
+          grep -q 'NIGHTWIRE_SIGNAL_ZERO_E2E_TEST: PASS' /tmp/nightwire-story-e2e.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' /tmp/nightwire-story-e2e.log; then exit 1; fi
 
       - name: Exercise episode-driven world and hacker NPC
         if: github.event_name == 'pull_request' || github.event_name == 'push' || inputs.suite == 'full' || inputs.suite == 'world'
