@@ -329,7 +329,7 @@ func _run() -> void:
 			{"type": "present_call", "call": {"direction": "character_to_player", "number": "Mara", "ring_timeout_seconds": 60.0}},
 			{"type": "update_file_transfer", "transfer_id": "ci_outbox_transfer", "status": "delivered", "details": {"delivery_event_id": "ci_outbox_save_failure"}},
 			{"type": "world_action", "actor_id": "episode", "action": {"type": "group.create", "group": {"id": "rollback_group", "name": "Rollback Group", "members": ["player"]}}},
-			{"type": "schedule_event", "event_id": "delayed_tip", "delay_seconds": 60.0}
+			{"type": "schedule_event", "event_id": "player_supports_maya", "delay_seconds": 60.0}
 		]
 	}
 	var runtime_events: Array = signal_zero_runtime.active_episode.get("events", [])
@@ -345,7 +345,7 @@ func _run() -> void:
 		if str(group_data.get("id", "")) == "rollback_group":
 			rollback_group_exists = true
 	var rolled_back_schedules: Dictionary = signal_zero_runtime.runtime_state.get("scheduled_events", {})
-	if str(outbox_failure.get("code", "")) != "persistence_failed" or not notification_outbox_hits.is_empty() or not call_state_outbox_hits.is_empty() or not transfer_outbox_hits.is_empty() or not world_outbox_hits.is_empty() or signal_zero_runtime.call_system.is_call_active() or str(rolled_back_transfer.get("status", "")) != "pending" or bool(outbox_flags.get("ci_outbox_flag", false)) or rollback_group_exists or rolled_back_schedules.has("delayed_tip"):
+	if str(outbox_failure.get("code", "")) != "persistence_failed" or not notification_outbox_hits.is_empty() or not call_state_outbox_hits.is_empty() or not transfer_outbox_hits.is_empty() or not world_outbox_hits.is_empty() or signal_zero_runtime.call_system.is_call_active() or str(rolled_back_transfer.get("status", "")) != "pending" or bool(outbox_flags.get("ci_outbox_flag", false)) or rollback_group_exists or rolled_back_schedules.has("player_supports_maya"):
 		_fail("A notification/call/file-transfer/world/scheduler effect escaped the side-effect outbox or state survived a failed save.")
 		return
 	runtime_events.erase(outbox_event)
